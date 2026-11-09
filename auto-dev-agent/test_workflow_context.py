@@ -1,0 +1,66 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import workflow_context as workflows
+
+
+class WorkflowContextTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        paths = ['AGENTS.md', 'auto-dev-agent/WORKFLOW_ROUTING.md']
+        for profile in workflows.PROFILES.values():
+            paths.extend(profile['inline'] + profile['required'])
+        for name in paths:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('CURRENT ' + name, encoding='utf-8')
+
+    def test_every_channel_gets_common_existing_feature_policy(self):
+        for channel in ('개발지시', '원고작성', '영상편집', '스케줄관리', '영업채널'):
+            with self.subTest(channel=channel):
+                prompt = workflows.build(self.root, channel, '현재 상태 확인')
+                self.assertIn('CURRENT AGENTS.md', prompt)
+                self.assertIn('CURRENT auto-dev-agent/WORKFLOW_ROUTING.md', prompt)
+                self.assertIn(str(self.root.resolve()), prompt)
+                self.assertIn('문서 연결은 실행 권한을 추가하지 않습니다', prompt)
+
+    def test_writing_and_video_include_actual_current_workflow_bodies(self):
+        writing = workflows.build(self.root, '원고작성', '계속')
+        self.assertIn('CURRENT reel-writer/WORKFLOW.md', writing)
+        self.assertIn('CURRENT content-pipeline/AGENTS.md', writing)
+        self.assertIn(str(self.root / 'reel-writer/SENTENCE_GUIDE.md'), writing)
+        self.assertNotIn('CURRENT 영상편집기능/SLACK_COMMANDS.md', writing)
+        video = workflows.build(self.root, '영상편집', '계속')
+        self.assertIn('CURRENT 영상편집기능/SLACK_COMMANDS.md', video)
+        self.assertIn('CURRENT 영상편집기능/EDIT_GUIDE.md', video)
+
+    def test_other_channels_also_receive_relevant_feature_guides(self):
+        prompt = workflows.build(self.root, '개발지시', '원고작성과 영상편집 기준을 수정해')
+        self.assertIn('CURRENT reel-writer/WORKFLOW.md', prompt)
+        self.assertIn('CURRENT 영상편집기능/EDIT_GUIDE.md', prompt)
+
+    def test_changed_policy_is_reloaded_for_next_instruction(self):
+        first = workflows.build(self.root, '원고작성', '계속')
+        (self.root / 'reel-writer/WORKFLOW.md').write_text('UPDATED WORKFLOW', encoding='utf-8')
+        second = workflows.build(self.root, '원고작성', '계속')
+        self.assertIn('UPDATED WORKFLOW', second)
+        self.assertNotIn('CURRENT reel-writer/WORKFLOW.md', second)
+        self.assertNotEqual(first, second)
+
+    def test_missing_empty_and_invalid_utf8_guides_block_instead_of_fallback(self):
+        path = self.root / 'reel-writer/HOOK_GUIDE.md'
+        for content in (None, b' \n', b'\xff'):
+            with self.subTest(content=content):
+                if content is None:
+                    path.unlink()
+                else:
+                    path.write_bytes(content)
+                with self.assertRaisesRegex(ValueError, 'reel-writer/HOOK_GUIDE.md'):
+                    workflows.build(self.root, '원고작성', '계속')
+
+
+if __name__ == '__main__':
+    unittest.main()

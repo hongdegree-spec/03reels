@@ -1,0 +1,280 @@
+{
+  "version": 1,
+  "patterns": [
+    {
+      "id": "problem",
+      "name": "문제 직격",
+      "template": "[대상]인데 [문제]가 반복되나요?",
+      "flow": "고민 제시 → 원인 → 해결 행동",
+      "requirements": "실제 타깃의 고민을 근거로 특정한다."
+    },
+    {
+      "id": "contrarian",
+      "name": "통념 뒤집기",
+      "template": "[통념대로 행동]해도 [원하는 결과]가 안 나오는 이유가 있습니다.",
+      "flow": "익숙한 믿음 → 반례 → 새 판단 기준",
+      "requirements": "반례·조건을 확인하고 무조건 틀렸다고 단정하지 않는다."
+    },
+    {
+      "id": "comparison",
+      "name": "차이 비교",
+      "template": "[A]와 [B], [기준]으로 보면 차이가 납니다.",
+      "flow": "비교 대상 → 같은 기준의 차이 → 선택",
+      "requirements": "단위·조건이 같은 검증 수치만 쓴다."
+    },
+    {
+      "id": "result_first",
+      "name": "결과 먼저 공개",
+      "template": "이게 [행동] 후의 결과입니다. 어떻게 했는지 보여드릴게요.",
+      "flow": "확인된 결과 → 과정 → 적용 조건",
+      "requirements": "실제 결과 자료가 있어야 한다."
+    },
+    {
+      "id": "challenge",
+      "name": "제약·도전",
+      "template": "[제약] 안에서 [목표]가 가능할까요?",
+      "flow": "제약과 목표 → 시도 → 확인된 결과",
+      "requirements": "실행·촬영 가능한 도전만 제안하고 경험을 만들지 않는다."
+    },
+    {
+      "id": "question_test",
+      "name": "선택·퀴즈",
+      "template": "[A]와 [B], 여러분은 어느 쪽을 고르시겠어요?",
+      "flow": "선택 요청 → 판정 → 이유",
+      "requirements": "근거 있는 판정과 비교 기준이 필요하다."
+    },
+    {
+      "id": "audience",
+      "name": "대상 지목",
+      "template": "[특정 상황]이라면 이 기준부터 확인하세요.",
+      "flow": "대상 명시 → 핵심 기준 → 행동",
+      "requirements": "해당 대상의 정보가 본문에서 실제 제공되어야 한다."
+    },
+    {
+      "id": "mistake",
+      "name": "실수·손실 경고",
+      "template": "[행동]하기 전에 [놓치기 쉬운 조건]부터 확인하세요.",
+      "flow": "손실 가능성 → 이유 → 예방 행동",
+      "requirements": "실제 위험의 범위를 밝히고 공포·손실액을 만들지 않는다."
+    },
+    {
+      "id": "story",
+      "name": "경험·사건 진입",
+      "template": "[사건]이 생긴 뒤 [기존 생각]이 달라졌습니다.",
+      "flow": "구체 사건 → 전환점 → 배울 행동",
+      "requirements": "본인 경험은 클라이언트의 확인된 경험만 사용한다."
+    },
+    {
+      "id": "simple_steps",
+      "name": "복잡함 줄이기",
+      "template": "[목표], 먼저 이 [개수]가지만 확인하면 됩니다.",
+      "flow": "복잡한 문제 → 소수 기준 → 실행",
+      "requirements": "필수 조건을 생략해 단순한 척하지 않고 실제 항목 수를 맞춘다."
+    },
+    {
+      "id": "reveal",
+      "name": "숨은 이유 공개",
+      "template": "[익숙한 현상]에는 잘 드러나지 않는 이유가 있습니다.",
+      "flow": "익숙한 현상 → 정보 공백 → 근거 있는 설명",
+      "requirements": "아무도 모른다·유일한 비법 등 미확인 독점성을 주장하지 않는다."
+    },
+    {
+      "id": "demonstration",
+      "name": "즉시 시연",
+      "template": "[방법 A]와 [방법 B]를 같은 조건에서 해보겠습니다.",
+      "flow": "행동 제시 → 관찰 → 차이 설명",
+      "requirements": "실제 시연과 제안 화면을 구분하고 미촬영 결과를 만들지 않는다."
+    }
+  ],
+  "examples": [
+    {
+      "id": "seed:baguette",
+      "url": "https://www.youtube.com/watch?v=se50viFJ0AQ",
+      "creator": "MrBeast",
+      "title": "파리에서 바게트를 사오겠느냐는 제안",
+      "fields": [
+        "여행",
+        "챌린지"
+      ],
+      "format": "short",
+      "pattern_id": "challenge",
+      "opening": "If I give you a hundred dollars, would you go to Paris to get me a baguette?",
+      "opening_ko": "100달러를 주면 파리에 가서 바게트를 사다 주겠느냐는 질문.",
+      "mechanism": "일상적인 물건과 해외 이동의 큰 수고를 결합해 선택 결과를 궁금하게 한다.",
+      "promise": "영상에 제시한 질문·도전·실천 항목의 답을 본문에서 확인",
+      "published_at": "2022-12-08",
+      "views": 1815777846,
+      "metric_source": "https://www.youtube.com/watch?v=se50viFJ0AQ",
+      "opening_source": "https://www.dailymotion.com/video/x9o2xxy",
+      "checked_on": "2026-10-28",
+      "source_kind": "published_transcript",
+      "audio_verified": false,
+      "visual_verified": false,
+      "metric_kind": "source_snapshot",
+      "scope": "historical_structure_study",
+      "status": "analyzed"
+    },
+    {
+      "id": "seed:egg",
+      "url": "https://www.youtube.com/watch?v=BYVZh5kqaFg",
+      "creator": "Mark Rober",
+      "title": "우주 높이에서 달걀 떨어뜨리기",
+      "fields": [
+        "과학",
+        "실험"
+      ],
+      "format": "long",
+      "pattern_id": "challenge",
+      "opening": "This is space, and this is an egg moments before I attempted the world's highest egg drop.",
+      "opening_ko": "우주와 달걀을 보여주며 가장 높은 곳에서 떨어뜨리는 실험 직전이라고 소개.",
+      "mechanism": "작은 일상 물체와 극단적인 실험 규모를 바로 연결한다.",
+      "promise": "영상에 제시한 질문·도전·실천 항목의 답을 본문에서 확인",
+      "published_at": "2022-11-25",
+      "views": 150700000,
+      "metric_source": "https://glasp.co/youtube/BYVZh5kqaFg",
+      "opening_source": "https://glasp.co/youtube/BYVZh5kqaFg",
+      "checked_on": "2026-10-28",
+      "source_kind": "published_transcript",
+      "audio_verified": false,
+      "visual_verified": false,
+      "metric_kind": "source_snapshot",
+      "scope": "historical_structure_study",
+      "status": "analyzed"
+    },
+    {
+      "id": "seed:buried",
+      "url": "https://www.youtube.com/watch?v=9bqk6ZUsKyA",
+      "creator": "MrBeast",
+      "title": "관 속에 묻힌 채 50시간 지내기",
+      "fields": [
+        "챌린지",
+        "예능"
+      ],
+      "format": "long",
+      "pattern_id": "challenge",
+      "opening": "I'm gonna spend the next 50 hours buried alive in this coffin.",
+      "opening_ko": "지금부터 이 관에 묻힌 채 50시간을 보내겠다는 선언.",
+      "mechanism": "기간·장소·제약을 첫 발화에서 제시해 성공 여부에 관심을 모은다.",
+      "promise": "영상에 제시한 질문·도전·실천 항목의 답을 본문에서 확인",
+      "published_at": "2021-03-27",
+      "views": 327060000,
+      "metric_source": "https://pickscribe.com/pt/v/9bqk6ZUsKyA",
+      "opening_source": "https://pickscribe.com/pt/v/9bqk6ZUsKyA",
+      "checked_on": "2026-10-28",
+      "source_kind": "published_transcript",
+      "audio_verified": false,
+      "visual_verified": false,
+      "metric_kind": "source_snapshot",
+      "scope": "historical_structure_study",
+      "status": "analyzed"
+    },
+    {
+      "id": "seed:meal",
+      "url": "https://www.youtube.com/watch?v=AYXfaVD5o40",
+      "creator": "Joshua Weissman",
+      "title": "일주일 식사를 짧은 시간에 준비하기",
+      "fields": [
+        "요리",
+        "식단"
+      ],
+      "format": "long",
+      "pattern_id": "story",
+      "opening": "many of you don't know what I'm about to tell you",
+      "opening_ko": "시청자가 모르던 자신의 이야기를 꺼내겠다고 예고.",
+      "mechanism": "비용·시간을 약속한 제목에 개인의 출발점을 덧붙이는 이야기형 진입이다.",
+      "promise": "영상에 제시한 질문·도전·실천 항목의 답을 본문에서 확인",
+      "published_at": "2023-01-04",
+      "views": 5900000,
+      "metric_source": "https://glasp.co/youtube/AYXfaVD5o40",
+      "opening_source": "https://glasp.co/youtube/AYXfaVD5o40",
+      "checked_on": "2026-10-28",
+      "source_kind": "published_transcript",
+      "audio_verified": false,
+      "visual_verified": false,
+      "metric_kind": "source_snapshot",
+      "scope": "historical_structure_study",
+      "status": "analyzed"
+    },
+    {
+      "id": "seed:skin",
+      "url": "https://www.youtube.com/watch?v=OrElyY7MFVs",
+      "creator": "Ali Abdaal",
+      "title": "근거를 바탕으로 단순화한 피부관리",
+      "fields": [
+        "뷰티",
+        "피부관리"
+      ],
+      "format": "long",
+      "pattern_id": "simple_steps",
+      "opening": "All right, so having the perfect skincare routine is actually pretty simple.",
+      "opening_ko": "피부관리 루틴은 생각보다 단순하다고 먼저 말한다.",
+      "mechanism": "복잡한 선택의 부담을 낮추고 곧바로 실천 항목을 제시한다. 효능 근거는 별도 확인한다.",
+      "promise": "영상에 제시한 질문·도전·실천 항목의 답을 본문에서 확인",
+      "published_at": "2022-06-28",
+      "views": 8700000,
+      "metric_source": "https://rosetta.to/u/aliabdaal/my-evidence-based-skincare-routine",
+      "opening_source": "https://rosetta.to/u/aliabdaal/my-evidence-based-skincare-routine",
+      "checked_on": "2026-10-28",
+      "source_kind": "published_transcript",
+      "audio_verified": false,
+      "visual_verified": false,
+      "metric_kind": "source_snapshot",
+      "scope": "historical_structure_study",
+      "status": "analyzed"
+    },
+    {
+      "id": "seed:study",
+      "url": "https://www.youtube.com/watch?v=lg5f0KjD-VI",
+      "creator": "simple, actually",
+      "title": "공부를 하고 싶어지는 방법",
+      "fields": [
+        "교육",
+        "공부"
+      ],
+      "format": "long",
+      "pattern_id": "problem",
+      "opening": "ever wish you could actually want to study",
+      "opening_ko": "공부를 진심으로 하고 싶었던 적이 있느냐는 질문.",
+      "mechanism": "해야 하는데 하기 싫다는 시청자의 갈등을 짧은 질문으로 드러낸다.",
+      "promise": "영상에 제시한 질문·도전·실천 항목의 답을 본문에서 확인",
+      "published_at": "2025-03-20",
+      "views": 350000,
+      "metric_source": "https://glasp.co/youtube/lg5f0KjD-VI",
+      "opening_source": "https://glasp.co/youtube/lg5f0KjD-VI",
+      "checked_on": "2026-10-28",
+      "source_kind": "published_transcript",
+      "audio_verified": false,
+      "visual_verified": false,
+      "metric_kind": "source_snapshot",
+      "scope": "historical_structure_study",
+      "status": "analyzed"
+    },
+    {
+      "id": "seed:rich",
+      "url": "https://www.youtube.com/watch?v=X_XNSeW9jok",
+      "creator": "Ali Abdaal",
+      "title": "부자가 되는 방법을 다루는 이유",
+      "fields": [
+        "재테크",
+        "사업"
+      ],
+      "format": "long",
+      "pattern_id": "reveal",
+      "opening": "this is a video on how to get rich why am I making a video on how to get rich",
+      "opening_ko": "부자가 되는 방법을 다루겠다고 밝히고 자신이 이 영상을 만드는 이유를 질문.",
+      "mechanism": "주제를 바로 확인시킨 뒤 화자가 설명할 이유로 연결한다. 고조회수 사례에도 평범한 도입이 있다.",
+      "promise": "영상에 제시한 질문·도전·실천 항목의 답을 본문에서 확인",
+      "published_at": "2025-04-18",
+      "views": 387600,
+      "metric_source": "https://glasp.co/youtube/X_XNSeW9jok",
+      "opening_source": "https://glasp.co/youtube/X_XNSeW9jok",
+      "checked_on": "2026-10-28",
+      "source_kind": "published_transcript",
+      "audio_verified": false,
+      "visual_verified": false,
+      "metric_kind": "source_snapshot",
+      "scope": "historical_structure_study",
+      "status": "analyzed"
+    }
+  ]
+}

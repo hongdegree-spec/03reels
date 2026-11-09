@@ -1,0 +1,9 @@
+{
+  "name": "03reels-auto-dev-agent",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Bounded Copilot worker for the script-extractor feature",
+  "dependencies": {
+    "@github/copilot": "latest"
+  }
+}
