@@ -316,7 +316,7 @@ def plan(base: dict, current: dict, draft: dict, replace_fields: list[str], repl
             if len(blocks) != 1:
                 raise ValueError("기존 화면 자막 영역을 유일하게 읽을 수 없습니다.")
             old_captions = blocks[0].group()
-            if old_captions.rstrip() != captions.rstrip():
+            if canonical_markup(old_captions) != canonical_markup(captions):
                 if not replace_captions:
                     raise ValueError("기존 화면 자막을 바꾸려면 --replace-screen-captions를 지정하세요.")
                 modified = modified[:blocks[0].start()] + captions + modified[blocks[0].end():]

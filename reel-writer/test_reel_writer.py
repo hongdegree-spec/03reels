@@ -51,6 +51,25 @@ class WriterTests(unittest.TestCase):
     def test_titled_url(self):
         self.assertEqual(page_id("https://app.notion.com/p/14_-3ec5fe85ea4d8136a2a3f87e3c49276d"), ID)
 
+    def test_existing_xml_captions_preserve_normalized_markup_but_reject_text_changes(self):
+        table = FINAL[FINAL.index('<table'):]
+        script = {field: '새 ' + field for field in FIELDS}
+        for field, value in script.items():
+            table = table.replace('<td>' + field + '</td><td></td>',
+                                  '<td>' + field + '</td><td>' + value + '</td>')
+        body = (XML_REF + '<toggle heading="h2">\n최종 (A+B+C)\n\n' + table +
+                '\n### 화면 자막\n\n- 처음: 기존 자막<br />둘째\n\n</toggle>')
+        before = snapshot(fetched(body))
+        _, draft = prepare(before, [], DEFAULT_HEADING, '기존 원고 보존 확인')
+        draft['script'] = script
+        draft['screen_captions'] = [{'scene': '처음', 'text': '기존 자막\n둘째'}]
+        payload = plan(before, before, draft, [])
+        self.assertEqual(payload['content_updates'], [])
+        self.assertTrue(verify(before, before, draft, payload)['verified'])
+        draft['screen_captions'][0]['text'] = '실제 문장 변경'
+        with self.assertRaisesRegex(ValueError, '기존 화면 자막'):
+            plan(before, before, draft, [])
+
     def test_foreign_host_rejected(self):
         with self.assertRaises(ValueError):
             page_id("https://example.com/" + ID)

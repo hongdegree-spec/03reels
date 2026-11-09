@@ -506,8 +506,8 @@
     },
     {
       "path": "device-setup/TEST_REPORT.md",
-      "bytes": 6849,
-      "sha256": "682092c7269456ce4d67d2ccac838436eaf593a3388e3046d5e429e4ba1e45d1"
+      "bytes": 7851,
+      "sha256": "9b3b09c39d64bbce73e9d2551879a224d37b26b2e4eab12c2828084f923bdf31"
     },
     {
       "path": "device-setup/assignment-policy.json",
@@ -661,8 +661,8 @@
     },
     {
       "path": "reel-writer/reel_writer.py",
-      "bytes": 26722,
-      "sha256": "7bfd7b6f2fba696d2a5e010998076ee9ad82ced71590703bd6c208162d5d9674"
+      "bytes": 26740,
+      "sha256": "603e49b751787d51bbecf6946203b8cf958268204b23c7d8ae9e58f02d27927c"
     },
     {
       "path": "reel-writer/test_creative_plan.py",
@@ -676,8 +676,8 @@
     },
     {
       "path": "reel-writer/test_reel_writer.py",
-      "bytes": 20284,
-      "sha256": "e2816e328b188e786ce9582c8b4907adcf4cc1fbe4373b141899946da3d4b395"
+      "bytes": 21471,
+      "sha256": "7ab7009b1b6f66c8e4c8c53c5fcd0c7ef3960ba368a3c2d251bf2fc06fe6225b"
     },
     {
       "path": "reel-writer/test_writing_guides.py",
