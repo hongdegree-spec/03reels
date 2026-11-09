@@ -8,10 +8,11 @@
 
 1. 맥북의 원본 코드·가이드 확인과 기존 작성기 오프라인 검사.
 2. `prepare_source.py`로 소스 사본·파일별 SHA-256 목록을 생성하고 게시할 파일을 검토.
-3. GitHub `hongdegree-spec/03reels` **비공개** 저장소 준비. 현재 조회 가능한 저장소는 없고
-   이 로컬 저장소에도 remote가 없다. 저장소 부재가 계정 전체에 저장소가 없다는 뜻은 아니다.
+3. GitHub [hongdegree-spec/03reels](https://github.com/hongdegree-spec/03reels) **비공개** 저장소에
+   검증한 공유 소스를 최초 게시했다. 공유용 사본의 origin을 연결했고 원본 운영 폴더의
+   Git 설정과 기존 변경은 보존했다.
 4. 사용자의 후속 ‘맥북 개발·GitHub 연결·업로드 진행’ 지시 범위에서 검증한 사본의
-   초기 커밋·푸시를 진행한다. 현재 필요한 것은 GitHub CLI 최초 로그인이다.
+   초기 커밋·푸시를 진행했다. GitHub CLI 로그인 계정과 원격 커밋·비공개 상태를 확인했다.
 5. PC의 Windows/WSL/VS Code 설치 상태 확인 → 설치·로그인 → 별도 코드 사본 clone.
 6. 같은 소스 manifest의 PC 오프라인 검사 → 기기별 인계·기존 실행 상태 재확인.
 7. 양쪽 실제 작업의 실행 구간이 겹치는지, 원고·출처·검수·저장 결과가 맞는지 검증.
@@ -35,7 +36,7 @@ python3 device-setup/prepare_source.py --out device-setup/local/source-20261109
 원본 폴더 전체에서 `git add .`하지 않는다.
 
 생성한 `SOURCE_MANIFEST.json`의 목록과 제외 결과를 검토한다. 검토용 소스 사본에서만
-`git init`과 파일 staging을 진행했다. 초기 커밋·remote 연결·푸시는 아직 실행하지 않았다.
+`git init`·파일 staging·초기 커밋·remote 연결·푸시를 진행했다.
 맥북 운영 폴더의 Git 상태나 기존 변경을 재설정하지 않는다.
 
 ## PC에 설치할 것
@@ -96,8 +97,8 @@ cd 03reels
 code .
 ```
 
-GitHub 로그인은 해당 PC의 인증 흐름으로 수행한다. 이 URL의 저장소는 아직 생성·게시
-확인 전이므로 지금 clone 성공을 전제하지 않는다. 기존 `~/code/03reels`가 있으면 덮어쓰지
+GitHub 로그인은 해당 PC의 인증 흐름으로 수행한다. 이 URL의 비공개 저장소는 최초 게시를
+확인했으며 PC 계정에도 저장소 접근이 필요하다. 기존 `~/code/03reels`가 있으면 덮어쓰지
 말고 현재 remote와 변경사항부터 확인한다. VS Code 좌측 하단의 `WSL: Ubuntu`를 확인하고
 그 창에 Codex 확장을 설치·로그인한다. 프로젝트는 `/home/...` 아래에 둔다.
 
@@ -158,7 +159,8 @@ Slack/Notion 쓰기는 수행하지 않는다. requirements는 현재 미고정 
 - [Microsoft: VS Code WSL](https://code.visualstudio.com/docs/remote/wsl)
 - [GitHub: 새 저장소 생성](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-new-repository)
 
-현재 PC의 실제 연결·설치·로그인, GitHub 생성/게시, 두 기기 실제 원고 실행은 미확인이다.
+GitHub 비공개 저장소의 최초 게시를 확인했다. PC의 실제 연결·설치·로그인과 두 기기
+실제 원고 실행은 미확인이다.
 맥북의 오프라인 검사 결과는 `local/` 진단 파일에서 확인한다.
 
 ## 맥북 소스 검증·최초 게시 도구
@@ -201,8 +203,8 @@ python3 -B device-setup/publish_source.py \
   --publish --receipt device-setup/local/publication-receipt.json
 ```
 
-연결된 GitHub 플러그인 인증은 CLI 인증과 별개다. CLI가 인증되지 않았으면 저장소 생성·
-푸시는 아직 미실행이며, 사용자가 로그인한 뒤 같은 검증된 사본으로 진행한다.
+연결된 GitHub 플러그인 인증은 CLI 인증과 별개다. 이번 맥북에서는 사용자의 최초 로그인
+완료 뒤 저장소 생성·푸시·원격 커밋 재조회를 수행했다. 다른 기기는 각자 로그인해야 한다.
 이번 도구는 최초 게시용이다. 게시 응답이 미확인이거나 이미 커밋이 있는 사본은 원격
 상태를 먼저 조회하고 중복 커밋/재전송하지 않는다. 이후 양방향 동기화·자동 배정은 별도 범위다.
 

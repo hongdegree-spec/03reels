@@ -10,8 +10,10 @@
 `device-setup/verify_source.py`와 `publish_source.py`를 추가하고 관련 로컬/모의12개 검사를
 통과했다. 소스 혼입/변조 검사와 계정·소유자·비공개·빈 저장소 검사, 최초 커밋·비강제 푸시·
 원격 커밋 재확인·미확인 재전송 금지를 준비했다. 공식 GitHub CLI를 체크섬 검증 후
-작업 local/에 설치했다. CLI와 연결 플러그인의 인증은 별개여서 현재 최초 로그인 절차를
-진행 중이다. 실제 게시 성공은 게시 영수증과 원격 재조회로만 확정한다.
+작업 local/에 설치했다. CLI와 연결 플러그인의 인증은 별개이며 사용자가 최초 로그인을
+완료했다. 비공개 [hongdegree-spec/03reels](https://github.com/hongdegree-spec/03reels)를 생성하고
+175개 파일을 최초 커밋 `6fedffe8e8008ad872dfbeb94febc32dba7b9d29`로 푸시했다. 원격 커밋과
+비공개 상태를 재조회해 확인했다. 실제 게시 근거는 local/publication-receipt-20261109.json이다.
 설치·도구·검증 범위는 [기기 준비 안내](../device-setup/README.md)와
 [시험 기록](../device-setup/TEST_REPORT.md)을 따른다. PC 실제 동시 시험과 클라우드 브라우저
 전환은 여전히 별도 미완료 단계다.

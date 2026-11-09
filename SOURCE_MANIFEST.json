@@ -21,8 +21,8 @@
     },
     {
       "path": "auto-dev-agent/CLOUD_WINDOWS_PLAN.md",
-      "bytes": 26997,
-      "sha256": "4d24594008d2ea37b1484ebd425bb086da2ecd9268dfa375e722598c11ec0d04"
+      "bytes": 27233,
+      "sha256": "c3e0fc5aaa5e9157aae8b1f6a8f2c4b37d27645d787ec6d05119115d76cdce92"
     },
     {
       "path": "auto-dev-agent/CODEX_ORCHESTRATOR.md",
@@ -476,13 +476,13 @@
     },
     {
       "path": "device-setup/README.md",
-      "bytes": 13507,
-      "sha256": "dcd16ca02a6fd3bee6b2b584a5a75dc04417c5423cb5ecb88dc7f90cd0e5c8ec"
+      "bytes": 13585,
+      "sha256": "897cd8f960a7ebfcb33cbb9a9380998ae942acd0e018e8fd7d1607ec8060af41"
     },
     {
       "path": "device-setup/TEST_REPORT.md",
-      "bytes": 2656,
-      "sha256": "7f93bc2988e8de519d317bf2aa25a4c195ffdcc8c1476c464e6bd250fa663c6b"
+      "bytes": 3995,
+      "sha256": "c4335efe1bdc115b4418216497d793495159ddaa1f70941edb79293985132c61"
     },
     {
       "path": "device-setup/bootstrap-wsl.sh",
