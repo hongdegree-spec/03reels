@@ -85,9 +85,12 @@ def get_reel_text(reel_url: str) -> dict[str, str]:
 | `url` | 문자열 | 입력한 원본 링크 |
 | `title` | 문자열 | 다운로드 도구가 제공한 제목, 없으면 빈 문자열 |
 | `caption` | 문자열 | 게시물 본문, 없으면 빈 문자열 |
+| `caption_state` | 문자열 | `full_description`: 다운로드 메타데이터의 description 원문, `description_empty`: 명시적으로 빈 description, `description_unavailable`: 필드 누락/null |
 | `transcript` | 문자열 | 인식한 음성을 이어 붙인 대본, 인식된 내용이 없으면 빈 문자열 |
 
 음성 대본은 원문 인식 결과이며 요약·교정·화면 글자 OCR은 포함하지 않는다. `segments`에 인식 구간·시간·신뢰도 값을, `speech_quality`에 모델·언어·경고를 별도 반환한다. 한국어 카드명·숫자 등은 오인식할 수 있다.
+
+2026-11-09: `caption_state`를 반환하여 기존 `content-pipeline/research.py`의 coverage 검사와 연결했다. description 누락/null은 빈 게시글 확인으로 처리하지 않는다. `full_description`은 다운로드 응답의 원문 확보 상태이며, 브라우저 화면과의 독립 대조·의학 주장 검증·Work 브라우징 실행을 뜻하지 않는다. 단절된 문장 등 원문 이상은 별도 검수에서 보류한다.
 
 ### 원문을 노션에 정리하는 규칙 (2026-10-03 사용자 지시)
 

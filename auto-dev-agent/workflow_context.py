@@ -35,7 +35,7 @@ def build(root, channel, instruction):
     """Keywords select guidance only; they never dispatch work or grant authorization."""
     root = root.resolve()
     text = instruction.casefold()
-    inline = ['AGENTS.md', 'auto-dev-agent/WORKFLOW_ROUTING.md']
+    inline = ['AGENTS.md', 'auto-dev-agent/WORKFLOW_ROUTING.md', 'auto-dev-agent/WORK_BROWSER.md']
     required = []
     for profile in PROFILES.values():
         if channel == profile['channel'] or any(term.casefold() in text for term in profile['terms']):

@@ -92,6 +92,9 @@ def extract_reel(url: str, model_name: str = "base", *, language: str | None = N
         "url": url,
         "title": str(metadata.get("title") or ""),
         "caption": str(metadata.get("description") or ""),
+        "caption_state": ("full_description" if metadata.get("description") else
+                          "description_empty" if metadata.get("description") == "" else
+                          "description_unavailable"),
         "transcript": transcript,
         "segments": segment_rows,
         "speech_quality": quality,

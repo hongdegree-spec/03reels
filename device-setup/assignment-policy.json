@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "coordinator": "mac",
+  "availability_max_age_seconds": 60,
+  "channel_priority": {"원고작성": 200, "개발지시": 100},
+  "paused_channels": ["영업채널"],
+  "capabilities": {
+    "mac": ["writing", "development", "other"],
+    "pc": ["writing"]
+  },
+  "tie_order": {
+    "writing": ["pc", "mac"],
+    "development": ["mac", "pc"],
+    "other": ["mac", "pc"]
+  }
+}

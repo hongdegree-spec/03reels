@@ -1,5 +1,15 @@
 # 03reels Auto-Dev Agent
 
+## 2026-11-09 최신 적용 — 실행 수·RAM 대기 해제와 원고 우선
+
+Slack 전역(`claude/codex/vscode.parallel`)·채널별(`native_parallel`) 실행 제한은 `null`로 명시적 무제한을 지원한다. 생략하면 기존 기본값을 유지하고 0/음수/문자열/불리언은 거부한다. 운영 배정은 **원고작성200 → 개발지시100 → 나머지 활성 채널0**이다. 같은 채널의 앞선 대화가 로딩 중이어도 독립 스레드를 배정하며, 같은 스레드의 동시 쓰기와 접수 미확인 재실행은 막는다.
+
+`codex.memory_gate: false`는 메모리압박 조회 자체를 생략한다. RAM/스왑을 기다리지 않으며 기존 디스크20GiB·CPU 검사는 유지한다. VS Code Codex의 1차 판단·기존 담당 실행/continue·영업 pause는 보존한다. 설정과 Python 파일은 다음 정상10초 주기에 다시 읽으므로 서비스/작업 재시작이나 운영 DB 직접 수정이 필요 없다.
+
+브라우징은 `browsing.provider: chatgpt_work_cloud`, `local_fallback: false`와 [WORK_BROWSER.md](WORK_BROWSER.md)를 새 지시·후속·continue 입력에 전달한다. 실제 Work 결과를 기존 원문/수집/작성 검증기에 인계한다. **현재 호출 가능한 Work 원격 브라우저 연결은 미확인이고 자동 실행 어댑터는 없다.** 정책/입력 전달과 실제 원격 브라우징 성공을 구분한다. 연결이 필요한 단계만 미실행으로 기록하고 독립 작업은 계속한다. 로컬 Chrome/일반 웹검색으로 Work 실행 결과를 대체하지 않는다. RAM 비교는 작업 시작 조건이 아니다.
+
+관련 검사: `python3 -B -m unittest test_vscode_primary test_headless_codex test_ide_bridge test_workflow_context test_queue_wait_reports test_claude_runner -q` (auto-dev-agent에서 실행). 실제 운영 관찰은 [시험 기록](SLACK_DEV_TEST_REPORT.md)의 최신 항목을 따른다. 아래 과거 전체1개·동등 우선·pressure 시작 조건은 이 최신 결정으로 대체됐다.
+
 ## 2026-11-09 Work 브라우저 전환 점검
 
 [클라우드 계획의 직접 연결 점검](CLOUD_WINDOWS_PLAN.md)에 공식 지원 범위·현재 도구 연결 부재·로컬 수집/편집 의존성과 단일 RAM 표본을 기록했다. 현재 Slack CLI에서 Work 클라우드 브라우저 호출과 실제 RAM 감소를 모두 확인하지 못해 전체 전환은 적용하지 않았다. 공식 문서 조회/웹 검색을 클라우드 브라우저 접속 성공으로 기록하지 않는다. 운영 설정·기존 실행·로그인·사용자 탭은 보존했다. 다음 단계는 호출 가능한 Work 클라우드 브라우저 환경 연결 후 실제 수집 호환성과 동일 입력 RAM 비교다.

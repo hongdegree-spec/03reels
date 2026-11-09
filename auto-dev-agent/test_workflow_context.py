@@ -10,7 +10,7 @@ class WorkflowContextTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        paths = ['AGENTS.md', 'auto-dev-agent/WORKFLOW_ROUTING.md']
+        paths = ['AGENTS.md', 'auto-dev-agent/WORKFLOW_ROUTING.md', 'auto-dev-agent/WORK_BROWSER.md']
         for profile in workflows.PROFILES.values():
             paths.extend(profile['inline'] + profile['required'])
         for name in paths:
@@ -24,6 +24,7 @@ class WorkflowContextTests(unittest.TestCase):
                 prompt = workflows.build(self.root, channel, '현재 상태 확인')
                 self.assertIn('CURRENT AGENTS.md', prompt)
                 self.assertIn('CURRENT auto-dev-agent/WORKFLOW_ROUTING.md', prompt)
+                self.assertIn('CURRENT auto-dev-agent/WORK_BROWSER.md', prompt)
                 self.assertIn(str(self.root.resolve()), prompt)
                 self.assertIn('문서 연결은 실행 권한을 추가하지 않습니다', prompt)
 
@@ -60,6 +61,11 @@ class WorkflowContextTests(unittest.TestCase):
                     path.write_bytes(content)
                 with self.assertRaisesRegex(ValueError, 'reel-writer/HOOK_GUIDE.md'):
                     workflows.build(self.root, '원고작성', '계속')
+
+    def test_missing_work_browser_procedure_blocks_every_channel_before_dispatch(self):
+        (self.root / 'auto-dev-agent/WORK_BROWSER.md').unlink()
+        with self.assertRaisesRegex(ValueError, 'WORK_BROWSER.md'):
+            workflows.build(self.root, '개발지시', '계속')
 
 
 if __name__ == '__main__':

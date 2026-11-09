@@ -12,19 +12,20 @@ ROOT = Path(__file__).resolve().parent.parent
 FOLDERS = ('auto-dev-agent', 'content-pipeline', 'reel-writer',
            'reference-collector', 'script-extractor', 'schedule-manager', 'device-setup')
 DOCS = {
-    'AGENTS.md', 'README.md', 'WORKFLOW_ROUTING.md', 'CODEX_ORCHESTRATOR.md',
+    'AGENTS.md', 'README.md', 'WORKFLOW_ROUTING.md', 'WORK_BROWSER.md', 'CODEX_ORCHESTRATOR.md',
     'CLOUD_WINDOWS_PLAN.md', 'DEVELOPMENT_PLAN.md', 'TEST_REPORT.md',
     'WORKFLOW.md', 'WRITING_GUIDE.md', 'VOICE_GUIDE.md', 'MATERIAL_GUIDE.md',
     'STRUCTURE_GUIDE.md', 'HOOK_GUIDE.md', 'HOOK_EXAMPLES.md', 'HOOK_RESEARCH.md',
     'SENTENCE_GUIDE.md', 'STRUCTURE_RESEARCH.md', 'GUIDE_HISTORY.md',
     'EXTRACTION_GUIDE.md', 'SLACK_WRITING_RULES.md', 'SLACK_DEV_RULES.md',
-    'AGENT_RULES.md', 'FINAL_HANDOFF.md',
+    'AGENT_RULES.md', 'FINAL_HANDOFF.md', 'ASSIGNMENT.md',
 }
 EXTRA = (
     'AGENTS.md', 'reel-writer/hook_catalog.json', 'reel-writer/hook_research.json',
     'reel-writer/hook-research/2026-10-28-instagram-observations.json',
     'script-extractor/requirements.txt',
     'device-setup/bootstrap-wsl.sh',
+    'device-setup/assignment-policy.json',
     'auto-dev-agent/package.json', 'auto-dev-agent/package-lock.json',
 )
 SECRET = re.compile(rb'(?:xox[baprs]-[A-Za-z0-9-]{20,}|ntn_[A-Za-z0-9_]{30,}|'

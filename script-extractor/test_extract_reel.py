@@ -79,6 +79,7 @@ class ExtractReelTests(unittest.TestCase):
                                       language="ko", allow_partial=True)
 
         self.assertEqual(result["caption"], "Caption text")
+        self.assertEqual(result["caption_state"], "full_description")
         self.assertEqual(result["transcript"], "안녕하세요 릴스")
         self.assertEqual(result["title"], "Reel title")
         self.assertEqual(result["speech_quality"]["state"], "speech_extracted")
@@ -99,6 +100,7 @@ class ExtractReelTests(unittest.TestCase):
             with patch.dict(sys.modules, {"yt_dlp": types.SimpleNamespace(YoutubeDL=lambda _: downloader)}), patch("extract_reel._load_model", return_value=model):
                 result = extract_reel("https://www.instagram.com/p/ABC123/", allow_partial=True)
                 self.assertEqual(result["caption"], "original caption")
+                self.assertEqual(result["caption_state"], "full_description")
                 self.assertEqual(result["transcript"], "")
                 self.assertEqual(result["speech_quality"]["state"], "speech_failed")
                 with self.assertRaises(RuntimeError):
@@ -112,6 +114,25 @@ class ExtractReelTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 extract_reel("https://www.instagram.com/p/ABC123/", allow_partial=True)
             loader.assert_not_called()
+
+    def test_missing_description_is_not_verified_empty_caption(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            audio = Path(temp_dir) / "audio.m4a"
+            audio.touch()
+            downloader = unittest.mock.MagicMock()
+            downloader.__enter__.return_value = downloader
+            downloader.prepare_filename.return_value = str(audio)
+            model = unittest.mock.Mock()
+            model.transcribe.return_value = (iter([]), None)
+            with patch.dict(sys.modules, {"yt_dlp": types.SimpleNamespace(YoutubeDL=lambda _: downloader)}), patch("extract_reel._load_model", return_value=model):
+                for metadata, state in [({}, "description_unavailable"),
+                                        ({"description": None}, "description_unavailable"),
+                                        ({"description": ""}, "description_empty")]:
+                    with self.subTest(metadata=metadata):
+                        downloader.extract_info.return_value = metadata
+                        result = extract_reel("https://www.instagram.com/p/ABC123/")
+                        self.assertEqual(result["caption"], "")
+                        self.assertEqual(result["caption_state"], state)
 
 
 class QueueRunnerTests(unittest.TestCase):

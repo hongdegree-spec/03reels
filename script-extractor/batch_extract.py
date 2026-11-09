@@ -45,7 +45,8 @@ def batch(manifest, output):
         except Exception as error:
             # Never persist signed download URLs or private headers from stderr.
             stop = any(s in str(error).lower() for s in
-                       ('429', '403', '401', 'rate-limit', 'login required', 'too many requests', 'rate limit', 'challenge'))
+                       ('429', '403', '401', 'rate-limit', 'login required', 'too many requests', 'rate limit', 'challenge',
+                        "this content isn't available to everyone", "can't be seen by certain audiences"))
             value = {'url': row['url'], 'caption': '', 'transcript': '',
                      'status': 'access_blocked' if stop else 'extraction_failed',
                      'source': 'yt-dlp / faster-whisper; text unavailable',

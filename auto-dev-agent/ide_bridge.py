@@ -15,6 +15,8 @@ import headless_codex
 import desktop_app_control
 import queue_wait_reports
 import workflow_context
+import github_source
+import execution_capacity
 from ide_ipc import IdeIPC
 from ide_panels import IdePanels, inherited_settings
 from slack_dev import Store, clean, poll
@@ -28,12 +30,15 @@ STATE = HERE / 'ide-bridge-state'
 
 def config():
     value = json.loads(CONFIG.read_text())
+    for runner, default in (('claude', 6), ('codex', 1), ('vscode', 1)):
+        execution_capacity.limit(value.get(runner, {}), default=default)
     if value.get('vscode',{}).get('enabled'):
         import re
         if not re.fullmatch(r'[A-Za-z0-9_-]{1,64}',value['vscode'].get('generation','')):
             raise ValueError('VS Code 실행 세대 식별자가 유효하지 않습니다.')
     threads, channels = set(), set()
     for route in value['routes']:
+        execution_capacity.limit(route, 'native_parallel', 2)
         if route['thread_id'] in threads or route['slack']['channel_id'] in channels:
             raise ValueError('채널/담당 대화 중복 연결')
         uuid.UUID(route['thread_id'])
@@ -251,14 +256,28 @@ def job_prompt(route, row, result_path, runner='codex', workflow_text=''):
                   if row.get('origin') == 'authorized_schedule' else 'Slack 채널에서 접수 권한이 확인된 참여자의 업무 지시입니다. 지정된 이 VS Code 담당 대화로 전달했습니다. ')
     if runner == 'codex' and route.get('orchestrator') == 'codex_headless':
         origin = origin.replace('지정된 이 VS Code 담당 대화로 전달했습니다.', '이 Slack 스레드의 전용 Codex 실행으로 전달했습니다.')
-    workflow = workflow_context.build(ROOT, route['label'], row['text'] + '\n' + workflow_text)
+    source = github_source.resolve(ROOT, route, row)
+    workflow_root = Path(source['checkout']) if source else ROOT
+    workflow = workflow_context.build(workflow_root, route['label'], row['text'] + '\n' + workflow_text)
+    if source:
+        workflow = github_source.instructions(source) + workflow
+    if route.get('codex', {}).get('memory_gate') is False:
+        origin += '최신 실행 정책: RAM 사용량·메모리 압박·스왑 때문에 작업을 보류하지 않습니다. '
+    if route.get('vscode', {}).get('parallel', 1) is None or route.get('codex', {}).get('parallel', 1) is None:
+        origin += ('다른 독립 Slack 스레드 실행 때문에 기다리지 말고 이 지시를 진행하세요. '
+                   '동일 스레드 직렬화·접수 미확인 중복 방지·공유 파일 충돌 확인은 유지합니다. ')
+    if route.get('browsing', {}).get('provider') == 'chatgpt_work_cloud':
+        origin += ('브라우징은 ChatGPT Work 클라우드 브라우저에서 실제 확보한 결과를 사용하세요. '
+                   'auto-dev-agent/WORK_BROWSER.md의 연결 확인·출처/원문/검증 인계 절차를 적용하세요. '
+                   '로컬 Chrome·in-app browser·일반 웹검색 결과를 Work 결과로 대체하지 마세요. '
+                   '연결이 없으면 해당 단계만 미실행으로 남기고 독립적으로 가능한 작업은 계속하세요. ')
     if route.get('vscode',{}).get('enabled'):
         task='slack_'+row['ts'].replace('.','_')
         origin += ('Codex 데스크톱 앱 전용 기능이 필요할 때만 python3 /Users/cindy/Project/03reels/auto-dev-agent/desktop_app_control.py acquire --task '+task+' 로 앱을 엽니다. 앱 작업이 끝나면 같은 ID로 release를 시도하며 현재 VS Code turn이 실행 중이면 보류될 수 있습니다. 최종 done을 호스트가 확인한 뒤 같은 작업ID의 종료 검사를 다시 합니다. 사용자 앱/다른 실행을 강제 종료하지 않습니다. ' )
     writing_feedback = ''
     if route['label'] == '원고작성':
         writing_feedback = ('\n원고 최종 전달 절차를 읽고 적용하세요. 개발 반영·예시 설명은 실제 전달 명령과 구분합니다.\n'
-                            + (ROOT / 'content-pipeline/FINAL_HANDOFF.md').read_text(encoding='utf-8') + '\n')
+                            + (workflow_root / 'content-pipeline/FINAL_HANDOFF.md').read_text(encoding='utf-8') + '\n')
     if route['label'] == '영업채널':
         writing_feedback = (
             '\n영업 글 작성·수정·피드백 처리 전 02/threads-sales/OUR_SERVICE_WRITING_GUIDE.md를 읽으세요. '
@@ -654,7 +673,7 @@ def advance_fifo_threads(store, slack, route, ipc, home, panels, claude_slots, n
     blocked = set(r[0] for r in store.db.execute("SELECT parent FROM messages WHERE state IN ('ide_result_missing','ide_stalled')"))
     native_count = sum(json.loads(r[0]).get('runner') != 'claude' for r in store.db.execute(
         "SELECT m.value FROM meta m JOIN messages s ON m.key='ide_job:'||s.ts WHERE s.state IN ('ide_dispatching','ide_running')"))
-    native_limit = max(1, int(route.get('native_parallel', 2)))
+    native_limit = execution_capacity.limit(route, 'native_parallel', 2)
     started, waits, seen = 0, [], set()
     native_started = headless_started = 0
     for row in eligible_queue(store, route):
@@ -677,8 +696,9 @@ def advance_fifo_threads(store, slack, route, ipc, home, panels, claude_slots, n
             updates.append(result)
         else:
             waits.append(result)
-            # Keep admission order when the oldest ready chat is still loading.
-            if result['state'].startswith('waiting_'): break
+            # Visit older threads first, but an unloaded chat must not hold up
+            # independent threads when the user has removed execution limits.
+            if result['state'].startswith('waiting_') and native_limit != float('inf'): break
     result = next((u for u in updates if u.get('state') == 'started'), None) or (updates or waits or [{'state':'idle'}])[-1]
     return {**result, 'claude_started': started, 'native_started':native_started, 'headless_started':headless_started, **({'running_updates':updates} if len(updates)>1 else {})}
 
@@ -689,7 +709,7 @@ def advance(store, slack, route, ipc, home, allow_start=True, panels=None, allow
     allow_claude = allow_start if allow_claude is None else allow_claude
     if route.get('scheduling') == 'thread_fifo' and route.get('conversation_mode') == 'slack_thread':
         return advance_fifo_threads(store, slack, route, ipc, home, panels or IdePanels(),
-                                    (claude_slots if claude_slots is not None else int(route.get('claude', {}).get('parallel', 6))), native_slots)
+                                    (claude_slots if claude_slots is not None else execution_capacity.limit(route.get('claude', {}), default=6)), native_slots)
     if claude_slots is not None and claude_enabled(store, route):
         return advance_threads(store, slack, route, ipc, home, allow_start,
                                panels or (IdePanels() if route.get('conversation_mode') == 'slack_thread' else None), claude_slots)
@@ -908,7 +928,7 @@ def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack):
                             "WHERE s.state IN ('ide_dispatching','ide_running')"))
         needs_native = any(r.get('orchestrator') != 'codex_headless' for r in cfg['routes'])
         codex_busy = cfg.get('enabled') and needs_native and not cfg.get('vscode',{}).get('enabled') and any(thread_busy(thread_source(cfg['codex_home'], thread)) for thread in targets)
-        parallel = max(1, int(cfg.get('claude', {}).get('parallel', 6)))
+        parallel = execution_capacity.limit(cfg.get('claude', {}), default=6)
         project_busy = codex_busy or claude_running > 0
         for route in sorted(cfg['routes'], key=lambda r: -int(r.get('priority', 0))):
             state = directory / route['slack']['channel_id']
@@ -993,11 +1013,12 @@ def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack):
                         raise ValueError('댓글 팔로우 예약 작업의 영업채널 연결이 다릅니다.')
                     module.enqueue_due(store, slack, schedule_cfg)
                 route = {**route, 'claude': cfg.get('claude', {}), 'codex': cfg.get('codex', {}),
-                         'legacy_running': max(0, all_running - headless_running), 'vscode':cfg.get('vscode',{})}
+                         'legacy_running': max(0, all_running - headless_running), 'vscode':cfg.get('vscode',{}),
+                         'browsing': cfg.get('browsing', {})}
                 result = advance(store, slack, route, ipc, cfg['codex_home'], allow_start=not project_busy,
                                  claude_slots=max(0, parallel - claude_running),
-                                 headless_slots=max(0, int(cfg.get('codex', {}).get('parallel', 1)) - headless_running),
-                                 native_slots=(max(0,int(cfg['vscode'].get('parallel',1))-native_running-headless_running) if cfg.get('vscode',{}).get('enabled') else None))
+                                 headless_slots=execution_capacity.remaining(cfg.get('codex', {}), headless_running),
+                                 native_slots=(execution_capacity.remaining(cfg['vscode'], native_running+headless_running) if cfg.get('vscode',{}).get('enabled') else None))
                 all_running += result.get('native_started',result.get('headless_started',0))
                 native_running += result.get('native_started',0)-result.get('headless_started',0)
                 headless_running += result.get('headless_started', 0)
@@ -1028,7 +1049,7 @@ def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack):
                 slack = slack_factory(route['slack'], store.directory / 'outbox.sqlite3')
                 try:
                     queue_wait_reports.report(store, slack, route, tasks,
-                        max(1, int(cfg.get('codex', {}).get('parallel', 1))), resource_reason, durable_note)
+                        execution_capacity.limit(cfg.get('vscode', {}) if cfg.get('vscode', {}).get('enabled') else cfg.get('codex', {})), resource_reason, durable_note)
                 except Exception as exc:
                     next(r for r in results if r['channel'] == route['label'])['wait_report_error'] = clean(str(exc))[:500]
                 finally:

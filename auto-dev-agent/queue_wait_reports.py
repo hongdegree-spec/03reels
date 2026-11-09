@@ -80,6 +80,8 @@ def report(store, slack, route, tasks, parallel, resource_reason, post):
             # Blocked threads do not hold up independent later threads.
             busy_parents = {t['parent'] for t in local if t['state'] in ACTIVE + BLOCKED}
             blockers = [t for t in queued[:index] if t['parent'] not in busy_parents]
+            if parallel == float('inf'):
+                blockers = [t for t in blockers if t['parent'] == task['parent']]
             if not blockers:
                 continue
             reason = '같은 채널의 먼저 접수된 작업이 배정되기를 기다리고 있습니다.'

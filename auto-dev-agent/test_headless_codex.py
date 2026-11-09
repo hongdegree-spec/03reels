@@ -177,6 +177,23 @@ class HeadlessTests(unittest.TestCase):
    self.assertIn('메모리',worker.admission({}))
   with patch.object(worker.subprocess,'check_output',side_effect=OSError()):
    self.assertIn('검사 실패',worker.admission({}))
+ def test_memory_disabled_skips_pressure_probe_but_keeps_disk_and_cpu_checks(self):
+  from types import SimpleNamespace
+  with patch.object(worker.subprocess,'check_output',side_effect=OSError('pressure unavailable')) as pressure,patch('shutil.disk_usage',return_value=SimpleNamespace(free=30*1024**3)) as disk,patch.object(worker.os,'getloadavg',return_value=(0,0,0)) as load:
+   self.assertEqual(worker.admission({'memory_gate':False}),'')
+   pressure.assert_not_called();disk.assert_called_once();load.assert_called_once()
+   disk.return_value=SimpleNamespace(free=10*1024**3)
+   self.assertIn('디스크',worker.admission({'memory_gate':False}))
+   disk.return_value=SimpleNamespace(free=30*1024**3);load.return_value=(10000,0,0)
+   self.assertIn('CPU',worker.admission({'memory_gate':False}))
+ def test_unlimited_headless_continuations_start_other_threads_without_legacy_wait(self):
+  self.route['codex']['parallel']=None;self.route['legacy_running']=2
+  for n in range(200,204):self.accept(str(n)+'.1')
+  with patch.object(worker,'alive',return_value=True):
+   self.assertEqual(self.step(float('inf'))['headless_started'],4)
+  for n in range(200,204):
+   prompt=(Path(self.manifest(str(n)+'.1')['job_dir'])/'prompt.md').read_text()
+   self.assertNotIn('새로운 무거운 로컬 작업은 기존 실행의 종료',prompt)
  def test_claude_timeout_kills_only_owned_group(self):
   import subprocess
   with patch.object(claude_consult.subprocess,'Popen') as popen,patch.object(claude_consult.os,'killpg') as kill:

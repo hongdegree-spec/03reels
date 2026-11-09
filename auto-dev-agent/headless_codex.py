@@ -37,8 +37,9 @@ def admission(cfg):
     if not cfg.get('resource_gate', True): return ''
     try:
         import shutil
-        pressure = int(subprocess.check_output(['/usr/sbin/sysctl', '-n', 'kern.memorystatus_vm_pressure_level'], text=True, timeout=5))
-        if pressure != 1: return '메모리 압박: ' + str(pressure)
+        if cfg.get('memory_gate', True):
+            pressure = int(subprocess.check_output(['/usr/sbin/sysctl', '-n', 'kern.memorystatus_vm_pressure_level'], text=True, timeout=5))
+            if pressure != 1: return '메모리 압박: ' + str(pressure)
         if shutil.disk_usage(ROOT).free < 20 * 1024**3: return '디스크 여유 20GiB 미만'
         if os.getloadavg()[0] > (os.cpu_count() or 1) * .8: return 'CPU 부하 높음'
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
@@ -209,7 +210,7 @@ def advance(store, slack, route, ipc, home, slots, bridge, instruction_ts=None):
         result_path = (store.directory/'results'/(row['ts']+'-'+str(uuid.uuid4())+'.json')).resolve()
         result_path.parent.mkdir(parents=True,exist_ok=True)
         prompt = bridge.instruction_prompt(store,route,row,result_path,'codex',home)
-        if route.get('legacy_running'):
+        if route.get('legacy_running') and route.get('codex', {}).get('parallel', 1) is not None:
             prompt += '\n이행 중 기존 실행이 ' + str(route['legacy_running']) + '건 등록돼 있습니다. 상태 확인·사용자 응답·명시적 복구/중지 지시는 처리하되, 빌드·영상처리·학습 등 새로운 무거운 로컬 작업은 기존 실행의 종료를 확인하기 전 시작하지 마세요. 기존 작업을 임의 중단하지 마세요.'
         carried = {k:old[k] for k in ('continuation_digest','continuations','no_progress_count') if k in old}
         # Durable intent before subprocess spawn: never retry an uncertain start.

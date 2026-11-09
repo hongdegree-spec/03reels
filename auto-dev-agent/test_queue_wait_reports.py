@@ -80,6 +80,19 @@ class QueueWaitTests(unittest.TestCase):
         self.accept('201.1', '독립 스레드')
         self.assertEqual(self.report(), 0)
 
+    def test_unlimited_capacity_never_reports_independent_tasks_as_slot_blockers(self):
+        self.accept('200.1', '진행중', state='ide_running')
+        self.accept('201.1', '로딩중인 이전 독립 작업')
+        self.accept('202.1', '다음 독립 작업')
+        tasks = reports.snapshot([self.route], self.root)
+        self.assertEqual(reports.report(self.store, self.slack, self.route, tasks,
+                                       float('inf'), '', ide_bridge.durable_note), 0)
+        self.accept('203.1', '같은 스레드 후속', parent='200.1')
+        tasks = reports.snapshot([self.route], self.root)
+        self.assertEqual(reports.report(self.store, self.slack, self.route, tasks,
+                                       float('inf'), '', ide_bridge.durable_note), 1)
+        self.assertIn('같은 스레드', list(self.slack.sent.values())[-1][0])
+
     def test_retry_uses_same_key_and_resumes_after_new_wait_episode(self):
         self.accept('200.1', '진행 작업', state='ide_running')
         self.accept('201.1', '대기 작업')
