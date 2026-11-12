@@ -1,0 +1,19 @@
+{
+  "name": "03reels-timeline-editor",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "bin": {
+    "reels-editor": "cli.mjs"
+  },
+  "dependencies": {
+    "@hyperframes/sdk": "0.8.211",
+    "css-tree": "3.2.1",
+    "fontkit": "2.0.4",
+    "hyperframes": "0.8.211",
+    "parse5": "7.3.0"
+  }
+}

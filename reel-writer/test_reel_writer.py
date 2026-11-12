@@ -154,6 +154,39 @@ class WriterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan(self.before, self.before, self.draft, [])
 
+    def test_scoped_body_edit_preserves_existing_empty_hook(self):
+        body = self.before['body'].replace('<td>본문</td><td></td>',
+                                           '<td>본문</td><td>사용자 본문</td>')
+        before = snapshot(fetched(body))
+        _, draft = prepare(before, [], DEFAULT_HEADING, '본문만 추가')
+        draft['script'] = {'대제목': '', '후킹': '', '본문': '추가 본문', 'CTA': ''}
+        # Only the hook has an exception; other missing fields remain invalid.
+        with self.assertRaises(ValueError):
+            plan(before, before, draft, ['본문'])
+        draft['script'].update({'대제목': '새 대제목', 'CTA': '새 CTA'})
+        payload = plan(before, before, draft, ['본문'])
+        update = payload['content_updates'][0]
+        after = snapshot(fetched(body.replace(update['old_str'], update['new_str'], 1)))
+        self.assertTrue(verify(before, after, draft, payload)['verified'])
+        self.assertIn('<td>후킹</td><td></td>', update['new_str'])
+
+    def test_empty_hook_cannot_clear_or_replace_a_hook(self):
+        for hook in ('', '사용자 후킹'):
+            body = self.before['body'].replace('<td>본문</td><td></td>',
+                                               '<td>본문</td><td>사용자 본문</td>')
+            body = body.replace('<td>후킹</td><td></td>',
+                                '<td>후킹</td><td>' + hook + '</td>')
+            before = snapshot(fetched(body))
+            _, draft = prepare(before, [], DEFAULT_HEADING, '본문 수정')
+            draft['script'] = self.draft['script'] | {'후킹': ''}
+            with self.subTest(hook=hook), self.assertRaises(ValueError):
+                plan(before, before, draft, ['본문', '후킹'] if not hook else ['본문'])
+
+    def test_new_empty_page_still_requires_hook(self):
+        self.draft['script']['후킹'] = ''
+        with self.assertRaises(ValueError):
+            plan(self.before, self.before, self.draft, ['본문'])
+
     def test_verify_detects_unrelated_edit(self):
         payload = plan(self.before, self.before, self.draft, [])
         update = payload["content_updates"][0]

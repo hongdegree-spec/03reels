@@ -5,6 +5,7 @@ import sys
 import time
 from pathlib import Path
 from extract_reel import extract_reel
+from reference_text import extraction_complete
 
 
 def write(path, value):
@@ -23,6 +24,11 @@ def batch(manifest, output):
     delay = manifest.get('delay', 30)
     if delay < 30:
         raise ValueError('Extraction requests require a 30-second interval')
+    # An interrupted access denial must not be skipped on resume to fetch later URLs.
+    if any(r.get('status') == 'access_blocked' for r in results.values()):
+        raise RuntimeError('Instagram 접근 제한 체크포인트. 자동 재시도하지 않습니다.')
+    if any(not extraction_complete(r) for r in results.values()):
+        raise ValueError('기존 추출 미완료 체크포인트. 원문을 보존하고 실패 원인을 확인하세요.')
     attempted = False
     for row in items:
         code = row['code']
@@ -37,11 +43,13 @@ def batch(manifest, output):
         signal.alarm(manifest.get('item_timeout', 300))
         stop = False
         try:
+            local_options = {'local_media': row['local_media']} if 'local_media' in row else {}
             value = extract_reel(row['url'], manifest.get('model', 'base'),
-                                 language=manifest.get('language'), allow_partial=True)
+                                 language=manifest.get('language'), allow_partial=True, **local_options)
             value['status'] = ('speech_extracted' if value['transcript'] else
                                value['speech_quality']['state'])
-            value['source'] = 'yt-dlp full description / faster-whisper raw ASR'
+            value['source'] = ('Explicit browser full caption and local file / faster-whisper raw ASR'
+                               if local_options else 'yt-dlp full description / faster-whisper raw ASR')
         except Exception as error:
             # Never persist signed download URLs or private headers from stderr.
             stop = any(s in str(error).lower() for s in
@@ -61,6 +69,8 @@ def batch(manifest, output):
                           'speech_chars': len(value['transcript'])}), flush=True)
         if stop:
             raise RuntimeError('Instagram 접근 제한. 자동 재시도하지 않습니다.')
+    if any(not extraction_complete(r) for r in results.values()):
+        raise RuntimeError('전체 음성·캡션 추출 미완료. 체크포인트를 보존합니다.')
     return results
 
 

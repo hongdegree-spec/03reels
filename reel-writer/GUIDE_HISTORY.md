@@ -2,6 +2,7 @@
 
 | 적용일 | 문서 | 버전 | 변경 이유 | 적용 범위 |
 | --- | --- | --- | --- | --- |
+| 2026-11-10 | AGENTS.md, ../auto-dev-agent/WORK_BROWSER.md, ../script-extractor/EXTRACTION_GUIDE.md, ../content-pipeline/pipeline.py | 실행 정책 보강 | Work 미연결 때 로컬 허용 재질문 제거·기존 음성추출 필수 사용자 결정 | 로컬/Work 출처 구분·전체 적격 후보 추출/coverage·캐시 원고 및 저장 재개 검사. 성공 원문 재사용, 실제 무음/실패/접근 차단 구분. 최종 세부 주제 승인과 외부 권한 유지. 로컬 UI 확인·회귀검사 통과, 실제 ASR 추가 검증은 CPU 조건으로 미실행 |
 | 2026-11-06 | AGENTS.md, WORKFLOW.md, ../content-pipeline/FINAL_HANDOFF.md, final_handoff.py, ../auto-dev-agent/ide_bridge.py | 최종 전달 1.0 | 최종 수정 원고를 Drive에 적용하라는 실제 지시 뒤의 사용자 지정 절차 반영 | 최신 수정 원고 문자·개행 보존, 00숏폼/01~04 고객 경로·회차 번호, 사용 대본 사본, 필요한 제작 레퍼런스만, 인스타 본문·Notion 자료 자식 페이지·링크, 재조회·중복/동시 수정 차단. 설명·개발 반영은 외부 실행 명령과 구분. 담당 대화 입력 연결·로컬83개·실제 읽기 자료 호환성 확인; 실제 Drive 쓰기·최종 전달 운영 왕복 미실행 |
 | 2026-10-29 | WRITING_GUIDE.md, WORKFLOW.md | 단계별 작성 1.5 | 사용자 결정: 주제 확정 후 관련 레퍼런스 전수 수집, 고조회수는 후킹·내용·CTA·구조를 본뜨고 나머지는 정보·차별화에 사용 | 작성 전 0단계로 추가. content-pipeline 자동 실행 코드(pipeline.py)는 아직 소재 단계 수집분에서 대표를 고르는 방식이며 이번에 코드 변경 없음 |
 | 2026-10-29 | HOOK_EXAMPLES.md, hook-library | 단계별 작성 1.4 | 사용자 지시: mimi.nuah 릴스의 후킹·저장 유도·다음 편 예고를 원고작성 가이드에 추가 | R3로 대상+상황+결과 3초 후킹, 핵심 약속 직후 저장·자기 DM 유도, 같은 대상의 구체적 다음 편 예고(기획된 경우만)를 추가. 캡션 시작 문장은 hook_library에 caption_opening으로 등록. 원자료는 ../reference-collector/outputs/2026-10-29-guide-DcVyyd0pzLx/data.json |

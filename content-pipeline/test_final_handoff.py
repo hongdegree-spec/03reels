@@ -66,6 +66,21 @@ class FinalHandoffTests(unittest.TestCase):
         self.assertEqual(p['script'], self.s['script'])
         self.assertIn('copy_used_document', p['steps'])
 
+    def test_explicit_heading_selects_one_final_without_touching_its_text(self):
+        rows = ''.join('<tr><td>' + k + '</td><td>\n' + v.replace('\n', '<br />') + '\n</td></tr>'
+                       for k, v in self.s['script'].items())
+        def section(title, content):
+            return ('<toggle heading="h2">\n' + title + '\n\n<table>'
+                    '<tr><td>항목</td><td>내용</td></tr>' + content + '</table>\n</toggle>')
+        page = {'id': 'page', 'properties': {'클라이언트': '이용혁', '콘텐츠': '염증'},
+                'body': section('최종 1 · 남자', rows) + '\n' +
+                        section('최종 2 · 여자', rows.replace('제목😀', '다른 제목'))}
+        self.assertEqual(freeze_source(page, '## 최종 1 · 남자'), self.s)
+        with self.assertRaises(ValueError):
+            freeze_source(page)
+        with self.assertRaises(ValueError):
+            freeze_source(page, '## 없는 최종')
+
     def test_hypothetical_bot_or_other_page_cannot_authorize(self):
         for patch in [{'explicit_action': False}, {'intent': 'develop_workflow'}, {'source': 'bot'},
                       {'page_id': 'other'}, {'thread_ts': ''}, {'source_sha256': 'old'}]:

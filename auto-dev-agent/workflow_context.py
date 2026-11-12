@@ -5,8 +5,10 @@ from hashlib import sha256
 PROFILES = {
     'writing': {
         'channel': '원고작성',
-        'terms': ('원고', '대본', '후킹', '릴스그룹', 'content-pipeline/', 'reel-writer/'),
-        'inline': ('content-pipeline/AGENTS.md', 'reel-writer/AGENTS.md', 'reel-writer/WORKFLOW.md'),
+        'terms': ('원고', '대본', '후킹', '릴스그룹', '레퍼런스', '리퍼런스', '음성추출', '음성 추출',
+                  'content-pipeline/', 'reel-writer/', 'script-extractor/'),
+        'inline': ('content-pipeline/AGENTS.md', 'reel-writer/AGENTS.md', 'reel-writer/WORKFLOW.md',
+                   'script-extractor/AGENTS.md', 'script-extractor/EXTRACTION_GUIDE.md'),
         'required': ('content-pipeline/DEVELOPMENT_PLAN.md', 'content-pipeline/TEST_REPORT.md',
                      'reel-writer/WRITING_GUIDE.md', 'reel-writer/VOICE_GUIDE.md',
                      'reel-writer/MATERIAL_GUIDE.md', 'reel-writer/STRUCTURE_GUIDE.md',

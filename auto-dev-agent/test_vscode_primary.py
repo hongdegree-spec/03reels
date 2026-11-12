@@ -49,9 +49,50 @@ class PrimaryTests(unittest.TestCase):
  def test_uncertain_creation_is_not_replayed(self):
   self.accept();self.panels.create.side_effect=None
   with patch('ide_bridge.headless_codex.admission',return_value=''):
-   with self.assertRaises(RuntimeError):self.step()
-   with self.assertRaises(RuntimeError):self.step()
+   self.assertEqual(self.step()['state'],'waiting_for_conversation_receipt')
+   self.assertEqual(self.step()['state'],'waiting_for_conversation_receipt')
   self.assertEqual(self.panels.create.call_count,1);self.ipc.start.assert_not_called()
+ def test_uncertain_creation_does_not_block_next_thread_or_recreate(self):
+  self.accept()
+  with self.store.db:
+   self.store.db.execute("INSERT INTO messages(ts,parent,text,state,acked) VALUES('201.1','201.1','next','queued',1)")
+   self.store.set_meta('vscode_create:test:200.1',str(self.root/'missing.json'))
+  self.route['native_parallel']=None
+  with patch('ide_bridge.headless_codex.admission',return_value=''):
+   result=self.step(float('inf'))
+  self.assertEqual(result['native_started'],1)
+  self.assertEqual(result['thread_waits'][0]['instruction'],'200.1')
+  self.assertEqual(self.store.message('200.1')['state'],'queued')
+  self.assertEqual(self.store.message('201.1')['state'],'ide_running')
+  self.assertEqual(self.panels.create.call_count,1)
+ def test_held_parent_preserves_all_queued_instructions_and_starts_next(self):
+  self.accept()
+  with self.store.db:
+   for ts,parent in [('201.1','200.1'),('202.1','202.1')]:
+    self.store.db.execute("INSERT INTO messages(ts,parent,text,state,acked) VALUES(?,?,?,'queued',1)",(ts,parent,'next'))
+  self.route['held_threads']={'200.1':'사용자 지시: 홀딩'}
+  with patch('ide_bridge.headless_codex.admission',return_value=''):
+   result=self.step()
+  self.assertEqual(result['native_started'],1)
+  self.assertEqual(self.store.message('200.1')['state'],'queued')
+  self.assertEqual(self.store.message('201.1')['state'],'queued')
+  self.assertEqual(self.store.message('202.1')['state'],'ide_running')
+ def test_creation_failure_records_intent_and_starts_independent_thread(self):
+  self.accept()
+  with self.store.db:
+   self.store.db.execute("INSERT INTO messages(ts,parent,text,state,acked) VALUES('201.1','201.1','next','queued',1)")
+  original=self.panels.create.side_effect
+  def create(cwd,settings,receipt,title):
+   if '200.1' in title:raise TimeoutError('reply lost')
+   return original(cwd,settings,receipt,title)
+  self.panels.create.side_effect=create
+  self.route['native_parallel']=None
+  with patch('ide_bridge.headless_codex.admission',return_value=''):
+   result=self.step(float('inf'))
+  self.assertEqual(result['native_started'],1)
+  self.assertTrue(self.store.get_meta('vscode_create:test:200.1'))
+  self.assertEqual(self.store.message('200.1')['state'],'queued')
+  self.assertEqual(self.store.message('201.1')['state'],'ide_running')
  def test_tick_caps_native_across_channels(self):
   routes=[{**self.route,'label':label,'instruction_senders':'channel_members','slack':{'channel_id':cid,'approver_id':'U0123456789'}} for label,cid in [('개발지시','C0111111111'),('원고작성','C0222222222')]]
   cfg={'enabled':True,'codex_home':str(self.root),'ipc_socket':'unused','cutover_at':'100.0','routes':routes,'codex':self.route['codex'],'vscode':self.route['vscode']}
@@ -77,6 +118,8 @@ class PrimaryTests(unittest.TestCase):
    for prompt in prompts:
     self.assertIn('RAM 사용량·메모리 압박·스왑 때문에 작업을 보류하지 않습니다',prompt)
     self.assertIn('ChatGPT Work 클라우드 브라우저에서 실제 확보한 결과',prompt)
+    self.assertIn('Work 원격 브라우저 미연결이면 재질문 없이 로컬 Chrome으로 전환',prompt)
+    self.assertIn('실제 도구 접근 제한·URL 거부·로그인 차단은 우회하지 마세요',prompt)
     self.assertIn('원본 URL',prompt)
    self.ipc.start.reset_mock()
    ide_bridge.tick(cfg,directory,ipc_factory=lambda _:self.ipc,slack_factory=factory)

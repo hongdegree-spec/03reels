@@ -5,6 +5,31 @@ import re
 SPEECH_FIELDS = ('대제목', '후킹', '본문', 'CTA')
 
 
+def extraction_complete(item):
+    """A caption is never evidence that ASR ran; retain explicit no-speech results."""
+    if not isinstance(item, dict):
+        return False
+    caption, transcript = item.get('caption'), item.get('transcript')
+    if not isinstance(caption, str) or not isinstance(transcript, str):
+        return False
+    caption_state = item.get('caption_state')
+    browser_caption = (caption_state == 'full_browser_caption' and bool(caption)
+                       and bool(item.get('caption_source')) and bool(item.get('observed_at')))
+    if not (browser_caption or (caption_state == 'full_description' and bool(caption)) or
+            (caption_state == 'description_empty' and caption == '')):
+        return False
+    quality = item.get('speech_quality', {})
+    if (not isinstance(quality, dict) or not isinstance(quality.get('warnings', []), list)
+            or 'speech_failed' in quality.get('warnings', [])):
+        return False
+    if item.get('status') == 'speech_extracted':
+        # Older successful checkpoints predate speech_quality; preserve their raw ASR.
+        return bool(transcript.strip()) and quality.get('state') in (None, 'speech_extracted')
+    return (item.get('status') == 'no_speech_detected' and transcript == ''
+            and quality.get('state') == 'no_speech_detected' and bool(quality.get('model'))
+            and item.get('segments') == [])
+
+
 def display_original(text):
     """Map line/paragraph separators to stable, visible Notion line breaks.
 

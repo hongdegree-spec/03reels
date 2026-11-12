@@ -1,5 +1,21 @@
 # 릴스 링크 → 텍스트 추출 사용법
 
+## 2026-11-11 브라우저에서 확보한 원본 파일 인계
+
+공개 URL 다운로드 오류는 Whisper 오류와 구분한다. 현재 연결된 기존 업무 브라우저의 정상 다운로드 기능으로 실제 확보한 영상은 같은 `batch_extract.py → extract_reel.py`에 명시적 `local_media` 입력으로 넘길 수 있다. 다운로드 실패 시 이 경로로 자동 전환하지 않으며 로그인·접근 거부를 우회하지 않는다. 별도 브라우저 API·계정·쿠키 전달은 추가하지 않았다.
+
+manifest의 해당 `{code,url}`에 `local_media:{url,path,sha256,caption,caption_source,observed_at}`를 붙인다. `url`은 항목 URL과 정확히 같아야 하며, 60MiB 이하의 실제 파일·SHA256·비어 있지 않은 전체 캡션·캡션 출처·시간대 포함 관찰 시각을 검증한 뒤 기존 ASR을 실행한다. 로컬 파일 입력에서는 URL 다운로드를 호출하지 않는다. 브라우저의 전체 캡션 복사 기능을 사용하고 접근성 화면의 잘린 미리보기를 전문으로 넣지 않는다. 원본 파일은 삭제하지 않는다.
+
+이 결과의 `caption_state=full_browser_caption`은 브라우저에서 확보한 캡션이다. `full_description`(yt-dlp description)과 구분하며 출처·관찰 시각 없이는 coverage를 통과하지 못한다. 캡션만 있거나 ASR 실패·빈 전사인 경우의 기존 차단은 유지한다. 실제 ASR이 빈 결과를 반환했을 때만 `no_speech_detected`로 기록한다.
+
+기존 실패 체크포인트는 덮어쓰지 않는다. 명시적 복구 지시로 새 입력을 확보한 경우 새 실행 폴더에 원래 실패 경로와 파일·출처 영수증을 연결한다. 과거 성공 전사는 같은 URL·영상 SHA256·실제 segments와 원문 일치를 확인해 재사용하고 당시 품질 경고와 원문을 보존한다. 이 인계는 전체 적격 목록·전사 정확성·주제 승인·원고 저장 검증을 대신하지 않는다.
+
+## 2026-11-10 원고 조사에서 필수 실행
+
+Work 미연결과 음성 추출은 독립 단계다. 검색은 추가 질문 없이 로컬 Chrome으로 전환하고, 확보한 전체 적격 URL은 `content-pipeline/research.py`의 `extract_corpus`가 기존 `.venv/bin/python script-extractor/batch_extract.py`로 실행한다. manifest에는 `items:[{code,url}]`, `delay:30` 이상, `model`, `language`, `item_timeout:300`을 사용한다. 결과는 실행별 `corpus.json`에 보존하며 전사 성공·실제 ASR 무음·캡션 완전성과 같은 URL을 검증한 체크포인트만 재사용한다.
+
+캡션만 확보/추출 실패/음성 미실행은 완료가 아니다. `reference_text.extraction_complete`와 `research.corpus_coverage`로 전체 후보를 검사한다. 실패 원문·성공 원문을 보존하고 기존 실패/접근 차단 체크포인트는 자동 재시도하지 않는다. 단순 미실행 항목은 정상 배치에서 실행한다. 전체 원문 검증 전 주제 선정·작성·저장을 차단하며, 접근 제한을 우회하지 않는다. 추출 성공은 ASR 정확성·직접 청취 검증을 뜻하지 않는다.
+
 다른 기능에서 릴스 링크를 확보한 뒤 `extract_reel.py`의 `extract_reel()`을 호출하면 게시물 본문과 음성 대본을 받을 수 있다. 추출 결과의 저장 여부·형식·위치는 호출하는 기능에서 정한다.
 
 ## 1. 사용할 파일

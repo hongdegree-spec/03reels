@@ -63,6 +63,14 @@ class QueueWaitTests(unittest.TestCase):
         self.assertIn('이전 실행 결과 확인', list(self.slack.sent.values())[-1][0])
         self.assertNotIn('사용 중', list(self.slack.sent.values())[-1][0])
 
+    def test_held_thread_is_preserved_without_resource_wait_report(self):
+        self.accept('200.1', '보류')
+        self.accept('201.1', '후속', parent='200.1')
+        self.route['held_threads'] = {'200.1': '사용자 보류 지시'}
+        self.assertEqual(self.report(reason='CPU 부하 높음'), 0)
+        self.assertTrue(all(not t['eligible'] for t in reports.snapshot([self.route], self.root)))
+        self.assertEqual(self.store.message('200.1')['state'], 'queued')
+
     def test_resources_and_fifo_wait_are_distinct_from_running(self):
         self.accept('200.1', '먼저 접수된 작업')
         self.accept('201.1', '다음 작업')

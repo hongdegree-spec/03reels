@@ -29,7 +29,7 @@ def snapshot(routes, directory):
             row = dict(raw)
             row.update(channel=route['slack']['channel_id'], label=route['label'],
                        runner=json.loads(row.pop('manifest') or '{}').get('runner'),
-                       eligible=not route.get('paused') and (route.get('start_thread_allowlist') is None
+                       eligible=not route.get('paused') and row['parent'] not in route.get('held_threads', {}) and (route.get('start_thread_allowlist') is None
                            or row['parent'] in route['start_thread_allowlist']))
             tasks.append(row)
     return tasks

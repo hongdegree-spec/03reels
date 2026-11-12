@@ -69,6 +69,8 @@ def plan(snapshot, policy=None, now=None):
     if snapshot.get('ownership_verified') is not True:
         raise ValueError('Confirmed central ownership inventory is required')
     owners = dict(snapshot['bindings'])
+    if any(not isinstance(owner, str) or not owner for owner in owners.values()):
+        raise ValueError('An existing thread must have a confirmed owner')
     blocked = set(snapshot['blocked_threads'])  # running, dispatching, uncertain, missing result
     locks = dict(snapshot['resource_locks'])
     workers = snapshot['workers']

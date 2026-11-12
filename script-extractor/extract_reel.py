@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
 import tempfile
 from functools import lru_cache
 from pathlib import Path
+from datetime import datetime
 from urllib.parse import urlparse
 
 
@@ -28,8 +30,25 @@ def _load_model(model_name):
 
 
 def extract_reel(url: str, model_name: str = "base", *, language: str | None = None,
-                 allow_partial: bool = False) -> dict:
+                 allow_partial: bool = False, local_media: dict | None = None) -> dict:
     validate_reel_url(url)
+
+    # Explicit, already acquired browser media; never an automatic download fallback.
+    local_path = None
+    if local_media is not None:
+        if local_media.get('url') != url:
+            raise ValueError('Local media URL differs from the requested Reel')
+        local_path = Path(local_media['path'])
+        if not local_path.is_file() or not 0 < local_path.stat().st_size <= 60 * 1024**2:
+            raise ValueError('Local media is missing, empty, or exceeds 60 MiB')
+        if hashlib.sha256(local_path.read_bytes()).hexdigest() != local_media.get('sha256'):
+            raise ValueError('Local media checksum differs from its receipt')
+        if (not isinstance(local_media.get('caption'), str) or not local_media['caption']
+                or not local_media.get('caption_source')):
+            raise ValueError('A verified full browser caption and source are required')
+        observed = datetime.fromisoformat(local_media['observed_at'])
+        if observed.tzinfo is None:
+            raise ValueError('Browser observation requires a timezone')
 
     try:
         import yt_dlp
@@ -50,9 +69,13 @@ def extract_reel(url: str, model_name: str = "base", *, language: str | None = N
             "extractor_retries": 0,
             "socket_timeout": 20,
         }
-        with yt_dlp.YoutubeDL(options) as downloader:
-            metadata = downloader.extract_info(url, download=True)
-            audio_path = Path(downloader.prepare_filename(metadata))
+        if local_path is not None:
+            metadata = {'description': local_media['caption']}
+            audio_path = local_path
+        else:
+            with yt_dlp.YoutubeDL(options) as downloader:
+                metadata = downloader.extract_info(url, download=True)
+                audio_path = Path(downloader.prepare_filename(metadata))
 
         if not audio_path.is_file():
             downloads = metadata.get("requested_downloads") or []
@@ -92,12 +115,18 @@ def extract_reel(url: str, model_name: str = "base", *, language: str | None = N
         "url": url,
         "title": str(metadata.get("title") or ""),
         "caption": str(metadata.get("description") or ""),
-        "caption_state": ("full_description" if metadata.get("description") else
+        "caption_state": ("full_browser_caption" if local_path is not None else
+                          "full_description" if metadata.get("description") else
                           "description_empty" if metadata.get("description") == "" else
                           "description_unavailable"),
         "transcript": transcript,
         "segments": segment_rows,
         "speech_quality": quality,
+        **({'caption_source': local_media['caption_source'],
+            'observed_at': local_media['observed_at'],
+            'media_sha256': local_media['sha256'],
+            'media_source': 'Explicit browser-acquired local file; no URL download'}
+           if local_path is not None else {}),
     }
 
 

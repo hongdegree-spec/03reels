@@ -1,5 +1,25 @@
 # 공간메이트 릴스09 세탁실 실제 실행 검증
 
+## 2026-11-11 브라우저 원본을 기존 배치 ASR에 인계한 실제 검증
+
+`script-extractor`의 `test_local_media + test_extract_reel + test_batch_extract + test_reference_text`21개와 파이프라인 `test_required_extraction + test_pipeline`43개 통과. 로컬 입력의 URL/해시/캡션/시간대 오류는 ASR 전에 거부하고 네트워크 다운로드를 호출하지 않으며, 성공 재사용·기존 접근 제한/실패 보존·캡션만으로 성공 금지를 검사했다. 변경 Python4개 AST 통과. 모의 경로 검사와 아래 실제 미디어 처리를 구분한다.
+
+기존 native Chrome의 같은 릴스에서 원본5개와 전체 캡션을 실제 확보했다. 잘린 AX 캡션 미리보기 대신 기존 전체 캡션 복사 기능을 plain TextEdit 문서에 저장하여 해시와 원문을 보존했다. `DaucCZDjKxP`는 실제 base/ko ASR에서 음성 미검출·빈 segments, `DbkkU4MSDff`는 base에서 저신뢰5글자·small1회 비교에서도 저신뢰2글자여서 의미 근거에서 제외했다. `DfWYE9yP_nc`는 ASR929자, `Dd8nhYYSP2m`는 ASR130자를 확보했다. 원문을 수정하지 않았다.
+
+`DcDE7OozCb1`은 이번 다운로드와 기존 영상 SHA256이 같고 캡션490자도 일치하여 기존 ASR158자를 재사용했다. `DRZYQ8YEiVG`는 같은 URL/계정·보관 영상 SHA256·실제 segments/원문 일치를 확인해 기존 ASR152자와 캡션1009자를 재사용했다. 레거시 품질 상태는 별도 영수증에 그대로 남기고 ASR 실행 상태만 현재 계약에 맞게 연결했다. 기존 원본 파일·앞선 실패 corpus는 수정하지 않았다.
+
+확인된6개 캡션6/ASR5/음성미검출1의 `corpus_coverage`는 통과했다. 전체150개 관찰 링크의 적격 판정·전체 원문 분석·주제 확정·최종 작성/저장 검증은 미완료다. 추가 지표 확인 중 다음 추천 피드의 조회수를 대상 지표로 읽은 중간 출력1건은 폐기했고 대상 첫 카드의 조회수 미표시로 남겼다. Work 미연결/로컬 결과를 구분했으며 직접 청취·전체 프레임·의학 주장 검증은 이번 복구 성공에 포함하지 않는다.
+
+근거: `runs/slack-1794363048.196439/1794367170.204679/`. 큐/DB/인증·외부 페이지/상태·서비스·커밋·푸시·배포 변경 없음.
+
+## 2026-11-10 필수 음성 추출과 로컬 대체 실행 개발 검증
+
+`python3 -B -m unittest discover -q`로 파이프라인211개 통과. 이후 대표 추출기의 무음 상태 별칭을 실제 `no_speech_detected`로 통일한 뒤 `test_required_extraction + test_pipeline`43개 통과(추가 무음 회귀1개 포함). `script-extractor`의 batch/extract/reference-text18개, 호스트 workflow-context/vscode-primary/양 runner 전달18개도 통과했다. 전체 후보의 기존 배치 호출·기존 성공 재사용·캡션만/빈 전사/미확인/실패 상태 차단·실제 ASR 무음 인정·과거 접근 차단 후 다음 URL 실행0·대표/전체 원문 불일치·레거시 선정 전과 저장 재개의 누락 차단을 모의 검사했다. AST 구문 검사 통과. 기존 SQLite ResourceWarning은 실패와 구분했다.
+
+호스트는 Work 미연결 시 로컬 사용 허용을 다시 묻지 않으며 extractor 지침 본문을 함께 전달한다. 실제 UI 점검에서 Work/browser host는 미연결이지만 native Chrome은 연결됐다. 새 탭의 Google 생리통 검색과 검색 결과의 Instagram 원문 `https://www.instagram.com/reels/DccRDfCplYg/`에서 davos_hospital·첫 캡션·Sort Feed295조회/좋아요6/73초/게시일 표시를 읽었다. 구글 요약을 원문 전문으로 처리하지 않았고 30만 조건 미달의 개발 표본을 원고 후보로 채택하지 않았다. 직접 영상 청취는 미실행이며 플레이어에 미디어 재생 불가가 표시됐다.
+
+실제 다운로드/ASR1건은 기존 `headless_codex.admission(memory_gate=False)`의 CPU 부하 높음 응답으로 미실행이다(2회 확인, RAM 조회 없음). Work/로컬 전환의 UI 확인과 추출기 모의 검증을 실제 ASR 성공·전체 소재 판정·새 원고 저장 성공으로 합치지 않았다. 증거: `runs/slack-1794202605.375689/1794288329.200329/`. 운영 큐/DB/인증·업무 상태·기존 원고·서비스 설치/재시작·게시·Drive 전달은 변경하지 않았다.
+
 ## 2026-11-09 지정 범위 유산균 작성본 실제 저장 검증
 
 같은 스레드의 새 원고 지시와 ‘기준하고 제품추천’ 재지정에 따라 기존 업무DB 원고작성 템플릿으로 최태영 새 페이지 `4135fe85-ea4d-8156-ba2a-c6fefd74d20e`를 만들었다. 기존 원고를 덮어쓰지 않고 날짜·회차·게시/촬영 작업을 만들지 않았다. 생성 전 의도 기록과 실제 고객/템플릿·원문보관 자식 링크를 확인했다. 원문5개 캡션/ASR ASCII JSON을 실제 재조회해 문자 일치를 검증했다. 직접 청취/화면·네이티브 원문셀 ID 검증은 별개로 미실행이다.

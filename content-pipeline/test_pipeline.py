@@ -164,7 +164,10 @@ class PipelineTests(unittest.TestCase):
              'source': 'fixture', 'order_note': 'fixture', 'searches': [{'query': '테스트', 'sample_count': 10, 'count_300k': 3, 'count_500k': 0, 'verdict': 'passed', 'stage1_links': [row['url']]}], 'ranked': [row]})
         save(self.d / 'pool.json', {'test123': {'caption': '모의 원문', 'url': row['url']}})
         save(self.d / 'selection.json', {'topic': '일반 테스트 소재', 'reason': 'fixture', 'references': [{'code': 'test123', 'label': 'fixture', 'reason': 'fixture'}]})
-        save(self.d / 'extractions.json', {'test123': {'caption': '모의 원문', 'transcript': '모의 음성', 'status': 'fixture'}})
+        originals = {'test123': {'url': row['url'], 'caption': '모의 원문', 'caption_state': 'full_description',
+                                'transcript': '모의 음성', 'status': 'speech_extracted'}}
+        save(self.d / 'extractions.json', originals)
+        save(self.d / 'corpus.json', originals)
         save(self.d / 'draft.json', self.draft())
 
     def test_entire_pipeline_and_terminal_dedup(self):
@@ -419,12 +422,49 @@ class PipelineTests(unittest.TestCase):
         pool = {'test123': {'url': 'https://www.instagram.com/reel/test123/', 'caption': '메타 발췌...', 'source': '브라우저 메타'}}
         failure = unittest.mock.Mock(returncode=1, stderr='failed', stdout='')
         with patch('research.subprocess.run', return_value=failure) as downloader:
-            result = extract_selected(selection, pool, self.d / 'extract-test.json')
+            with self.assertRaisesRegex(ValueError, '추출 미완료'):
+                extract_selected(selection, pool, self.d / 'extract-test.json')
             downloader.assert_called_once()
+        result = json.loads((self.d / 'extract-test.json').read_text())
         self.assertEqual(result['test123']['caption'], '')
         self.assertEqual(result['test123']['transcript'], '')
         self.assertEqual(result['test123']['caption_excerpt'], '메타 발췌...')
         self.assertEqual(result['test123']['status'], 'speech_failed_caption_unverified')
+
+    def test_legacy_selection_cannot_skip_asr_for_an_unselected_candidate(self):
+        self.seed()
+        collection = json.loads((self.d / 'collection.json').read_text())
+        collection['ranked'].append(dict(collection['ranked'][0], code='missing',
+                                        url='https://www.instagram.com/reel/missing/'))
+        save(self.d / 'collection.json', collection)
+        for stage in ('keywords', 'collection'):
+            self.jobs.advance(self.rid, stage)
+        n = FakeNotion(self.current)
+        with patch('research.subprocess.run', return_value=unittest.mock.Mock(returncode=2)) as extract:
+            result = Pipeline(self.config, self.jobs, n).process(self.rid, self.d)
+        extract.assert_called_once()
+        self.assertEqual(result['state'], 'waiting')
+        self.assertIn('전체 원문 추출 중단', result['reason'])
+        self.assertEqual(n.content_writes, 0)
+        self.assertEqual(self.jobs.get(self.rid)['stage'], 'collection')
+
+    def test_cached_draft_and_saving_stage_cannot_skip_missing_speech(self):
+        for stage in ('selection', 'extraction', 'writing', 'saving'):
+            with self.subTest(stage=stage):
+                self.seed()
+                self.jobs.db.execute('UPDATE runs SET stage=?, state=? WHERE id=?',
+                                     (stage, 'active', self.rid))
+                self.jobs.db.commit()
+                corpus = json.loads((self.d / 'corpus.json').read_text())
+                corpus['test123']['transcript'] = ''
+                save(self.d / 'corpus.json', corpus)
+                n = FakeNotion(self.current)
+                with patch('research.subprocess.run') as extract:
+                    result = Pipeline(self.config, self.jobs, n).process(self.rid, self.d)
+                extract.assert_not_called()
+                self.assertEqual(result['state'], 'waiting', result)
+                self.assertIn('전체 원문 수집 미완료', result['reason'])
+                self.assertEqual(n.content_writes, 0)
 
 
 if __name__ == '__main__': unittest.main()

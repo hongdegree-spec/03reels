@@ -28,6 +28,10 @@ CONFIG = HERE / 'ide-bridge-config.json'
 STATE = HERE / 'ide-bridge-state'
 
 
+class ConversationCreationPending(RuntimeError):
+    """A durable creation intent must be reconciled without resubmission."""
+
+
 def config():
     value = json.loads(CONFIG.read_text())
     for runner, default in (('claude', 6), ('codex', 1), ('vscode', 1)):
@@ -39,6 +43,14 @@ def config():
     threads, channels = set(), set()
     for route in value['routes']:
         execution_capacity.limit(route, 'native_parallel', 2)
+        held = route.get('held_threads', {})
+        if not isinstance(held, dict):
+            raise ValueError('스레드 보류 설정은 사유가 있는 객체여야 합니다.')
+        for parent, reason in held.items():
+            from slack_api import timestamp
+            timestamp(parent)
+            if not isinstance(reason, str) or not reason.strip():
+                raise ValueError('스레드 보류에는 명시적 사유가 필요합니다.')
         if route['thread_id'] in threads or route['slack']['channel_id'] in channels:
             raise ValueError('채널/담당 대화 중복 연결')
         uuid.UUID(route['thread_id'])
@@ -267,10 +279,12 @@ def job_prompt(route, row, result_path, runner='codex', workflow_text=''):
         origin += ('다른 독립 Slack 스레드 실행 때문에 기다리지 말고 이 지시를 진행하세요. '
                    '동일 스레드 직렬화·접수 미확인 중복 방지·공유 파일 충돌 확인은 유지합니다. ')
     if route.get('browsing', {}).get('provider') == 'chatgpt_work_cloud':
-        origin += ('브라우징은 ChatGPT Work 클라우드 브라우저에서 실제 확보한 결과를 사용하세요. '
+        origin += ('브라우징 기본값은 ChatGPT Work 클라우드 브라우저에서 실제 확보한 결과입니다. '
+                   'Work 원격 브라우저 미연결이면 재질문 없이 로컬 Chrome으로 전환해 기존 기능을 진행하세요. '
+                   '이 기준은 후속 지시에도 유지합니다. 실제 도구 접근 제한·URL 거부·로그인 차단은 우회하지 마세요. '
                    'auto-dev-agent/WORK_BROWSER.md의 연결 확인·출처/원문/검증 인계 절차를 적용하세요. '
                    '로컬 Chrome·in-app browser·일반 웹검색 결과를 Work 결과로 대체하지 마세요. '
-                   '연결이 없으면 해당 단계만 미실행으로 남기고 독립적으로 가능한 작업은 계속하세요. ')
+                   '로컬도 연결할 수 없으면 해당 단계만 미실행으로 남기고 독립적으로 가능한 작업은 계속하세요. ')
     if route.get('vscode',{}).get('enabled'):
         task='slack_'+row['ts'].replace('.','_')
         origin += ('Codex 데스크톱 앱 전용 기능이 필요할 때만 python3 /Users/cindy/Project/03reels/auto-dev-agent/desktop_app_control.py acquire --task '+task+' 로 앱을 엽니다. 앱 작업이 끝나면 같은 ID로 release를 시도하며 현재 VS Code turn이 실행 중이면 보류될 수 있습니다. 최종 done을 호스트가 확인한 뒤 같은 작업ID의 종료 검사를 다시 합니다. 사용자 앱/다른 실행을 강제 종료하지 않습니다. ' )
@@ -414,9 +428,12 @@ def assigned_route(store, route, row, home, panels):
                 settings['model'] = route.get('codex',{}).get('model','gpt-6.1-sol')
                 settings['config'] = {**settings.get('config',{}),'model_reasoning_effort':route.get('codex',{}).get('effort','high')}
             with store.db: store.set_meta(create_key, str(receipt))
-            panels.create(ROOT, settings, receipt, route['label'] + ' · ' + row['parent'])
+            try:
+                panels.create(ROOT, settings, receipt, route['label'] + ' · ' + row['parent'])
+            except (RuntimeError, TimeoutError, OSError) as exc:
+                raise ConversationCreationPending('VS Code 대화 생성 응답 미확인: ' + clean(str(exc))) from exc
         if not receipt.exists():
-            raise RuntimeError('새 VS Code 대화 생성 접수 미확인: 중복 생성하지 않고 원래 응답 기록을 기다립니다.')
+            raise ConversationCreationPending('새 VS Code 대화 생성 접수 미확인: 중복 생성하지 않고 원래 응답 기록을 기다립니다.')
         creation = json.loads(receipt.read_text())
         if creation.get('error'): raise RuntimeError('VS Code 대화 생성이 거부됐습니다: ' + clean(creation['error']))
         thread = creation['thread_id']
@@ -625,7 +642,8 @@ def eligible_queue(store, route):
     """Restrict new starts without changing queued or running instruction records."""
     rows = store.db.execute("SELECT * FROM messages WHERE state='queued' AND acked=1 ORDER BY " + QUEUE_ORDER).fetchall()
     parents = route.get('start_thread_allowlist')
-    return rows if parents is None else [r for r in rows if r['parent'] in parents]
+    held = route.get('held_threads', {})
+    return [r for r in rows if r['parent'] not in held and (parents is None or r['parent'] in parents)]
 
 
 def advance_threads(store, slack, route, ipc, home, allow_start, panels, claude_slots):
@@ -685,7 +703,12 @@ def advance_fifo_threads(store, slack, route, ipc, home, panels, claude_slots, n
         claude = claude_enabled(store, candidate) and (not old or old.get('runner') == 'claude')
         available = started < claude_slots if claude else (native_count < native_limit and (native_slots is None or native_started < native_slots))
         if not available: continue
-        result = _advance(store, slack, route, ipc, home, True, panels, row['ts'], claude)
+        try:
+            result = _advance(store, slack, route, ipc, home, True, panels, row['ts'], claude)
+        except ConversationCreationPending as exc:
+            waits.append({'state': 'waiting_for_conversation_receipt', 'instruction': row['ts'],
+                          'parent': parent, 'reason': clean(str(exc))[:500]})
+            continue
         if result['state'] == 'started':
             active.add(parent)
             if result.get('runner') == 'claude': started += 1
@@ -700,7 +723,9 @@ def advance_fifo_threads(store, slack, route, ipc, home, panels, claude_slots, n
             # independent threads when the user has removed execution limits.
             if result['state'].startswith('waiting_') and native_limit != float('inf'): break
     result = next((u for u in updates if u.get('state') == 'started'), None) or (updates or waits or [{'state':'idle'}])[-1]
-    return {**result, 'claude_started': started, 'native_started':native_started, 'headless_started':headless_started, **({'running_updates':updates} if len(updates)>1 else {})}
+    return {**result, 'claude_started': started, 'native_started':native_started, 'headless_started':headless_started,
+            **({'running_updates':updates} if len(updates)>1 else {}),
+            **({'thread_waits': waits} if waits else {})}
 
 
 def advance(store, slack, route, ipc, home, allow_start=True, panels=None, allow_claude=None, claude_slots=None, headless_slots=1, native_slots=None):

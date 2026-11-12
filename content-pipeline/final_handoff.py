@@ -22,11 +22,12 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
-def freeze_source(page):
+def freeze_source(page, heading=None):
     """Remove markup padding only, preserving author spaces and trailing breaks."""
     if 'body' not in page:
         page = snapshot(page)
-    values = script_cells(final_section(page['body'])[2])
+    section = final_section(page['body'], heading) if heading is not None else final_section(page['body'])
+    values = script_cells(section[2])
     script = {}
     for key in FIELDS:
         raw = values[key]
@@ -285,9 +286,12 @@ def main():
     p.add_argument('mode', choices=['source', 'plan', 'document', 'verify'])
     p.add_argument('--input', required=True)
     p.add_argument('--out', required=True)
+    p.add_argument('--heading', help='source 모드에서 명시적으로 선택한 최종 토글 제목')
     a = p.parse_args()
     value = json.loads(Path(a.input).read_text())
-    functions = {'source': lambda: freeze_source(value), 'plan': lambda: plan_handoff(**value),
+    if a.heading is not None and a.mode != 'source':
+        p.error('--heading은 source 모드에서만 사용할 수 있습니다.')
+    functions = {'source': lambda: freeze_source(value, a.heading), 'plan': lambda: plan_handoff(**value),
                  'document': lambda: document_plan(**value), 'verify': lambda: verify_script_document(**value)}
     result = functions[a.mode]()
     output = Path(a.out)

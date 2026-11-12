@@ -124,6 +124,12 @@ class Pipeline:
             raise AwaitingAgent('세부 주제 승인 필요: ' + request['topic']
                                 + '. 원문·후보 정리는 보존하며 최종 작성은 시작하지 않습니다.')
 
+    def require_reference_extraction(self, directory):
+        """Also gate legacy/resumed paths; cached drafts cannot bypass full ASR."""
+        items = content_manifest(load(directory / 'collection.json'))
+        return extract_corpus(items, directory / 'corpus.json', self.config['search_delay'],
+                              self.config.get('speech_extraction', {}))
+
     def contexts(self, directory, page):
         path = directory / 'contexts.json'
         if path.exists():
@@ -386,6 +392,21 @@ class Pipeline:
                 self.jobs.check_input(rid, current_input)
             if stage in ('writing', 'saving'):
                 self.check_topic_approval(d, current_input)
+            if stage in ('selection', 'extraction', 'writing', 'saving'):
+                corpus = self.require_reference_extraction(d)
+                selection = load(d / 'selection.json')
+                codes = [r['code'] for r in selection['references']]
+                if len(codes) != len(set(codes)) or set(codes) - set(corpus):
+                    raise ValueError('전체 추출 결과에 없는 대표 레퍼런스입니다.')
+                if not (d / 'extractions.json').exists() and stage == 'selection':
+                    save(d / 'extractions.json', {c: corpus[c] for c in codes})
+                extractions = load(d / 'extractions.json')
+                selected_items = [{'code': c, 'url': corpus[c]['url']} for c in codes]
+                if not corpus_coverage(selected_items, extractions)['complete']:
+                    raise ValueError('대표 레퍼런스 음성·캡션 추출 미완료. 작성·저장을 중단합니다.')
+                if any(extractions[c].get(k) != corpus[c].get(k)
+                       for c in codes for k in ('caption', 'transcript')):
+                    raise ValueError('대표 추출 원문과 전체 원문이 다릅니다. 기존 자료를 보존합니다.')
             if not isinstance(self.notion, ArtifactNotion):
                 label = {'queued': '대기열', 'keywords': '수집 중', 'collection': '수집 중', 'selection': '추출 중',
                          'extraction': '추출 중', 'writing': '작성 중', 'saving': '저장 검증'}[stage]
@@ -436,6 +457,7 @@ class Pipeline:
                 if self.config.get('content_first'):
                     pool, selection = self.select_from_corpus(d, page, rid, collection, brief)
                 else:
+                    self.require_reference_extraction(d)
                     if (d / 'inspection-plan.json').exists():
                         codes = load(d / 'inspection-plan.json')
                         if len(codes) > 8 or len(codes) != len(set(codes)) or set(codes) - {r['code'] for r in collection['ranked']}:

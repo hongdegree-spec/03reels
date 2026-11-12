@@ -264,11 +264,21 @@ def plan(base: dict, current: dict, draft: dict, replace_fields: list[str], repl
     if original != existing:
         raise ValueError("작성 중 최종 표가 변경되었습니다. 사용자 편집을 읽고 다시 작성하세요.")
     script = draft.get("script", {})
-    if set(script) != set(FIELDS) or any(not isinstance(v, str) or not v.strip() for v in script.values()):
+    if set(script) != set(FIELDS) or any(not isinstance(v, str) for v in script.values()):
         raise ValueError("script의 네 칸은 모두 비어 있지 않은 문자열이어야 합니다.")
     if set(replace_fields) - set(FIELDS):
         raise ValueError("교체 가능한 칸은 대제목/후킹/본문/CTA입니다.")
     cells = script_cells(existing)
+    for field, value in script.items():
+        # A scoped partial edit must preserve a deliberately empty user hook.
+        # New scripts and requests to clear/replace a hook still require text.
+        preserve_empty_hook = (
+            field == "후킹" and bool(replace_fields) and field not in replace_fields
+            and not plain_cell(cells[field])
+            and any(plain_cell(cells[key]) for key in FIELDS if key != field)
+        )
+        if not value.strip() and not preserve_empty_hook:
+            raise ValueError("script의 네 칸은 모두 비어 있지 않은 문자열이어야 합니다.")
     # Existing nonempty user cells remain literal unless replacement was requested.
     desired = {key: encode_cell(script[key].strip()) for key in FIELDS}
     for key in FIELDS:

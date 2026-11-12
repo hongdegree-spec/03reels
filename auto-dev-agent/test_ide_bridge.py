@@ -428,7 +428,7 @@ class IdeBridgeTests(unittest.TestCase):
         self.assertEqual(self.store.message('200.1')['state'], 'queued')
 
     def test_authorized_recurring_job_is_not_presented_as_user_message_or_posting_approval(self):
-        prompt = job_prompt(self.route, {'ts': '200.1', 'text': '문의 수집', 'origin': 'authorized_schedule'}, self.root / 'result.json')
+        prompt = job_prompt(self.route, {'ts': '200.1', 'parent': '200.1', 'text': '문의 수집', 'origin': 'authorized_schedule'}, self.root / 'result.json')
         self.assertIn('기존에 허용한', prompt)
         self.assertIn('사용자 메시지나 게시 승인을 생성한 것이 아닙니다', prompt)
 
@@ -782,7 +782,7 @@ class IdeBridgeTests(unittest.TestCase):
     def test_tab_creation_timeout_preserves_queue_and_never_recreates_or_falls_back(self):
         panels = self.isolated(); self.accept()
         panels.create.side_effect = TimeoutError('native reply unknown')
-        with self.assertRaises(TimeoutError): advance(self.store, self.slack, self.route, self.ipc, self.root, panels=panels)
+        with self.assertRaisesRegex(RuntimeError, '응답 미확인'): advance(self.store, self.slack, self.route, self.ipc, self.root, panels=panels)
         with self.assertRaisesRegex(RuntimeError, '중복 생성하지'):
             advance(self.store, self.slack, self.route, self.ipc, self.root, panels=panels)
         self.assertEqual(panels.create.call_count, 1)
@@ -795,7 +795,7 @@ class IdeBridgeTests(unittest.TestCase):
         def lost_response(*args):
             original(*args); raise TimeoutError('lost reply')
         panels.create.side_effect = lost_response
-        with self.assertRaises(TimeoutError): advance(self.store, self.slack, self.route, self.ipc, self.root, panels=panels)
+        with self.assertRaisesRegex(RuntimeError, '응답 미확인'): advance(self.store, self.slack, self.route, self.ipc, self.root, panels=panels)
         result = advance(self.store, self.slack, self.route, self.ipc, self.root, panels=panels)
         self.assertEqual(result['state'], 'started'); self.assertEqual(panels.create.call_count, 1)
 

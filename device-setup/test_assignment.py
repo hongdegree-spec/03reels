@@ -100,6 +100,10 @@ class AllocationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_plan()
         self.snapshot['ownership_verified'] = True
+        self.snapshot['bindings']['C1:100.1'] = None
+        with self.assertRaises(ValueError):
+            self.run_plan()
+        self.snapshot['bindings'].clear()
         for count in (-1, True, '1'):
             self.snapshot['workers']['pc']['active_jobs'] = count
             with self.assertRaises(ValueError):

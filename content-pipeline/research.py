@@ -9,6 +9,8 @@ from browser import ChromeTab
 from jobs import now
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'script-extractor'))
+from reference_text import extraction_complete
 
 
 def extract_corpus(items, output, delay=30, settings=None):
@@ -45,8 +47,7 @@ def corpus_coverage(items, records):
         raise ValueError('다른 수집 회차의 원문이 섞였습니다.')
     failed = [c for c in sorted(codes) if c not in records or
               (urls[c] and records[c].get('url') != urls[c]) or
-              records[c].get('status') in ('access_blocked', 'extraction_failed', 'speech_failed') or
-              records[c].get('caption_state') not in ('full_description', 'description_empty')]
+              not extraction_complete(records[c])]
     return {'total': len(codes), 'attempted': len(records),
             'caption_full': sum(bool(r.get('caption')) for r in records.values()),
             'speech_full_asr': sum(bool(r.get('transcript')) for r in records.values()),
@@ -101,7 +102,8 @@ def extract_selected(selection, pool, output, maximum=3):
                                 capture_output=True, text=True, timeout=180, cwd=ROOT / 'script-extractor')
         if result.returncode == 0:
             value = json.loads(artifact.read_text())
-            value['status'] = 'speech_extracted' if value.get('transcript', '').strip() else 'speech_not_detected'
+            value['status'] = ('speech_extracted' if value.get('transcript', '').strip() else
+                               value.get('speech_quality', {}).get('state', 'speech_failed'))
             value['source'] = 'yt-dlp / faster-whisper base; raw ASR requires review'
         else:
             # OpenGraph descriptions may include UI prefixes and truncated captions.
@@ -116,6 +118,9 @@ def extract_selected(selection, pool, output, maximum=3):
         print(json.dumps({'code': code, 'status': value['status'], 'speech_chars': len(value.get('transcript', ''))}), flush=True)
         if result.returncode and any(s in result.stderr.lower() for s in ('429', '403', '401', 'rate-limit', 'login required', 'too many requests', 'rate limit')):
             raise RuntimeError('Instagram 다운로드 접근 제한. 자동 재시도하지 않습니다.')
+    items = [{'code': r['code'], 'url': pool[r['code']]['url']} for r in selection['references']]
+    if not corpus_coverage(items, results)['complete']:
+        raise ValueError('대표 레퍼런스 음성·캡션 추출 미완료. 캡션만으로 작성하지 않습니다.')
     return results
 
 

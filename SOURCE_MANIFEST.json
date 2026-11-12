@@ -1,18 +1,23 @@
 {
   "schema_version": 1,
-  "scope": "writing source and shared documentation",
+  "scope": "writing, automation and video editor code; restricted guides and templates excluded",
   "runtime_configs_included": false,
   "customer_run_data_included": false,
   "files": [
     {
       "path": "AGENTS.md",
-      "bytes": 26355,
-      "sha256": "c15697ae6f1ce5abdc22b4635fb0f8b06ff60ee038e12442ca6173ace51357b8"
+      "bytes": 29092,
+      "sha256": "0e16b5ec46a72d15354d9d3b3a95e0073000208be4278e946ece847429fd757c"
+    },
+    {
+      "path": "WORKFLOW_INDEX.md",
+      "bytes": 3916,
+      "sha256": "b298483a4851e3d0a154b4be5d5a1377c8cbe404c3582b14793af9b3bf5e321d"
     },
     {
       "path": "auto-dev-agent/AGENTS.md",
-      "bytes": 18670,
-      "sha256": "e15aa18905f52fbd5021931cafa6b7c0b77c33f5642d4df81166dcf69a1d3c91"
+      "bytes": 19603,
+      "sha256": "ef9167cdbe6c479e6159d72af4d2543f6d11a154dcdfad87938bd61ce2693068"
     },
     {
       "path": "auto-dev-agent/AGENT_RULES.md",
@@ -31,8 +36,8 @@
     },
     {
       "path": "auto-dev-agent/README.md",
-      "bytes": 16664,
-      "sha256": "8dbd3ec42cc419b9ff8e5c78b7d9e18e9f058227e5839bc40a7fe45099abb9fc"
+      "bytes": 17566,
+      "sha256": "17ea7ebf6fec02aaaf45e1b5237749945a8e8e7d0ca42070c533e963a7bd0e6c"
     },
     {
       "path": "auto-dev-agent/SLACK_DEV_RULES.md",
@@ -41,13 +46,13 @@
     },
     {
       "path": "auto-dev-agent/WORKFLOW_ROUTING.md",
-      "bytes": 9362,
-      "sha256": "9a48c3ea44c1c2621612996acffbd34bce6d1a6ae21c20ac905e7aa8b27ae3ae"
+      "bytes": 10361,
+      "sha256": "7dd815802b42d94e8f8486c7c7140d1455c6d9dbca99aa025712e3c3220874d0"
     },
     {
       "path": "auto-dev-agent/WORK_BROWSER.md",
-      "bytes": 3715,
-      "sha256": "898dfbd98b3bb2e7edfc61b77067ecc0ed97bf282f5a328c03c198134f5d8a5b"
+      "bytes": 7189,
+      "sha256": "ce486dabdf74aae60de3eabc02914677640292e9c19bc0b661df03435867631e"
     },
     {
       "path": "auto-dev-agent/auto_dev_agent.py",
@@ -106,8 +111,8 @@
     },
     {
       "path": "auto-dev-agent/ide_bridge.py",
-      "bytes": 77362,
-      "sha256": "3a8c1bfa121ed72f2371c8b8329d733392e7157d60999b0ca8e54f36e7bfe47f"
+      "bytes": 78887,
+      "sha256": "c1854c4aa9a2b094ba706f241ed39881353b3bd92c62757b23b21e769bf84fad"
     },
     {
       "path": "auto-dev-agent/ide_ipc.py",
@@ -146,8 +151,8 @@
     },
     {
       "path": "auto-dev-agent/queue_wait_reports.py",
-      "bytes": 5312,
-      "sha256": "7f66916537eddf221176acb9c37be8903d1c210e26b70ac666ccd193b6d41c44"
+      "bytes": 5367,
+      "sha256": "b1aff683a936481b1f29dfaf4e5cc04437af95a698f53fbc9e616359a9bb27fc"
     },
     {
       "path": "auto-dev-agent/slack_dev.py",
@@ -201,8 +206,8 @@
     },
     {
       "path": "auto-dev-agent/test_ide_bridge.py",
-      "bytes": 55143,
-      "sha256": "2a65de352d08f212b18e6f125d8f47f177be1e638702cd3453a9027ad4743a62"
+      "bytes": 55212,
+      "sha256": "3903633dee315cbd4e73e029f1b26050d07f6720dfdc40c953dc1f055542c31b"
     },
     {
       "path": "auto-dev-agent/test_ide_panels.py",
@@ -211,8 +216,8 @@
     },
     {
       "path": "auto-dev-agent/test_queue_wait_reports.py",
-      "bytes": 8219,
-      "sha256": "0ebf0e9b4c850d5eda3dfb62d519a51dafe4f8c97861aaaa24b60efeb1d6a588"
+      "bytes": 8703,
+      "sha256": "4a60c37f0eced933ef565244bca7a464b204c4b080c5a7ff8057af0d449767d7"
     },
     {
       "path": "auto-dev-agent/test_slack_dev.py",
@@ -221,28 +226,28 @@
     },
     {
       "path": "auto-dev-agent/test_vscode_primary.py",
-      "bytes": 7998,
-      "sha256": "289d7fae1248d9be3fecd668cc408376f97962c7857ff8a33cf51991e5a9e606"
+      "bytes": 10590,
+      "sha256": "5c07a6a90cf13345d6d03efb14cc233625b8fa59801a2312f526a75364d64efa"
     },
     {
       "path": "auto-dev-agent/test_workflow_context.py",
-      "bytes": 3727,
-      "sha256": "e76c0be72004f65d61f8d3b86b73596b03af6a20af2ed16c16f1f658ea16a63e"
+      "bytes": 4563,
+      "sha256": "6525f3fc9b7f81af2b6ebaab85f1c8270d9dcebb20089029de2c080078a1162f"
     },
     {
       "path": "auto-dev-agent/workflow_context.py",
-      "bytes": 3059,
-      "sha256": "cf7f961563d636ad4813fca1cc541b3c554ca4f395af598d8b625a63910af72f"
+      "bytes": 3252,
+      "sha256": "0bb651fb149c57d1e2fce3f524b1e610015991108e620bb95e8646df9e893f31"
     },
     {
       "path": "content-pipeline/AGENTS.md",
-      "bytes": 14630,
-      "sha256": "9193c017aa568230c2f9aaf0dd9c0c49667abbb16211a82a375890d542efa188"
+      "bytes": 15391,
+      "sha256": "f086a9ce412fffb3621fbe51556c6367ae8df8961e464bdedba82a8adc26e6ad"
     },
     {
       "path": "content-pipeline/DEVELOPMENT_PLAN.md",
-      "bytes": 63438,
-      "sha256": "7106493321eca25fb601d12d2d096159487bd2ee85418b988519cb87907de3e9"
+      "bytes": 67711,
+      "sha256": "7f489c4f9870f4852b480b79a381827b6b907627b430214a01270e93a1f2e548"
     },
     {
       "path": "content-pipeline/FINAL_HANDOFF.md",
@@ -261,8 +266,8 @@
     },
     {
       "path": "content-pipeline/TEST_REPORT.md",
-      "bytes": 88539,
-      "sha256": "dbefe869f15dc693a34e4514d95380c8d8e46dcb1319a7c6cd97d5f37d99aa7a"
+      "bytes": 92913,
+      "sha256": "78f995074cedc0aec24bb0499849d1679f5985ff654f437022eeaffbb66ea02b"
     },
     {
       "path": "content-pipeline/browser.py",
@@ -286,8 +291,8 @@
     },
     {
       "path": "content-pipeline/final_handoff.py",
-      "bytes": 14762,
-      "sha256": "9966996b785588656d27c14c5adec2f320ba5faea8e3600f9ca953d6fc864370"
+      "bytes": 15117,
+      "sha256": "a4bebfeea800242736a025848d2ec686e8086203de7640163cc82c1578ef942a"
     },
     {
       "path": "content-pipeline/graph_archive.py",
@@ -336,8 +341,8 @@
     },
     {
       "path": "content-pipeline/pipeline.py",
-      "bytes": 52197,
-      "sha256": "bfac9b9769083e5cbeac10f93e48b8ac82b6db494f45cedcfd860f8897e52575"
+      "bytes": 53855,
+      "sha256": "c481636b930773fb788eeb99aba15e19ccb1c5f7a20849e64a9763a66a5f99cb"
     },
     {
       "path": "content-pipeline/reference_originals.py",
@@ -356,8 +361,8 @@
     },
     {
       "path": "content-pipeline/research.py",
-      "bytes": 8535,
-      "sha256": "3b715eab6898d38535764cf029826dd45c37a177e05b9d9fb19683c182dfb28c"
+      "bytes": 8837,
+      "sha256": "ea9e33abd2654b292958ce63a3fa0e59a9cecf5a9dff5946bd910ddf6e5c00d2"
     },
     {
       "path": "content-pipeline/slack_api.py",
@@ -396,8 +401,8 @@
     },
     {
       "path": "content-pipeline/test_final_handoff.py",
-      "bytes": 12812,
-      "sha256": "63c5515e72a804e9d41daa673047a4767e329b0f8202658fa8056f7a9b64bae4"
+      "bytes": 13779,
+      "sha256": "34ee0805da09d6a1f6a6521527331d476b4bce6bca18a5a33cd4bead62f5b9da"
     },
     {
       "path": "content-pipeline/test_hook_library_integration.py",
@@ -411,8 +416,8 @@
     },
     {
       "path": "content-pipeline/test_pipeline.py",
-      "bytes": 26431,
-      "sha256": "d2f8f8888646e255dde5f4180c8d024b93f2eec474040a1c302ebee73da8394c"
+      "bytes": 28786,
+      "sha256": "dcb4fbd0f1da747bf381a2b8e653e2a3a7de95082f298303934ec1ec84377188"
     },
     {
       "path": "content-pipeline/test_reference_originals.py",
@@ -433,6 +438,11 @@
       "path": "content-pipeline/test_registration_host.py",
       "bytes": 8246,
       "sha256": "20b8cc3d5d10a1775721b080a70676591b350a92ebf6860d17d354ecfd851632"
+    },
+    {
+      "path": "content-pipeline/test_required_extraction.py",
+      "bytes": 4563,
+      "sha256": "3ee032ea5644462ceaad7ab7150d20ac6fd028fad9ddcbbee0761e67760d869c"
     },
     {
       "path": "content-pipeline/test_slack.py",
@@ -516,8 +526,8 @@
     },
     {
       "path": "device-setup/assignment.py",
-      "bytes": 7134,
-      "sha256": "e5fc257009554c1112ebe8f2ccb4d1e8d7666d0857b76228f7069b9ee253e59f"
+      "bytes": 7291,
+      "sha256": "3dbdf2d5789acfed3822430b50924ef4a3fb1315a3485db9107bc5ed3bacc615"
     },
     {
       "path": "device-setup/bootstrap-wsl.sh",
@@ -531,8 +541,8 @@
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 5029,
-      "sha256": "25d62f113de585876e1eeb28bf03f46cd1614b4dd1690dddcdf3e5c88ce1e429"
+      "bytes": 6764,
+      "sha256": "969690e1dd862bbbd1eb191f5f75e22e459da80927db1b2ab24e2c506299d415"
     },
     {
       "path": "device-setup/publish_source.py",
@@ -541,8 +551,8 @@
     },
     {
       "path": "device-setup/test_assignment.py",
-      "bytes": 6518,
-      "sha256": "1cfd4a2044a757e4a41c702081ef4d8b4a7f77e9785d0ff88782a7e9163edb80"
+      "bytes": 6685,
+      "sha256": "46f80d9af498fb577d20cc76e0ed753df2716258e7b4f41dcfe9cea06da3a98b"
     },
     {
       "path": "device-setup/test_prepare_source.py",
@@ -566,13 +576,13 @@
     },
     {
       "path": "reel-writer/AGENTS.md",
-      "bytes": 7743,
-      "sha256": "b564cc0114479ad7c9ac0ccb91cbece9e79c4ff1eb1eafee5cb29dc74ed2255d"
+      "bytes": 8401,
+      "sha256": "ddccf91a5cb06ca921f7766825750e89eefb1cd5acd3ab35a7c9b673ac2491db"
     },
     {
       "path": "reel-writer/GUIDE_HISTORY.md",
-      "bytes": 8921,
-      "sha256": "07265e847dd823e68008f6ca62612058affa96c91fcb42054f0de7f62d8d0f2c"
+      "bytes": 9499,
+      "sha256": "a1dd09b809029b820cad1545f0dfacb374d85d4244ce12ba5d19aa6904ebaa75"
     },
     {
       "path": "reel-writer/HOOK_EXAMPLES.md",
@@ -661,8 +671,8 @@
     },
     {
       "path": "reel-writer/reel_writer.py",
-      "bytes": 26740,
-      "sha256": "603e49b751787d51bbecf6946203b8cf958268204b23c7d8ae9e58f02d27927c"
+      "bytes": 27341,
+      "sha256": "ff40ee7e99ce0bc048d4f064bfdbbe3dd9ad3de79143b2c0236c977ef14bc5ce"
     },
     {
       "path": "reel-writer/test_creative_plan.py",
@@ -676,8 +686,8 @@
     },
     {
       "path": "reel-writer/test_reel_writer.py",
-      "bytes": 21471,
-      "sha256": "7ab7009b1b6f66c8e4c8c53c5fcd0c7ef3960ba368a3c2d251bf2fc06fe6225b"
+      "bytes": 23479,
+      "sha256": "0bad7efdb63a3053259df490f19dbd2967629ffd07afb63222dd27b76a47d8d5"
     },
     {
       "path": "reel-writer/test_writing_guides.py",
@@ -816,13 +826,13 @@
     },
     {
       "path": "script-extractor/AGENTS.md",
-      "bytes": 4796,
-      "sha256": "4eb69720483afac1bce44e177973c7d895ca8bc663aa6f7ff3e4408ffbb12cc9"
+      "bytes": 5528,
+      "sha256": "ced8a82015872dc750c5a6d432131336e33cd554b3e2e3c7906acc9ef1989782"
     },
     {
       "path": "script-extractor/EXTRACTION_GUIDE.md",
-      "bytes": 10786,
-      "sha256": "aa596b6823a587a456c0434f62b5aff7cdb3deef7aba67d4cfcc7e6e5ae70b3b"
+      "bytes": 13940,
+      "sha256": "90f7f70faee37e98b087980fdf7b18873c888074487a95139df3f219eb5395d5"
     },
     {
       "path": "script-extractor/README.md",
@@ -831,13 +841,13 @@
     },
     {
       "path": "script-extractor/batch_extract.py",
-      "bytes": 3200,
-      "sha256": "d242a377aadba7004a2e1e248c6e67ce9f554a8d6f656f7a64e1130c7f31541e"
+      "bytes": 4120,
+      "sha256": "008b0e0d8df665561bdf2d0f46910c7858d60e0ff8be0845b0d59ab80626a18f"
     },
     {
       "path": "script-extractor/extract_reel.py",
-      "bytes": 4938,
-      "sha256": "181110ce4f8ee9aa458f1216492a44dac8217f9064c1a0a79fd883bf56b0c790"
+      "bytes": 6622,
+      "sha256": "9c52ce38a3c9002b9bb3f18d2833981b1159dfb36c1e5f244b401da72edb7348"
     },
     {
       "path": "script-extractor/notion_export.py",
@@ -861,8 +871,8 @@
     },
     {
       "path": "script-extractor/reference_text.py",
-      "bytes": 2276,
-      "sha256": "3531fb2ee58be71cb4c9ab4ab4dbfc0db8c57699a6adbb9fd44e108df8318e94"
+      "bytes": 3683,
+      "sha256": "da8afce76503bebea5dae8d999a97da4a066bb5617d3cabdc050a4ff688985eb"
     },
     {
       "path": "script-extractor/requirements.txt",
@@ -876,13 +886,18 @@
     },
     {
       "path": "script-extractor/test_batch_extract.py",
-      "bytes": 1506,
-      "sha256": "7e6eae0740a919908695745d6a80a1839c275a42238fdd9d23cfb312c76832bc"
+      "bytes": 3703,
+      "sha256": "f77f2faeb9224a9adb944a99e5eff936ed55338e9758350937e794f68e16dcb9"
     },
     {
       "path": "script-extractor/test_extract_reel.py",
       "bytes": 8297,
       "sha256": "ca1121f2c09d09086f2d123def6203144a60e4370a94c4b850812d3893509391"
+    },
+    {
+      "path": "script-extractor/test_local_media.py",
+      "bytes": 3941,
+      "sha256": "148a09170828ff2df0d949cd2b7e0c11b441cf8959e2bd08466f699d9a870949"
     },
     {
       "path": "script-extractor/test_notion_export.py",
@@ -908,6 +923,186 @@
       "path": "script-extractor/test_research_credit_cards.py",
       "bytes": 838,
       "sha256": "e0902ae59b084bdf9cc14ea5320452598d1e4fc20c9d67bccc5e4b680b933508"
+    },
+    {
+      "path": "영상편집기능/editor/README.txt",
+      "bytes": 17517,
+      "sha256": "815c7947b804e0ed2c8bf913f8dbf4da9b2dbc18ff5a503b0a4fe357aee6e3fb"
+    },
+    {
+      "path": "영상편집기능/editor/assembly.mjs",
+      "bytes": 12239,
+      "sha256": "7abbd329b6d946564169fbfde7b1b15afccd6d5f7ffc623f860b61e5bf3fae85"
+    },
+    {
+      "path": "영상편집기능/editor/cli.mjs",
+      "bytes": 6390,
+      "sha256": "1469358654b7541b42ddab4ea86a61f356f2ee4179c6547bef5182af50a05730"
+    },
+    {
+      "path": "영상편집기능/editor/clients.mjs",
+      "bytes": 4320,
+      "sha256": "25a5d23374f8dd8643826fe722e3a78e82f622195774ec6c97e3f5aba0df05bb"
+    },
+    {
+      "path": "영상편집기능/editor/compare.mjs",
+      "bytes": 21997,
+      "sha256": "ab7e49dc44fb9a6e48cb1d05b04583141b2d5eb859ee49aefa807d5cfb7bd852"
+    },
+    {
+      "path": "영상편집기능/editor/delivery.mjs",
+      "bytes": 4570,
+      "sha256": "03421b160b95c47e34a4d7f1a535882e8d8caad8d9a8eca00976d66ddb3a5737"
+    },
+    {
+      "path": "영상편집기능/editor/draft-logic.mjs",
+      "bytes": 9464,
+      "sha256": "b57eb8ebc96c546f4461c610d3ed10b67bb9fde191e22ec171dc1a263eba3255"
+    },
+    {
+      "path": "영상편집기능/editor/draft-style.mjs",
+      "bytes": 4313,
+      "sha256": "4d4563a362cb176dbc4330691abd660ba236c7a2cb862624e38fba9f6fb0bfae"
+    },
+    {
+      "path": "영상편집기능/editor/draft.mjs",
+      "bytes": 15902,
+      "sha256": "4cf99dddf4de43dd4c1ea1656be76ee66cd6bee1c6b207cdfdfaf05d91d265b5"
+    },
+    {
+      "path": "영상편집기능/editor/edit-guide.mjs",
+      "bytes": 12156,
+      "sha256": "dc66a741e13653506fd8362542201d8b70d714bed211cd0bd56b0832522a9d83"
+    },
+    {
+      "path": "영상편집기능/editor/guide_check.py",
+      "bytes": 7722,
+      "sha256": "92763188b17dd51153244e5e60433a3f86ba8e6bffab4036db665ec9aa849b83"
+    },
+    {
+      "path": "영상편집기능/editor/native-scene.mjs",
+      "bytes": 6749,
+      "sha256": "b700b6e2a478f50ecba09a3587114bd32eca3880ee4e44b83b686181fbab53b0"
+    },
+    {
+      "path": "영상편집기능/editor/normalizer.mjs",
+      "bytes": 12019,
+      "sha256": "e03a23f0a5224be454dcdbb8b5cc486f36f1875764a8c8a803ecfc65e652bee0"
+    },
+    {
+      "path": "영상편집기능/editor/package-lock.json",
+      "bytes": 83045,
+      "sha256": "c89831867bdcb648b351751405edcde4d0d41809c07fe73f5003c6fdcc75abc9"
+    },
+    {
+      "path": "영상편집기능/editor/package.json",
+      "bytes": 370,
+      "sha256": "10c937a52b1f44b558aed60337a0d26ad21691c3536635684b891ea574c9abd8"
+    },
+    {
+      "path": "영상편집기능/editor/project.mjs",
+      "bytes": 9759,
+      "sha256": "572a81b5df0a7ea0eae0a2a55e04937d6d92971165f9ac3815011eab839d4def"
+    },
+    {
+      "path": "영상편집기능/editor/render.mjs",
+      "bytes": 5610,
+      "sha256": "01daf8766e1f15f5529748cff973a2e99d9346eac6846043dec8a2091aea9765"
+    },
+    {
+      "path": "영상편집기능/editor/session-worker.mjs",
+      "bytes": 2405,
+      "sha256": "c0a1d120e8af5cf00f2c972c3952f43797e0ab3f9da3a34d5e8c1a5db1d28c1a"
+    },
+    {
+      "path": "영상편집기능/editor/session.mjs",
+      "bytes": 8610,
+      "sha256": "28128d7a4ae928b8e2cb62316f66bdcda7348ec8480c8f2c231dbc2ac166d4f8"
+    },
+    {
+      "path": "영상편집기능/editor/slack_upload.py",
+      "bytes": 12092,
+      "sha256": "672eb792ec5f7e04ae175808bcfaaf0135e100610a6ce853f2240e86f6bf03fb"
+    },
+    {
+      "path": "영상편집기능/editor/test/assembly.test.mjs",
+      "bytes": 8409,
+      "sha256": "a6b43a8b24a4091f35c6308ce382bb5b4dfeece7ce102f7800eb78b9366980b5"
+    },
+    {
+      "path": "영상편집기능/editor/test/clients.test.mjs",
+      "bytes": 11678,
+      "sha256": "a444d473a9491172fbe00f2afe6506ae4b6a453dc6fecba241f261b2b024ecff"
+    },
+    {
+      "path": "영상편집기능/editor/test/compare.test.mjs",
+      "bytes": 10957,
+      "sha256": "9a3ab6b95b86a5c805707e15f948e37c6cf9dc4af34f4ff8e8edff412138bf9f"
+    },
+    {
+      "path": "영상편집기능/editor/test/delivery.test.mjs",
+      "bytes": 6459,
+      "sha256": "8e931705ad9ff9476dc7df463226135c86b7242eff6bae7feca9f9c1d7aa0de5"
+    },
+    {
+      "path": "영상편집기능/editor/test/draft.test.mjs",
+      "bytes": 6196,
+      "sha256": "9583bbc7837df29c106e5e25fe9bab014933d5032effc33634d6afcbd1479106"
+    },
+    {
+      "path": "영상편집기능/editor/test/edit-guide.test.mjs",
+      "bytes": 9687,
+      "sha256": "67655d8cc12eb7675e991ea2185f9fb364319ae61c2420aad583dbafa8084db2"
+    },
+    {
+      "path": "영상편집기능/editor/test/media-probe-timeout.test.mjs",
+      "bytes": 2392,
+      "sha256": "0400bda1dae854c4d40975f4dc2307ec7a435c31524568f84a157c0d796d1f37"
+    },
+    {
+      "path": "영상편집기능/editor/test/native-scene.test.mjs",
+      "bytes": 6073,
+      "sha256": "af140d3eb6338a68f052139a33f5961adb594d1d9a4a99548a103248fb6fdf4a"
+    },
+    {
+      "path": "영상편집기능/editor/test/normalizer.test.mjs",
+      "bytes": 8261,
+      "sha256": "4db0df735a7314ea67d9100f3c9a4b4c725c2079be9b2231294cd7cae6d130d1"
+    },
+    {
+      "path": "영상편집기능/editor/test/project.test.mjs",
+      "bytes": 6366,
+      "sha256": "6b45b81c694e7063d1a517d0978dd2a90922f52c36f09ebaf11a1e5e6e7c5565"
+    },
+    {
+      "path": "영상편집기능/editor/test/real-draft.test.mjs",
+      "bytes": 8055,
+      "sha256": "93445929513fa2775510a7748f651901ba63d27f2124c4145f3cda8d05b2f02b"
+    },
+    {
+      "path": "영상편집기능/editor/test/session.test.mjs",
+      "bytes": 3501,
+      "sha256": "c11b90924cd57da702638d0fc4ec188fe310dca9e4ef91f496b2eaa04e439c80"
+    },
+    {
+      "path": "영상편집기능/editor/test/test_guide_check.py",
+      "bytes": 2117,
+      "sha256": "1c7104b07821b12edd87b41dd5c3240f136ecd4c2922744a7deb630e8ed2fcfc"
+    },
+    {
+      "path": "영상편집기능/editor/test/test_slack_upload.py",
+      "bytes": 9058,
+      "sha256": "0297f4b087981ce46ee0e92b6d60e07756f80ddf050ef57fc1ee3bf131a6bc5a"
+    },
+    {
+      "path": "영상편집기능/editor/test/test_transcribe.py",
+      "bytes": 4681,
+      "sha256": "03859dd0337b55eec45f03f30c29361ad5b7b2810a7d8c908e9570b84d6e4ff1"
+    },
+    {
+      "path": "영상편집기능/editor/transcribe.py",
+      "bytes": 6996,
+      "sha256": "411a4111836bb40db3cc92d47797b8eedf7f3a2f13ce27f831f4eeb4f657a7a4"
     }
   ]
 }
