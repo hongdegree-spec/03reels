@@ -129,6 +129,20 @@ class AllocationTests(unittest.TestCase):
         self.assertFalse(result['dispatched'])
         self.assertEqual(self.snapshot, original)
 
+    def test_real_writing_channel_is_pc_only_even_when_mac_is_less_busy(self):
+        self.snapshot['jobs'] = [job(channel_id='C0C6JKKBCHH')]
+        self.snapshot['workers']['pc']['active_jobs'] = 100
+        self.assertEqual(self.run_plan()[0]['device'], 'pc')
+        self.snapshot['workers']['pc']['ready'] = False
+        self.assertEqual(self.run_plan()[0]['reason'], 'required_device_unavailable')
+        self.assertIsNone(self.run_plan()[0]['device'])
+
+    def test_existing_mac_owner_in_pc_only_channel_requires_handoff(self):
+        self.snapshot['jobs'] = [job(channel_id='C0C6JKKBCHH')]
+        self.snapshot['bindings']['C0C6JKKBCHH:100.1'] = 'mac'
+        self.assertEqual(self.run_plan()[0]['reason'], 'owner_handoff_required')
+        self.assertIsNone(self.run_plan()[0]['device'])
+
 
 if __name__ == '__main__':
     unittest.main()

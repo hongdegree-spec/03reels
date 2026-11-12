@@ -6,13 +6,13 @@
   "files": [
     {
       "path": "AGENTS.md",
-      "bytes": 29092,
-      "sha256": "0e16b5ec46a72d15354d9d3b3a95e0073000208be4278e946ece847429fd757c"
+      "bytes": 30495,
+      "sha256": "607cc6e8b41547c6ce989b793ca8340be1a0caa9b781d7d047bbe29afee0cf11"
     },
     {
       "path": "WORKFLOW_INDEX.md",
-      "bytes": 3916,
-      "sha256": "b298483a4851e3d0a154b4be5d5a1377c8cbe404c3582b14793af9b3bf5e321d"
+      "bytes": 4340,
+      "sha256": "315773730634613dd72bb292e6c7d9f19890fe8756a3e8a79b552e5018984919"
     },
     {
       "path": "auto-dev-agent/AGENTS.md",
@@ -26,13 +26,18 @@
     },
     {
       "path": "auto-dev-agent/CLOUD_WINDOWS_PLAN.md",
-      "bytes": 30283,
-      "sha256": "7cb0319adbe84688d0e176d3452d81f7397ca2c84407b604c5fb25ae25e2aff3"
+      "bytes": 31275,
+      "sha256": "0d89fb305a8a331457a5a5522710cd57e826b19eaae2d6d8e7806b362e3465ce"
     },
     {
       "path": "auto-dev-agent/CODEX_ORCHESTRATOR.md",
       "bytes": 3228,
       "sha256": "d8017538367789877c5dea722018137a28095ae4b3c369b4730d6a26782fc4d9"
+    },
+    {
+      "path": "auto-dev-agent/PC_ROUTING.md",
+      "bytes": 7802,
+      "sha256": "47caefbb0f057d991feb2d23b1fe490de03b95b18c02b7d0293e6b0c32657e85"
     },
     {
       "path": "auto-dev-agent/README.md",
@@ -111,8 +116,8 @@
     },
     {
       "path": "auto-dev-agent/ide_bridge.py",
-      "bytes": 78887,
-      "sha256": "c1854c4aa9a2b094ba706f241ed39881353b3bd92c62757b23b21e769bf84fad"
+      "bytes": 79367,
+      "sha256": "4d8e486d6f2555f301ceb70e8a34bf247d112fc3782a21c5029ccdad4a2f2a73"
     },
     {
       "path": "auto-dev-agent/ide_ipc.py",
@@ -143,6 +148,16 @@
       "path": "auto-dev-agent/package.json",
       "bytes": 212,
       "sha256": "c2719555da9bb007975dc1146deb455f438644c2de93f6025875cdeea9b05e18"
+    },
+    {
+      "path": "auto-dev-agent/pc_dispatch.py",
+      "bytes": 18965,
+      "sha256": "d6e476f0b70545a78dd6c1438fe80a59cab1f4588962fe0f39a411425894636f"
+    },
+    {
+      "path": "auto-dev-agent/pc_route.py",
+      "bytes": 5420,
+      "sha256": "591283bb5aebbdce2f375921d6eb85b3efd2bbdc575ab5d4ea06ce3fa142f525"
     },
     {
       "path": "auto-dev-agent/preflight.py",
@@ -213,6 +228,16 @@
       "path": "auto-dev-agent/test_ide_panels.py",
       "bytes": 1305,
       "sha256": "be93ea061a982bfc4fdf8dd2ef36257647a26d0f2a9db93d35b1fbeb01ed3456"
+    },
+    {
+      "path": "auto-dev-agent/test_pc_dispatch.py",
+      "bytes": 8504,
+      "sha256": "4c4a4035c9467fed32243fa39814cb5d79d864cc1074a696b151bf44e6ee98fb"
+    },
+    {
+      "path": "auto-dev-agent/test_pc_route.py",
+      "bytes": 4303,
+      "sha256": "9ee5b1c99753370a0baa6f2b11c0e4d88a2b354cfb5f5efb730ea9a3fd468cce"
     },
     {
       "path": "auto-dev-agent/test_queue_wait_reports.py",
@@ -501,13 +526,13 @@
     },
     {
       "path": "device-setup/AGENTS.md",
-      "bytes": 2732,
-      "sha256": "f0be2471062debf5de2b9bea4e592e77502bd6a443c5b40b748d6d5f18d3406c"
+      "bytes": 3132,
+      "sha256": "ad00f9f96d95960a11747ebc4e1661b1f8192405f0e175c9b7284ce0365b12dd"
     },
     {
       "path": "device-setup/ASSIGNMENT.md",
-      "bytes": 7083,
-      "sha256": "0407c55e07bbf23f39cae8e574548011d8268304c3d0673388376358fc9b7aa9"
+      "bytes": 7608,
+      "sha256": "da111db538324dba19956889db0a76611da99c61280680b24afb37fd187a4135"
     },
     {
       "path": "device-setup/README.md",
@@ -516,18 +541,18 @@
     },
     {
       "path": "device-setup/TEST_REPORT.md",
-      "bytes": 7851,
-      "sha256": "9b3b09c39d64bbce73e9d2551879a224d37b26b2e4eab12c2828084f923bdf31"
+      "bytes": 9740,
+      "sha256": "1b13ca9a4d6c45882d9cbfd09dc79cd58165f2ab2850234be0dc16a428a356df"
     },
     {
       "path": "device-setup/assignment-policy.json",
-      "bytes": 401,
-      "sha256": "332d26d1d2a912c114fc52e4764a21ad2f65676914c6015e51dd0fe163a7fc1f"
+      "bytes": 454,
+      "sha256": "31c41eabe53d8329c4462b738b20c7d4f6849c3953a7295ad27fce89913dec4e"
     },
     {
       "path": "device-setup/assignment.py",
-      "bytes": 7291,
-      "sha256": "3dbdf2d5789acfed3822430b50924ef4a3fb1315a3485db9107bc5ed3bacc615"
+      "bytes": 7963,
+      "sha256": "57a74777b23fd5e73365fe1cd83470c69e0ac1d8a8316673abbfc25f9741580b"
     },
     {
       "path": "device-setup/bootstrap-wsl.sh",
@@ -541,8 +566,8 @@
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 6764,
-      "sha256": "969690e1dd862bbbd1eb191f5f75e22e459da80927db1b2ab24e2c506299d415"
+      "bytes": 6825,
+      "sha256": "42af08979914dbc6f048107303f5cc3323ef2475e2512a3b2e05d2cae1df220e"
     },
     {
       "path": "device-setup/publish_source.py",
@@ -551,8 +576,8 @@
     },
     {
       "path": "device-setup/test_assignment.py",
-      "bytes": 6685,
-      "sha256": "46f80d9af498fb577d20cc76e0ed753df2716258e7b4f41dcfe9cea06da3a98b"
+      "bytes": 7488,
+      "sha256": "227ea44b4c91190260063a0f377c6d2303a6f40673eda13a91d10c1033b69d2d"
     },
     {
       "path": "device-setup/test_prepare_source.py",

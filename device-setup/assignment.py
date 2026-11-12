@@ -51,6 +51,9 @@ def load_policy(path=POLICY):
         raise ValueError('Expected mac and pc')
     if number(policy['availability_max_age_seconds']) <= 0:
         raise ValueError('Invalid availability age')
+    if any(not isinstance(channel, str) or not channel or device not in devices
+           for channel, device in policy.get('required_channel_devices', {}).items()):
+        raise ValueError('Invalid required channel device')
     for kind in ('writing', 'development', 'other'):
         order = policy['tie_order'][kind]
         if len(order) != len(devices) or set(order) != devices:
@@ -123,12 +126,17 @@ def plan(snapshot, policy=None, now=None):
             reason = 'shared_resource_busy'
         else:
             owner = owners.get(key)
+            required = policy.get('required_channel_devices', {}).get(job['channel_id'])
             # Preserve an existing owner even if not in today's eligible device list.
             candidates = [owner] if owner is not None else list(available)
             candidates = [device for device in candidates if device in available
                           and job['kind'] in policy['capabilities'][device]]
+            if required:
+                candidates = [device for device in candidates if device == required]
             if not candidates:
-                reason = 'owner_unavailable_or_unsupported' if owner is not None else 'no_ready_device'
+                reason = ('owner_handoff_required' if required and owner and owner != required
+                          else 'required_device_unavailable' if required
+                          else 'owner_unavailable_or_unsupported' if owner is not None else 'no_ready_device')
             else:
                 order = policy['tie_order'][job['kind']]
                 device = min(candidates, key=lambda d: (counts[d], order.index(d)))
@@ -138,7 +146,8 @@ def plan(snapshot, policy=None, now=None):
                 for resource in job['resources']:
                     locks[resource] = key
                 decision.update(device=device, state='proposed')
-                reason = 'existing_owner' if owner is not None else 'least_active_then_tie_order'
+                reason = ('existing_owner' if owner is not None else
+                          'required_channel_device' if required else 'least_active_then_tie_order')
         seen.add(key)  # A waiting earlier comment must not be overtaken by its follow-up.
         decision['reason'] = reason
         decisions.append(decision)

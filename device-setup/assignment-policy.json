@@ -2,6 +2,7 @@
   "schema_version": 1,
   "coordinator": "mac",
   "availability_max_age_seconds": 60,
+  "required_channel_devices": {"C0C6JKKBCHH": "pc"},
   "channel_priority": {"원고작성": 200, "개발지시": 100},
   "paused_channels": ["영업채널"],
   "capabilities": {
