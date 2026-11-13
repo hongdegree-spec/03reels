@@ -6,18 +6,18 @@
   "files": [
     {
       "path": "AGENTS.md",
-      "bytes": 30495,
-      "sha256": "607cc6e8b41547c6ce989b793ca8340be1a0caa9b781d7d047bbe29afee0cf11"
+      "bytes": 31618,
+      "sha256": "8ac9e5302b90fcb4619ec4c69f263127f6809de877064ddc7a5dcc6196d16ada"
     },
     {
       "path": "WORKFLOW_INDEX.md",
-      "bytes": 4340,
-      "sha256": "315773730634613dd72bb292e6c7d9f19890fe8756a3e8a79b552e5018984919"
+      "bytes": 4586,
+      "sha256": "5b2c65ab503f85756d9c16937baf61a8d53178f3efd8c6caf9305275cb3dcff9"
     },
     {
       "path": "auto-dev-agent/AGENTS.md",
-      "bytes": 19603,
-      "sha256": "ef9167cdbe6c479e6159d72af4d2543f6d11a154dcdfad87938bd61ce2693068"
+      "bytes": 20109,
+      "sha256": "ea154da79b5290365c96ddae29e5760c7c744e038a8fb4b58e34d14d06b87598"
     },
     {
       "path": "auto-dev-agent/AGENT_RULES.md",
@@ -26,18 +26,23 @@
     },
     {
       "path": "auto-dev-agent/CLOUD_WINDOWS_PLAN.md",
-      "bytes": 31275,
-      "sha256": "0d89fb305a8a331457a5a5522710cd57e826b19eaae2d6d8e7806b362e3465ce"
+      "bytes": 31903,
+      "sha256": "ec612947525ae2e742ecf54a9bc2d2469b16859b0c9c6091dde7e752dd442b16"
     },
     {
       "path": "auto-dev-agent/CODEX_ORCHESTRATOR.md",
-      "bytes": 3228,
-      "sha256": "d8017538367789877c5dea722018137a28095ae4b3c369b4730d6a26782fc4d9"
+      "bytes": 3768,
+      "sha256": "a511cd38383a9d4edde1dffcf3ddedee87681dfcecb0fdfba7f39e2da808de75"
+    },
+    {
+      "path": "auto-dev-agent/PC_DIRECT.md",
+      "bytes": 8991,
+      "sha256": "fb828c77634ac4a614f77d6141a56e6f30220feff36c46567c42de541eb67f9c"
     },
     {
       "path": "auto-dev-agent/PC_ROUTING.md",
-      "bytes": 7802,
-      "sha256": "47caefbb0f057d991feb2d23b1fe490de03b95b18c02b7d0293e6b0c32657e85"
+      "bytes": 8031,
+      "sha256": "d6974d919c297149ca93d1d9fd19340a210b0ddd51d024dbc7da68b5cd6d9ee2"
     },
     {
       "path": "auto-dev-agent/README.md",
@@ -70,6 +75,11 @@
       "sha256": "196686bc3a3a3ee49b09b7e794733bb592c04c895cb5fa5ba4e8053c8f4632ba"
     },
     {
+      "path": "auto-dev-agent/channel_ownership.py",
+      "bytes": 1060,
+      "sha256": "ad3453fea3416da583e1deb2529f4d0af5efcf1d6f15d319ce2a5abf0ebafa98"
+    },
+    {
       "path": "auto-dev-agent/chat_context.py",
       "bytes": 8134,
       "sha256": "87d729275fb4d4fa11be4347630203e13528187a1e108d8b9be7d5b2852ec311"
@@ -95,6 +105,11 @@
       "sha256": "f550166ef3beb4b71223794bf3fb0fefd41daf8e948b5c324f093c2b6fbec947"
     },
     {
+      "path": "auto-dev-agent/direct_slack.py",
+      "bytes": 10432,
+      "sha256": "634558cafaac4d9664d21858f546f9b068bfb08e24d071c9db268346bd23b220"
+    },
+    {
       "path": "auto-dev-agent/execution_capacity.py",
       "bytes": 532,
       "sha256": "872684d6a02786ff04cc15dcdad776dfb1ee0e7b979dd1ef0dc238207d3a9b5e"
@@ -111,13 +126,13 @@
     },
     {
       "path": "auto-dev-agent/headless_codex.py",
-      "bytes": 12262,
-      "sha256": "1d0d24eea36ebfbcab6c24e2931d27fcda13dd6e61965637a135b108743ac203"
+      "bytes": 12801,
+      "sha256": "52a61f26968b2241da1532704648e722839842401eb08f998f79d9e96423a729"
     },
     {
       "path": "auto-dev-agent/ide_bridge.py",
-      "bytes": 79367,
-      "sha256": "4d8e486d6f2555f301ceb70e8a34bf247d112fc3782a21c5029ccdad4a2f2a73"
+      "bytes": 80640,
+      "sha256": "f97bddcedebcc3db9c10e76b99509b8a446af6fd42a0bcc6af8375bcf7070a29"
     },
     {
       "path": "auto-dev-agent/ide_ipc.py",
@@ -171,8 +186,8 @@
     },
     {
       "path": "auto-dev-agent/slack_dev.py",
-      "bytes": 26411,
-      "sha256": "8cbfef07a28ba7e36de2869bce627a3a27d595237edcc2bae032f1f712a997a3"
+      "bytes": 26817,
+      "sha256": "a2e2367f56f0e662f763e62cce243c6b6d58b19c4e84ec17c8482e90ecb38daa"
     },
     {
       "path": "auto-dev-agent/test_auto_dev_agent.py",
@@ -203,6 +218,11 @@
       "path": "auto-dev-agent/test_desktop_app_control.py",
       "bytes": 3443,
       "sha256": "80c1da106c1d40074a7489e1e163a45d8db3d6a2fb3b5cb09fb6ee261d1bb2c3"
+    },
+    {
+      "path": "auto-dev-agent/test_direct_slack.py",
+      "bytes": 11930,
+      "sha256": "27db210139071e98e0cb1ca763c60003826aad216a037809c14582d028b32a16"
     },
     {
       "path": "auto-dev-agent/test_execution_metrics.py",
@@ -236,8 +256,8 @@
     },
     {
       "path": "auto-dev-agent/test_pc_route.py",
-      "bytes": 4303,
-      "sha256": "9ee5b1c99753370a0baa6f2b11c0e4d88a2b354cfb5f5efb730ea9a3fd468cce"
+      "bytes": 4317,
+      "sha256": "927be71db11b3d661f9b0c3a821de6cb255c4730a6a0a0a07425f3b1ff2847ff"
     },
     {
       "path": "auto-dev-agent/test_queue_wait_reports.py",
@@ -526,23 +546,23 @@
     },
     {
       "path": "device-setup/AGENTS.md",
-      "bytes": 3132,
-      "sha256": "ad00f9f96d95960a11747ebc4e1661b1f8192405f0e175c9b7284ce0365b12dd"
+      "bytes": 3510,
+      "sha256": "dd3b3c16535d6e06e15c5d8a6457cc5d5438d821bb24f9ca48f694d78ec2b0cf"
     },
     {
       "path": "device-setup/ASSIGNMENT.md",
-      "bytes": 7608,
-      "sha256": "da111db538324dba19956889db0a76611da99c61280680b24afb37fd187a4135"
+      "bytes": 8424,
+      "sha256": "2f576db7043e8ff0a80a7fc2ab6e2232ebe386b07fe4cdd648dd8269d75c7f2f"
     },
     {
       "path": "device-setup/README.md",
-      "bytes": 16293,
-      "sha256": "06301ae0e795db00001bddb0ee179fd71f2526c6d358faaf28b5638c5aeafbcc"
+      "bytes": 16505,
+      "sha256": "f1a078445827dd20d8c8386708f10af9a9bb13f606764a83af2d5b6ccc06cfe0"
     },
     {
       "path": "device-setup/TEST_REPORT.md",
-      "bytes": 9740,
-      "sha256": "1b13ca9a4d6c45882d9cbfd09dc79cd58165f2ab2850234be0dc16a428a356df"
+      "bytes": 11648,
+      "sha256": "e137d66be2ac34823fe4bbb7ad3fc01662206acc9bd5ce898c99814e8a94057f"
     },
     {
       "path": "device-setup/assignment-policy.json",
@@ -560,14 +580,29 @@
       "sha256": "35e32633dbd0deee6b5dc90abfceef56a267c82831150aaba46b6cd731950e55"
     },
     {
+      "path": "device-setup/channel-owners.json",
+      "bytes": 253,
+      "sha256": "f227dc086b4ad48dbeb73f6c11eb5c78ad7700a6c1f8b12f6ca3cb8705372a77"
+    },
+    {
       "path": "device-setup/check_device.py",
       "bytes": 4227,
       "sha256": "7ecf4670f5ed7ef21658bb587a06e079aa1466e208dbc8694f40409c0318f71d"
     },
     {
+      "path": "device-setup/pc-direct-config.example.json",
+      "bytes": 611,
+      "sha256": "91f0d03340ff049774896dcf11711e561ab1790d947f36b37697eb55a603b16f"
+    },
+    {
+      "path": "device-setup/pc-slack-app-manifest.json",
+      "bytes": 539,
+      "sha256": "3c3018036efdff40e4815ab7d1b2c16dd642dca8711594855ab47ad76c27be8c"
+    },
+    {
       "path": "device-setup/prepare_source.py",
-      "bytes": 6825,
-      "sha256": "42af08979914dbc6f048107303f5cc3323ef2475e2512a3b2e05d2cae1df220e"
+      "bytes": 6978,
+      "sha256": "9555a5944b8bf862f8de7a52eb0d87e26aa6fa92fc3f239876468ac7b3f67d9b"
     },
     {
       "path": "device-setup/publish_source.py",

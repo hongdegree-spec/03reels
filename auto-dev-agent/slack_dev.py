@@ -12,6 +12,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import channel_ownership
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -142,6 +143,9 @@ def instruction_users(slack, policy='owner'):
 
 def poll(store, slack, bot_user_id='', label='개발', event_prefix='dev',
          sender_policy='owner', members_since=None, recent_since=None):
+    # The Mac must not fetch/ack new instructions owned by the separate PC.
+    if not channel_ownership.may_receive(getattr(slack, 'channel_id', '')):
+        return {'received': 0, 'checked_threads': 0, 'state': 'channel_owned_by_other_device'}
     # recent_since: quick poll that only sweeps threads active since that time.
     # It keeps its own resume/finish markers so the full sweep is unaffected.
     after_key, done_key = ('quick_reply_poll_after', 'last_quick_poll') if recent_since else ('reply_poll_after', 'last_poll')
@@ -394,6 +398,8 @@ def work(store, slack, cfg, runner=None):
         store.change(row['ts'], state='reporting', result=json.dumps(result, ensure_ascii=False), pid=0)
     reports = [dict(x) for x in store.db.execute("SELECT * FROM messages WHERE state='reporting' OR (state='cancelled' AND acked=1) ORDER BY ts")]
     for row in reports: deliver(store, slack, row, message_config(row))
+    if not channel_ownership.may_receive(getattr(slack, 'channel_id', '')):
+        return {'state': 'channel_owned_by_other_device'}
     queued = store.db.execute("SELECT * FROM messages WHERE state='queued' AND acked=1 ORDER BY ts LIMIT 1").fetchone()
     if queued is None: return {'state': 'idle'}
     message = dict(queued)

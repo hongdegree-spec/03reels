@@ -25,9 +25,14 @@ def binary(cfg):
 
 
 def command(cfg, session, output):
+    sandbox = cfg.get('sandbox_mode', 'danger-full-access')
+    if sandbox not in ('workspace-write', 'read-only', 'danger-full-access'):
+        raise ValueError('Unsupported Codex sandbox')
     cmd = [binary(cfg), 'exec'] + (['resume', session] if session else [])
     cmd += ['--skip-git-repo-check', '--json', '-c', 'approval_policy="never"',
-            '-c', 'sandbox_mode="danger-full-access"', '--output-last-message', str(output)]
+            '-c', 'sandbox_mode=' + json.dumps(sandbox), '--output-last-message', str(output)]
+    if cfg.get('network_access') is True and sandbox == 'workspace-write':
+        cmd += ['-c', 'sandbox_workspace_write.network_access=true']
     for key, setting in [('model', 'model'), ('effort', 'model_reasoning_effort')]:
         if cfg.get(key): cmd += ['-c', setting + '=' + json.dumps(cfg[key])]
     return cmd + ['-']
@@ -57,7 +62,9 @@ def start(store, route, row, prompt, result_path):
     (job / 'prompt.md').write_text(body)
     with (job / 'prompt.md').open() as source, (job / 'events.jsonl').open('w') as log:
         proc = subprocess.Popen(command(cfg, session, job / 'final.txt'), stdin=source,
-                                stdout=log, stderr=subprocess.STDOUT, cwd=cwd, start_new_session=True)
+                                stdout=log, stderr=subprocess.STDOUT, cwd=cwd, start_new_session=True,
+                                env={k: v for k, v in os.environ.items() if k not in
+                                     ('SLACK_BOT_TOKEN', 'SLACK_READ_TOKEN', 'SLACK_APP_TOKEN', 'REELS_PC_TOKEN')})
     PROCESSES[proc.pid] = proc
     manifest = dict(runner='codex_headless', pid=proc.pid, session_id=session, job_dir=str(job),
                     result_file=str(result_path), started_at=time.time(), turn_id='exec-' + uuid.uuid4().hex,

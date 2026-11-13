@@ -1,0 +1,21 @@
+{
+  "display_information": {
+    "name": "03reels PC",
+    "description": "Windows PC direct writing-channel worker",
+    "background_color": "#20334d"
+  },
+  "features": {
+    "bot_user": {"display_name": "03reels PC", "always_online": false}
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": ["channels:read", "channels:history", "chat:write"],
+      "user": ["channels:read", "channels:history"]
+    }
+  },
+  "settings": {
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

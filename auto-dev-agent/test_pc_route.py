@@ -76,12 +76,13 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(self.store.db.execute('SELECT state FROM messages').fetchone()[0], 'reported')
 
     def test_pc_target_never_reaches_existing_local_dispatchers(self):
-        with patch.object(ide_bridge.pc_route, 'advance', return_value={'state': 'waiting_for_pc'}), \
+        with patch.object(ide_bridge.pc_route, 'advance') as old_rpc, \
              patch.object(ide_bridge.headless_codex, 'advance') as local:
             result = ide_bridge.advance(self.store, self.slack,
                 {**self.route, 'orchestrator': 'codex_headless'}, None, '/unused')
-            self.assertEqual(result['state'], 'waiting_for_pc')
+            self.assertEqual(result['state'], 'channel_owned_by_pc')
             local.assert_not_called()
+            old_rpc.assert_not_called()
 
 
 if __name__ == '__main__':

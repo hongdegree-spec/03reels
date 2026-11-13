@@ -18,6 +18,7 @@ import workflow_context
 import github_source
 import execution_capacity
 import pc_route
+import channel_ownership
 from ide_ipc import IdeIPC
 from ide_panels import IdePanels, inherited_settings
 from slack_dev import Store, clean, poll
@@ -733,7 +734,7 @@ def advance_fifo_threads(store, slack, route, ipc, home, panels, claude_slots, n
 
 def advance(store, slack, route, ipc, home, allow_start=True, panels=None, allow_claude=None, claude_slots=None, headless_slots=1, native_slots=None):
     if route.get('execution_target') == 'pc' or route.get('slack', {}).get('channel_id') == pc_route.pc_dispatch.CHANNEL:
-        return pc_route.advance(store, slack, route, ipc, home, sys.modules[__name__], panels)
+        return observe_external_channel(store, slack, route, ipc, home, panels)
     if route.get('orchestrator') == 'codex_headless':
         return headless_codex.advance(store, slack, route, ipc, home, headless_slots, sys.modules[__name__])
     allow_claude = allow_start if allow_claude is None else allow_claude
@@ -926,6 +927,13 @@ def _advance(store, slack, route, ipc, home, allow_start=True, panels=None, inst
     return {'state': 'started', 'thread_id': route['thread_id'], 'turn_id': turn}
 
 
+def observe_external_channel(store, slack, route, ipc, home, panels=None):
+    """Finish observation of accepted legacy jobs; never intake or start new PC work."""
+    for raw in store.db.execute("SELECT ts FROM messages WHERE state IN ('ide_dispatching','ide_running') ORDER BY ts").fetchall():
+        _advance(store, slack, route, ipc, home, False, panels, raw['ts'], False)
+    return {'state': 'channel_owned_by_pc', 'device': 'pc', 'started': False}
+
+
 def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack):
     directory.mkdir(parents=True, exist_ok=True)
     results = []
@@ -935,7 +943,8 @@ def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack):
         if cfg.get('enabled'):
             try: ipc = ipc_factory(cfg['ipc_socket'])
             except (FileNotFoundError, ConnectionError, OSError): pass
-        targets = {route['thread_id'] for route in cfg['routes']}
+        targets = {route['thread_id'] for route in cfg['routes']
+                   if channel_ownership.may_receive(route['slack']['channel_id'])}
         claude_running = 0
         all_running = 0
         headless_running = 0
@@ -945,7 +954,8 @@ def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack):
                 database = directory / route['slack']['channel_id'] / 'inbox.sqlite3'
                 if database.exists():
                     with sqlite3.connect(database.resolve().as_uri() + '?mode=ro', uri=True) as db:
-                        targets.update(r[0] for r in db.execute("SELECT value FROM meta WHERE key LIKE 'ide_thread:%'"))
+                        if channel_ownership.may_receive(route['slack']['channel_id']):
+                            targets.update(r[0] for r in db.execute("SELECT value FROM meta WHERE key LIKE 'ide_thread:%'"))
                         headless_running += sum(json.loads(r[0]).get('runner') == 'codex_headless' for r in db.execute(
                             "SELECT m.value FROM meta m JOIN messages s ON m.key='ide_job:'||s.ts WHERE s.state IN ('ide_dispatching','ide_running')"))
                         if cfg.get('vscode',{}).get('enabled'):
@@ -956,7 +966,8 @@ def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack):
                         claude_running += sum(json.loads(r[0]).get('runner') == 'claude' for r in db.execute(
                             "SELECT m.value FROM meta m JOIN messages s ON m.key='ide_job:'||s.ts "
                             "WHERE s.state IN ('ide_dispatching','ide_running')"))
-        needs_native = any(r.get('execution_target') != 'pc' and r.get('orchestrator') != 'codex_headless' for r in cfg['routes'])
+        needs_native = any(channel_ownership.may_receive(r['slack']['channel_id'])
+                           and r.get('execution_target') != 'pc' and r.get('orchestrator') != 'codex_headless' for r in cfg['routes'])
         codex_busy = cfg.get('enabled') and needs_native and not cfg.get('vscode',{}).get('enabled') and any(thread_busy(thread_source(cfg['codex_home'], thread)) for thread in targets)
         parallel = execution_capacity.limit(cfg.get('claude', {}), default=6)
         project_busy = codex_busy or claude_running > 0
@@ -966,6 +977,13 @@ def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack):
             try:
                 if not cfg.get('enabled'):
                     results.append({'channel': route['label'], 'state': 'disabled'}); continue
+                if not channel_ownership.may_receive(route['slack']['channel_id']):
+                    legacy_route = {**route, 'vscode': cfg.get('vscode', {}),
+                                    'codex': cfg.get('codex', {}), 'claude': cfg.get('claude', {}),
+                                    'browsing': cfg.get('browsing', {})}
+                    result = observe_external_channel(store, slack, legacy_route, ipc, cfg['codex_home'])
+                    results.append({'channel': route['label'], **result})
+                    continue
                 if store.get_meta('start') is None:
                     with store.db:
                         store.set_meta('start', cfg['cutover_at']); store.set_meta('cursor', cfg['cutover_at'])

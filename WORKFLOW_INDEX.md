@@ -1,5 +1,10 @@
 # 03reels 공유 소스 실행 색인
 
+## 2026-11-13 채널별 직접 접수
+
+원고작성은 PC가 직접 Slack에 접속하고 개발지시는 Mac이 직접 접수한다.
+최신 설치·인수인계 기준은 auto-dev-agent/PC_DIRECT.md이며 중앙 RPC/SSH 방식은 대체됐다.
+
 ## 2026-11-12 원고작성 PC 전용 연결
 
 원고작성 채널 C0C6JKKBCHH는 PC 전용이다. 구현·설정은 auto-dev-agent/PC_ROUTING.md를 따른다.

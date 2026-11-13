@@ -1,3 +1,9 @@
+## 2026-11-13 기기별 Slack 직접 연결
+
+원고는 PC 직접 접수, 개발은 맥북 직접 접수로 변경했다. channel-owners.json과
+../auto-dev-agent/PC_DIRECT.md를 따른다. 이번 연결에는 SSH·Mac 전달 서버가 필요하지 않다.
+Mac intake/start 해제 증거 없이 PC를 켜지 않으며 실제 PC 검증을 Cloud 결과로 대체하지 않는다.
+
 ## 2026-11-12 원고 채널 PC 전용
 
 원고작성 채널 C0C6JKKBCHH는 PC에만 신규 배정한다. PC 부재·확인 실패를 맥북 폴백으로

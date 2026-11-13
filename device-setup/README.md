@@ -1,5 +1,8 @@
 # PC·맥북 원고작성 시험 준비 — 2026-11-09
 
+2026-11-13 최신 연결은 [PC 직접 Slack 접수](../auto-dev-agent/PC_DIRECT.md)를 따른다.
+원고 채널은 PC, 개발 채널은 Mac이며 원고 수신에 Mac 중앙 서버·SSH가 필요하지 않다.
+
 ## Slack 스레드의 GitHub 소스 연결
 
 `auto-dev-agent/github_source.py`를 기존 `ide_bridge.job_prompt`에 연결했다. 명시한 Slack
