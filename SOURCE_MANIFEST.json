@@ -6,18 +6,18 @@
   "files": [
     {
       "path": "AGENTS.md",
-      "bytes": 31618,
-      "sha256": "8ac9e5302b90fcb4619ec4c69f263127f6809de877064ddc7a5dcc6196d16ada"
+      "bytes": 32189,
+      "sha256": "270270a2a20d597d04e3c17c9324ce08d800f367ebfe86462c455be388598878"
     },
     {
       "path": "WORKFLOW_INDEX.md",
-      "bytes": 4586,
-      "sha256": "5b2c65ab503f85756d9c16937baf61a8d53178f3efd8c6caf9305275cb3dcff9"
+      "bytes": 4542,
+      "sha256": "a97fb59f5aa18e3bd9f0ad6d1173cbc53b49736a9862b5c6f81a826820bc2ffd"
     },
     {
       "path": "auto-dev-agent/AGENTS.md",
-      "bytes": 20109,
-      "sha256": "ea154da79b5290365c96ddae29e5760c7c744e038a8fb4b58e34d14d06b87598"
+      "bytes": 20430,
+      "sha256": "2aad16f785548984715edebe6c9fa414f751d9a0c93b8b6bc325966e4b49a21a"
     },
     {
       "path": "auto-dev-agent/AGENT_RULES.md",
@@ -26,8 +26,8 @@
     },
     {
       "path": "auto-dev-agent/CLOUD_WINDOWS_PLAN.md",
-      "bytes": 31903,
-      "sha256": "ec612947525ae2e742ecf54a9bc2d2469b16859b0c9c6091dde7e752dd442b16"
+      "bytes": 32133,
+      "sha256": "83bed57f1912ebce66c1f1f30c595ee16d7a561399863a36408a0241af79dba3"
     },
     {
       "path": "auto-dev-agent/CODEX_ORCHESTRATOR.md",
@@ -36,13 +36,13 @@
     },
     {
       "path": "auto-dev-agent/PC_DIRECT.md",
-      "bytes": 8991,
-      "sha256": "fb828c77634ac4a614f77d6141a56e6f30220feff36c46567c42de541eb67f9c"
+      "bytes": 9285,
+      "sha256": "4a7e907fe38dddd5dabc0689dd297c5b85702040c9cdbcb712e585ea84850727"
     },
     {
       "path": "auto-dev-agent/PC_ROUTING.md",
-      "bytes": 8031,
-      "sha256": "d6974d919c297149ca93d1d9fd19340a210b0ddd51d024dbc7da68b5cd6d9ee2"
+      "bytes": 8253,
+      "sha256": "c6169aded5cfbe68c82bb769a52c1e13d885db4f3ac459554a4a8f46ac97f33e"
     },
     {
       "path": "auto-dev-agent/README.md",
@@ -566,8 +566,8 @@
     },
     {
       "path": "device-setup/ASSIGNMENT.md",
-      "bytes": 8424,
-      "sha256": "2f576db7043e8ff0a80a7fc2ab6e2232ebe386b07fe4cdd648dd8269d75c7f2f"
+      "bytes": 8693,
+      "sha256": "62ec548b253bce1c0b699be58c581bb7712191dba2792ecc5c988632badf8874"
     },
     {
       "path": "device-setup/PER_JOB_PC_ROUTING.md",
@@ -576,8 +576,8 @@
     },
     {
       "path": "device-setup/README.md",
-      "bytes": 16505,
-      "sha256": "f1a078445827dd20d8c8386708f10af9a9bb13f606764a83af2d5b6ccc06cfe0"
+      "bytes": 16694,
+      "sha256": "e3664439e7993ef482dfa46ae45a48ac6c6a0305fe9d6d810809163715ea0c10"
     },
     {
       "path": "device-setup/TEST_REPORT.md",
