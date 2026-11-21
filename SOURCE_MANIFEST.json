@@ -555,6 +555,11 @@
       "sha256": "2f576db7043e8ff0a80a7fc2ab6e2232ebe386b07fe4cdd648dd8269d75c7f2f"
     },
     {
+      "path": "device-setup/PER_JOB_PC_ROUTING.md",
+      "bytes": 3252,
+      "sha256": "97bfd50699aed1784e319d1ebde81cefe635b47ceeb980290e3fcc5e6060ad30"
+    },
+    {
       "path": "device-setup/README.md",
       "bytes": 16505,
       "sha256": "f1a078445827dd20d8c8386708f10af9a9bb13f606764a83af2d5b6ccc06cfe0"
@@ -601,8 +606,8 @@
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 6978,
-      "sha256": "9555a5944b8bf862f8de7a52eb0d87e26aa6fa92fc3f239876468ac7b3f67d9b"
+      "bytes": 7007,
+      "sha256": "b2332839ea141388c0769b60e9c1395ecf116874afa48f9074cdf3c1931b4073"
     },
     {
       "path": "device-setup/publish_source.py",
