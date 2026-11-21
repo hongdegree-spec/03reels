@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 import channel_ownership
+import pc_fixture
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -88,7 +89,7 @@ class Store:
     def thread(self, parent):
         return dict(self.db.execute('SELECT * FROM threads WHERE parent=?', (parent,)).fetchone())
 
-    def accept(self, row, approver, start, allowed_users=None, members_since=None):
+    def accept(self, row, approver, start, allowed_users=None, members_since=None, channel='', pc_after=None):
         allowed_users = {approver} if allowed_users is None else allowed_users
         user = row.get('user')
         if (not isinstance(user, str) or user not in allowed_users or row.get('bot_id') or row.get('subtype')
@@ -103,10 +104,22 @@ class Store:
         timestamp(parent)
         if self.db.execute('SELECT 1 FROM messages WHERE ts=?', (ts,)).fetchone(): return False
         self.db.execute('INSERT OR IGNORE INTO threads VALUES(?,?,?)', (parent, parent, ''))
+        target = pc_fixture.slack_target(row['text'])
+        parent_pc = parent != ts and pc_fixture.assignment(self,parent) == 'pc'
+        if parent_pc:
+            target = 'pc'
         state = 'control' if row['text'].strip() == '중지' else 'queued'
+        error = ''
+        if state != 'control':
+            selected, error = pc_fixture.decision(target,row['text'],channel,user == approver,
+                                                  slack=True,root=parent == ts or parent_pc,
+                                                  enabled=pc_fixture.activated(pc_after,ts))
+            state = selected or state
         self.db.execute('INSERT INTO messages(ts,parent,text,state) VALUES(?,?,?,?)', (ts, parent, row['text'], state))
         self.set_meta('instruction_sender:' + ts, user)
+        pc_fixture.record(self,ts,target,error)
         if state == 'control':
+            pc_fixture.abandon_on_stop(self,parent)
             self.db.execute("UPDATE messages SET state='cancel_requested' WHERE parent=? AND state='running'", (parent,))
             self.db.execute("UPDATE messages SET state='cancelled',result=? WHERE parent=? AND state='queued'", (
                 json.dumps({'status': 'review', 'summary': '중지 요청으로 대기 작업을 취소했습니다.',
@@ -142,7 +155,7 @@ def instruction_users(slack, policy='owner'):
 
 
 def poll(store, slack, bot_user_id='', label='개발', event_prefix='dev',
-         sender_policy='owner', members_since=None, recent_since=None):
+         sender_policy='owner', members_since=None, recent_since=None, pc_after=None):
     # The Mac must not fetch/ack new instructions owned by the separate PC.
     if not channel_ownership.may_receive(getattr(slack, 'channel_id', '')):
         return {'received': 0, 'checked_threads': 0, 'state': 'channel_owned_by_other_device'}
@@ -165,7 +178,7 @@ def poll(store, slack, bot_user_id='', label='개발', event_prefix='dev',
                     and row.get('subtype') in (None, 'bot_message')
                     and timestamp(row['ts']) > timestamp(start)):
                 store.db.execute('INSERT OR IGNORE INTO threads VALUES(?,?,?)', (row['ts'], row['ts'], ''))
-            added += int(store.accept(row, slack.approver_id, start, allowed_users, members_since))
+            added += int(store.accept(row, slack.approver_id, start, allowed_users, members_since, getattr(slack,'channel_id',''), pc_after))
         stamps = [cursor] + [r['ts'] for r in rows]
         store.set_meta('cursor', str(max(map(timestamp, stamps))))
     # A reply to an old thread does not necessarily reappear in channel history.
@@ -186,7 +199,7 @@ def poll(store, slack, bot_user_id='', label='개발', event_prefix='dev',
             for row in sorted(replies, key=lambda r: timestamp(r['ts'])):
                 if row.get('thread_ts', thread['parent']) != thread['parent']:
                     raise ValueError('다른 스레드의 답변이 반환되었습니다.')
-                added += int(store.accept(row, slack.approver_id, start, allowed_users, members_since))
+                added += int(store.accept(row, slack.approver_id, start, allowed_users, members_since, getattr(slack,'channel_id',''), pc_after))
             stamps = [thread['cursor']] + [r['ts'] for r in replies]
             store.db.execute('UPDATE threads SET cursor=? WHERE parent=?',
                              (str(max(map(timestamp, stamps))), thread['parent']))
@@ -194,7 +207,10 @@ def poll(store, slack, bot_user_id='', label='개발', event_prefix='dev',
     # Receipts are separate from intake. Failed sending cannot lose a request.
     pending = [dict(x) for x in store.db.execute('SELECT * FROM messages WHERE acked=0 ORDER BY ts')]
     for row in pending:
-        if row['state'] == 'control':
+        pc_ack = pc_fixture.ack_text(row)
+        if pc_ack:
+            text = pc_ack
+        elif row['state'] == 'control':
             text = '중지 요청을 접수했습니다. 실행 중인 작업은 종료하고, 이 스레드의 대기 지시는 취소합니다. 이미 반영한 파일 변경은 검토할 수 있도록 남깁니다.'
         elif row['state'] == 'cancelled':
             text = '중지 요청으로 이 대기 지시는 개발 실행 전에 취소했습니다.'

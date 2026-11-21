@@ -106,8 +106,8 @@
     },
     {
       "path": "auto-dev-agent/direct_slack.py",
-      "bytes": 10432,
-      "sha256": "634558cafaac4d9664d21858f546f9b068bfb08e24d071c9db268346bd23b220"
+      "bytes": 9861,
+      "sha256": "b7320b994b755dceadb6a08dc225738285157bbad41e86b03c950c5e06c8af48"
     },
     {
       "path": "auto-dev-agent/execution_capacity.py",
@@ -131,8 +131,8 @@
     },
     {
       "path": "auto-dev-agent/ide_bridge.py",
-      "bytes": 80640,
-      "sha256": "f97bddcedebcc3db9c10e76b99509b8a446af6fd42a0bcc6af8375bcf7070a29"
+      "bytes": 80543,
+      "sha256": "98e1755e22a00519647770315f846e3aef2b499f865b3b879a07a8124c37dbab"
     },
     {
       "path": "auto-dev-agent/ide_ipc.py",
@@ -165,9 +165,19 @@
       "sha256": "c2719555da9bb007975dc1146deb455f438644c2de93f6025875cdeea9b05e18"
     },
     {
+      "path": "auto-dev-agent/pc-fixture-version.mjs",
+      "bytes": 921,
+      "sha256": "97aef436c5e06da0755f0acde12a34058df89f9002a6a9557404c9b9a524db52"
+    },
+    {
       "path": "auto-dev-agent/pc_dispatch.py",
       "bytes": 18965,
       "sha256": "d6e476f0b70545a78dd6c1438fe80a59cab1f4588962fe0f39a411425894636f"
+    },
+    {
+      "path": "auto-dev-agent/pc_fixture.py",
+      "bytes": 9625,
+      "sha256": "827b58395a41397adb82e12207a5263534df2014f4abd89c2664e1e2d3f41668"
     },
     {
       "path": "auto-dev-agent/pc_route.py",
@@ -186,8 +196,8 @@
     },
     {
       "path": "auto-dev-agent/slack_dev.py",
-      "bytes": 26817,
-      "sha256": "a2e2367f56f0e662f763e62cce243c6b6d58b19c4e84ec17c8482e90ecb38daa"
+      "bytes": 27701,
+      "sha256": "456b67e5eb90578bb68f16c50cf4fd67ef8bfe527ede00c1836f08857d9dc28e"
     },
     {
       "path": "auto-dev-agent/test_auto_dev_agent.py",
@@ -221,8 +231,8 @@
     },
     {
       "path": "auto-dev-agent/test_direct_slack.py",
-      "bytes": 11930,
-      "sha256": "27db210139071e98e0cb1ca763c60003826aad216a037809c14582d028b32a16"
+      "bytes": 12334,
+      "sha256": "93b705e98a7d4cbfb759e17eb0d993a177ae79273307933deae2ab26a36b3a0c"
     },
     {
       "path": "auto-dev-agent/test_execution_metrics.py",
@@ -255,9 +265,14 @@
       "sha256": "4c4a4035c9467fed32243fa39814cb5d79d864cc1074a696b151bf44e6ee98fb"
     },
     {
+      "path": "auto-dev-agent/test_pc_fixture_common.py",
+      "bytes": 5632,
+      "sha256": "207e746b097d8b47c5850e10ae56f9287bc099ff3f124adebb77b0e886c0e02f"
+    },
+    {
       "path": "auto-dev-agent/test_pc_route.py",
-      "bytes": 4317,
-      "sha256": "927be71db11b3d661f9b0c3a821de6cb255c4730a6a0a0a07425f3b1ff2847ff"
+      "bytes": 4306,
+      "sha256": "d5eb9ad7562b6ad63197beee17c93d5883badd9c6e4b452d38a7ed6554bc08b8"
     },
     {
       "path": "auto-dev-agent/test_queue_wait_reports.py",
@@ -556,8 +571,8 @@
     },
     {
       "path": "device-setup/PER_JOB_PC_ROUTING.md",
-      "bytes": 3252,
-      "sha256": "97bfd50699aed1784e319d1ebde81cefe635b47ceeb980290e3fcc5e6060ad30"
+      "bytes": 4074,
+      "sha256": "118d1017c96edf814c6ffb50caa13415a25f8a3072bd2c3e93d4c77efe9689b8"
     },
     {
       "path": "device-setup/README.md",
@@ -586,8 +601,8 @@
     },
     {
       "path": "device-setup/channel-owners.json",
-      "bytes": 253,
-      "sha256": "f227dc086b4ad48dbeb73f6c11eb5c78ad7700a6c1f8b12f6ca3cb8705372a77"
+      "bytes": 254,
+      "sha256": "4b6b27f99725e578bf21d721e30ac20cca3516daa18cca23c958ac3c77659fc8"
     },
     {
       "path": "device-setup/check_device.py",
