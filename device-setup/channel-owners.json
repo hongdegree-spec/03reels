@@ -2,7 +2,7 @@
   "schema_version": 1,
   "transport": "direct_slack",
   "channels": {
-    "C0C6JKKBCHH": {"label": "원고작성", "device": "pc"},
+    "C0C6JKKBCHH": {"label": "원고작성", "device": "mac"},
     "C0C69UN1N31": {"label": "개발지시", "device": "mac"}
   },
   "unlisted_channels": "preserve_existing_routes"

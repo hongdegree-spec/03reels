@@ -1,7 +1,8 @@
 # PC·맥북 원고작성 시험 준비 — 2026-11-09
 
-2026-11-13 최신 연결은 [PC 직접 Slack 접수](../auto-dev-agent/PC_DIRECT.md)를 따른다.
-원고 채널은 PC, 개발 채널은 Mac이며 원고 수신에 Mac 중앙 서버·SSH가 필요하지 않다.
+현재 검토 기준은 [작업별 PC 배정](PER_JOB_PC_ROUTING.md)이다. 기본은 맥북이며 명시한 새 업무만 PC 시험 대상이다.
+[2026-11-13 PC 직접 Slack 접수](../auto-dev-agent/PC_DIRECT.md)는 이력으로, 현재 설치 절차가 아니다.
+아래 과거의 공유 소스 검증 예시는 그 목적에만 사용하고 기존 Slack·픽셀 운영을 전환하지 않는다.
 
 ## Slack 스레드의 GitHub 소스 연결
 

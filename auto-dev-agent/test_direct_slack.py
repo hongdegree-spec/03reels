@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 import channel_ownership as ownership
 import direct_slack as direct
 import ide_bridge
+import pc_route
 import headless_codex
 from slack_dev import Store, poll, work
 from test_slack_dev import FakeSlack
@@ -19,9 +20,9 @@ OWNER = 'U0123456789'
 
 
 class FixedOwnershipTests(unittest.TestCase):
-    def test_mac_never_accepts_pc_channel_and_keeps_development_channel(self):
+    def test_mac_owns_writing_and_development_channels(self):
         with patch.object(ownership, 'local_device', return_value='mac'):
-            self.assertFalse(ownership.may_receive(direct.CHANNEL))
+            self.assertTrue(ownership.may_receive(direct.CHANNEL))
             self.assertTrue(ownership.may_receive('C0C69UN1N31'))
 
     def test_pc_and_unknown_device_do_not_receive_mac_channel(self):
@@ -29,7 +30,7 @@ class FixedOwnershipTests(unittest.TestCase):
             with patch.object(ownership, 'local_device', return_value=device):
                 self.assertFalse(ownership.may_receive('C0C69UN1N31'))
         with patch.object(ownership, 'local_device', return_value='pc'):
-            self.assertTrue(ownership.may_receive(direct.CHANNEL))
+            self.assertFalse(ownership.may_receive(direct.CHANNEL))
 
     def test_cloud_is_not_a_pc_and_other_existing_routes_are_preserved(self):
         with patch.object(ownership.platform, 'system', return_value='Linux'), \
@@ -41,6 +42,13 @@ class FixedOwnershipTests(unittest.TestCase):
 
 class DirectTests(unittest.TestCase):
     def setUp(self):
+        # Retest archived mechanics with an explicitly historical policy;
+        # this mock never changes the tracked default (both channels Mac).
+        actual_owner = ownership.owner
+        legacy = patch.object(ownership,'owner',side_effect=lambda channel:
+                              'pc' if channel == direct.CHANNEL else actual_owner(channel))
+        legacy.start()
+        self.addCleanup(legacy.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
@@ -116,7 +124,7 @@ class DirectTests(unittest.TestCase):
         with patch.object(ownership, 'local_device', return_value='pc'), \
              patch.object(direct.pc_dispatch, 'revision', return_value=COMMIT), \
              patch.object(headless_codex, 'advance', return_value={'state': 'idle'}) as runner, \
-             patch.object(ide_bridge.pc_route, 'advance') as remote:
+             patch.object(pc_route, 'advance') as remote:
             direct.tick(self.cfg, self.store, self.slack, self.verified, now=1000)
             direct.tick(self.cfg, self.store, self.slack, self.verified, now=1001)
         self.assertEqual(self.store.db.execute('SELECT count(*) FROM messages').fetchone()[0], 1)

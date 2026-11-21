@@ -76,7 +76,7 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(self.store.db.execute('SELECT state FROM messages').fetchone()[0], 'reported')
 
     def test_pc_target_never_reaches_existing_local_dispatchers(self):
-        with patch.object(ide_bridge.pc_route, 'advance') as old_rpc, \
+        with patch.object(pc_route, 'advance') as old_rpc, \
              patch.object(ide_bridge.headless_codex, 'advance') as local:
             result = ide_bridge.advance(self.store, self.slack,
                 {**self.route, 'orchestrator': 'codex_headless'}, None, '/unused')

@@ -68,7 +68,6 @@ def load_config(path=CONFIG):
     if (cfg.get('schema_version') != 1 or cfg.get('device') != 'pc'
             or type(cfg.get('enabled')) is not bool
             or cfg.get('slack', {}).get('channel_id') != CHANNEL
-            or channel_ownership.owner(CHANNEL) != 'pc'
             or not re.fullmatch('[0-9a-f]{40}', cfg.get('source_revision', ''))
             or not re.fullmatch('[0-9a-f]{16}', cfg.get('expected_fingerprint', ''))):
         raise ValueError('Explicit PC identity, writing channel, source, and enable flag required')
@@ -137,6 +136,8 @@ def route_for(cfg, verified):
 def tick(cfg, store, slack, verified, now=None):
     if not cfg['enabled']:
         return {'state': 'disabled'}
+    if channel_ownership.owner(CHANNEL) != 'pc':
+        return {'state':'legacy_direct_hold'}
     if channel_ownership.local_device() != 'pc':
         raise ValueError('Only the actual WSL2 PC can receive this channel')
     receipt = release_receipt(cfg)
@@ -182,33 +183,16 @@ def main():
     parser.add_argument('mode', choices=('doctor', 'run', 'once', 'status'))
     parser.add_argument('--config', type=Path, default=CONFIG)
     args = parser.parse_args()
+    # Legacy whole-channel receiver is archived. Do not construct Slack,
+    # make a state directory or inspect old credentials, even for doctor.
+    if args.mode != 'status':
+        raise ValueError('Legacy Windows direct Slack receiver is on hold; no production activation.')
     cfg = load_config(args.config)
     state = Path(cfg['state_directory'])
-    if args.mode == 'status':
-        # Do not create a DB or call Slack just to show enrollment status.
-        print(json.dumps({'device': 'pc', 'enabled': cfg['enabled'], 'source_revision': cfg['source_revision'],
-                          'state_exists': (state / 'inbox.sqlite3').exists()}))
-        return
-    state.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with (state / 'receiver.lock').open('a') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        slack = DirectSlack(cfg['slack'], state / 'outbox.sqlite3')
-        store = None
-        try:
-            verified = doctor(cfg, slack)
-            if args.mode == 'doctor':
-                print(json.dumps(verified)); return
-            if not cfg['enabled']:
-                print(json.dumps({'state': 'disabled'})); return
-            release_receipt(cfg)
-            store = Store(state)
-            while True:
-                print(json.dumps(tick(cfg, store, slack, verified), ensure_ascii=False), flush=True)
-                if args.mode == 'once': break
-                time.sleep(5)
-        finally:
-            if store: store.close()
-            slack.close()
+    # Status also leaves existing local enrollment/state read-only.
+    print(json.dumps({'device':'pc','held':True,'enabled':False,
+                      'source_revision':cfg['source_revision'],
+                      'state_exists':(state/'inbox.sqlite3').exists()}))
 
 
 if __name__ == '__main__':
