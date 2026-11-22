@@ -26,8 +26,8 @@
     },
     {
       "path": "auto-dev-agent/CLOUD_VIDEO.md",
-      "bytes": 24549,
-      "sha256": "7dde3aa0d408f130d0e8ebc615f9fab9184ef0607680877bea3f17ae6ef85754"
+      "bytes": 33297,
+      "sha256": "9016b349292c4341af5881f5c624b5fc8d8758dd2f4ba74a4513ba47b0ca34cc"
     },
     {
       "path": "auto-dev-agent/CLOUD_WINDOWS_PLAN.md",
@@ -305,6 +305,11 @@
       "sha256": "4e51d8c47ec2275b341edd8b6e01e35516bdf840abbc1af3c9b4879b68baa08c"
     },
     {
+      "path": "auto-dev-agent/test_video_drive_output.py",
+      "bytes": 19148,
+      "sha256": "f45fc4ba525779abd7029210ea49af73ed36d906f2080be2315af406af1c733d"
+    },
+    {
       "path": "auto-dev-agent/test_vscode_primary.py",
       "bytes": 10590,
       "sha256": "5c07a6a90cf13345d6d03efb14cc233625b8fa59801a2312f526a75364d64efa"
@@ -321,8 +326,13 @@
     },
     {
       "path": "auto-dev-agent/video_cloud_pipeline.py",
-      "bytes": 31862,
-      "sha256": "487a34b4cb0b7d58fb4b05d36d00006b9358df4822865535ebbeb9dab363848c"
+      "bytes": 33408,
+      "sha256": "111ad9d77ed9d52fcadecb3943bde90198d1e4e852f99082c32ab2c3d3349eae"
+    },
+    {
+      "path": "auto-dev-agent/video_drive_output.py",
+      "bytes": 15262,
+      "sha256": "33ecb4836b9c85127bf5eb4f502cf37bfb0b62a0a6c9038519cbed026e8e52eb"
     },
     {
       "path": "auto-dev-agent/workflow_context.py",
