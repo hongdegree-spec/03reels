@@ -21,7 +21,7 @@ DOCS = {
     'AGENT_RULES.md', 'FINAL_HANDOFF.md', 'ASSIGNMENT.md', 'PC_ROUTING.md', 'PC_DIRECT.md',
     'DYNAMIC_ASSIGNMENT.md', 'DEVICE_SMOKE.md', 'DYNAMIC_ASSIGNMENT_REPORT.md',
     'CLOUD_VIDEO.md', 'VIDEO_DEVICE_INTEGRATION.md', 'VIDEO_DEVICE_DRIVE_COMPAT.md',
-    'CONNECTION_FIRST_SPM_PREP.md',
+    'CONNECTION_FIRST_SPM_PREP.md', 'OFFICIAL_ADAPTER_PREP.md',
 }
 EXTRA = (
     'AGENTS.md', 'reel-writer/hook_catalog.json', 'reel-writer/hook_research.json',
@@ -33,6 +33,8 @@ EXTRA = (
     'device-setup/pc-slack-app-manifest.json',
     'device-setup/dynamic-dispatch.example.json',
     'device-setup/isolated-slack-trial.example.json',
+    'device-setup/official-adapters.example.json',
+    'device-setup/official-cloud-cli.example.json',
     'auto-dev-agent/package.json', 'auto-dev-agent/package-lock.json',
 )
 EXTRA = EXTRA + ('영상편집기능/editor/README.txt', '영상편집기능/editor/assembly.mjs', '영상편집기능/editor/cli.mjs', '영상편집기능/editor/clients.mjs', '영상편집기능/editor/compare.mjs', '영상편집기능/editor/delivery.mjs', '영상편집기능/editor/draft-logic.mjs', '영상편집기능/editor/draft-style.mjs', '영상편집기능/editor/draft.mjs', '영상편집기능/editor/edit-guide.mjs', '영상편집기능/editor/guide_check.py', '영상편집기능/editor/native-scene.mjs', '영상편집기능/editor/normalizer.mjs', '영상편집기능/editor/package-lock.json', '영상편집기능/editor/package.json', '영상편집기능/editor/project.mjs', '영상편집기능/editor/render.mjs', '영상편집기능/editor/session-worker.mjs', '영상편집기능/editor/session.mjs', '영상편집기능/editor/slack_upload.py', '영상편집기능/editor/test/assembly.test.mjs', '영상편집기능/editor/test/clients.test.mjs', '영상편집기능/editor/test/compare.test.mjs', '영상편집기능/editor/test/delivery.test.mjs', '영상편집기능/editor/test/draft.test.mjs', '영상편집기능/editor/test/edit-guide.test.mjs', '영상편집기능/editor/test/media-probe-timeout.test.mjs', '영상편집기능/editor/test/native-scene.test.mjs', '영상편집기능/editor/test/normalizer.test.mjs', '영상편집기능/editor/test/project.test.mjs', '영상편집기능/editor/test/real-draft.test.mjs', '영상편집기능/editor/test/session.test.mjs', '영상편집기능/editor/test/test_guide_check.py', '영상편집기능/editor/test/test_slack_upload.py', '영상편집기능/editor/test/test_transcribe.py', '영상편집기능/editor/transcribe.py', 'WORKFLOW_INDEX.md')

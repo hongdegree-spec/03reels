@@ -45,6 +45,11 @@
       "sha256": "c66f6c9af5a88acd4432933f241e4b00a5ed293e3e1c5be8d75216ce408f6c2e"
     },
     {
+      "path": "auto-dev-agent/OFFICIAL_ADAPTER_PREP.md",
+      "bytes": 14440,
+      "sha256": "05c23d9522bbc81fedaec1aafa9f072fc48dc8383beb9d2c0b9b3b5e00e43c11"
+    },
+    {
       "path": "auto-dev-agent/PC_DIRECT.md",
       "bytes": 679,
       "sha256": "f07d070e9b88bb0663acf84394559797026419fc2d8db8838b8464e237868f10"
@@ -210,6 +215,21 @@
       "sha256": "d42823c3eaf0c3a1bf23af759538dad9a497c5f3e8094621f465ccb620dbe211"
     },
     {
+      "path": "auto-dev-agent/official_adapter_preflight.py",
+      "bytes": 2642,
+      "sha256": "9558dad33be0cce1a5827e9b17633f94e3e810ca8d48e173ca9ff6fc4b6a219b"
+    },
+    {
+      "path": "auto-dev-agent/official_cloud_cli.py",
+      "bytes": 12430,
+      "sha256": "61644dd1615a3344381d4cc1cdaef0ca09254384a770e4d4b2fe7c0139e0d6e3"
+    },
+    {
+      "path": "auto-dev-agent/official_media_adapters.py",
+      "bytes": 24795,
+      "sha256": "9d714a053472a1e7c1a5fa5a0a164935a2a136908ca0eb85e7f5d28fcd0a8c5c"
+    },
+    {
       "path": "auto-dev-agent/package-lock.json",
       "bytes": 5705,
       "sha256": "f2e5ba9f8abe687035aa5b8ad3d6bc33f0e9b9566429d72d6cd26a77a9126c5a"
@@ -338,6 +358,16 @@
       "path": "auto-dev-agent/test_legacy_runner_support.py",
       "bytes": 1081,
       "sha256": "38883d60f70689b266c0d4f8eaac1f124d3a87d04863ed74bd77600897f952c5"
+    },
+    {
+      "path": "auto-dev-agent/test_official_cloud_cli.py",
+      "bytes": 6367,
+      "sha256": "2a9dee6c952d72a567fea83c79386fc0020dfa98afe39bb8bfca361a8fc457f7"
+    },
+    {
+      "path": "auto-dev-agent/test_official_media_adapters.py",
+      "bytes": 19028,
+      "sha256": "143357ce04fae2c1b52a441cbb174eea93de98739ff64ca892a2294c7285f66e"
     },
     {
       "path": "auto-dev-agent/test_pc_dispatch.py",
@@ -770,14 +800,24 @@
       "sha256": "f08362e538339fc8d74c77dfc1089e6cc52af88e71c46de28fca7b418050bfea"
     },
     {
+      "path": "device-setup/official-adapters.example.json",
+      "bytes": 1248,
+      "sha256": "7bb0203dd3235077bfda64f91067e1c914f4785df6414228ba69695bb1b2532b"
+    },
+    {
+      "path": "device-setup/official-cloud-cli.example.json",
+      "bytes": 507,
+      "sha256": "04653eddb7cf32830e1eeaa02c533e1efe05c5d7f70a1434c75f29054d6450f3"
+    },
+    {
       "path": "device-setup/pc-slack-app-manifest.json",
       "bytes": 539,
       "sha256": "3c3018036efdff40e4815ab7d1b2c16dd642dca8711594855ab47ad76c27be8c"
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 7298,
-      "sha256": "1c8b6827ef7072a0b3025c4b9e8456586d8c75c7afc4a762b99b4f42fae8fcd1"
+      "bytes": 7429,
+      "sha256": "71461647b9de30fa5559c9c8937e20735c1d0894659271cbadb82da947c2d467"
     },
     {
       "path": "device-setup/publish_source.py",

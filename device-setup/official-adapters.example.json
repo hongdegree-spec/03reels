@@ -1,0 +1,46 @@
+{
+  "mode": "preparation",
+  "pc": {
+    "approved_existing_transport": null,
+    "authenticated_identity": null,
+    "clean_source_revision": null,
+    "worker_database": null,
+    "download_root": null,
+    "source_file_id": null,
+    "source_parent_id": null,
+    "source_mime": null
+  },
+  "drive": {
+    "existing_provider": null,
+    "connection_id": null,
+    "owner_id": null,
+    "root_id": null,
+    "owner_only_acl_evidence": null,
+    "pc_runtime_authorized": null,
+    "central_runtime_authorized": null,
+    "cloud_runtime_authorized": null
+  },
+  "cloud": {
+    "namespace": null,
+    "environment_id": null,
+    "official_cli_discovery_evidence": null,
+    "executor_auth_evidence": null,
+    "execution_release": null,
+    "remote_worker_source_sha": null,
+    "remote_source_evidence": null,
+    "input_materialization_evidence": null,
+    "authorized_app_thread_mapping": null,
+    "app_runtime_tool_access": null
+  },
+  "returns": {
+    "team_id": null,
+    "test_channel_id": null,
+    "approved_root_ts": null,
+    "instruction_id": null,
+    "posting_release": null,
+    "both_consumers_excluded": null,
+    "files_write_evidence": null,
+    "current_review_verifier": null,
+    "prior_sample_exclusion_evidence": null
+  }
+}
