@@ -11,8 +11,8 @@
     },
     {
       "path": "WORKFLOW_INDEX.md",
-      "bytes": 4586,
-      "sha256": "5b2c65ab503f85756d9c16937baf61a8d53178f3efd8c6caf9305275cb3dcff9"
+      "bytes": 5010,
+      "sha256": "d6d7ce1897398113f525d08fbfaa2a4ccc2436c7845cf23611c24c9787c241dd"
     },
     {
       "path": "auto-dev-agent/AGENTS.md",
@@ -23,6 +23,11 @@
       "path": "auto-dev-agent/AGENT_RULES.md",
       "bytes": 2949,
       "sha256": "ca81abea4fd8553307b8c454e14c92c1fd0b1761a3be863fdc098445f103be36"
+    },
+    {
+      "path": "auto-dev-agent/CLOUD_VIDEO.md",
+      "bytes": 33297,
+      "sha256": "9016b349292c4341af5881f5c624b5fc8d8758dd2f4ba74a4513ba47b0ca34cc"
     },
     {
       "path": "auto-dev-agent/CLOUD_WINDOWS_PLAN.md",
@@ -126,13 +131,13 @@
     },
     {
       "path": "auto-dev-agent/headless_codex.py",
-      "bytes": 12801,
-      "sha256": "52a61f26968b2241da1532704648e722839842401eb08f998f79d9e96423a729"
+      "bytes": 12860,
+      "sha256": "6ce3b111918cf42573af502939649226cc8f827618cb93e41684db1630f14fe6"
     },
     {
       "path": "auto-dev-agent/ide_bridge.py",
-      "bytes": 80640,
-      "sha256": "f97bddcedebcc3db9c10e76b99509b8a446af6fd42a0bcc6af8375bcf7070a29"
+      "bytes": 81738,
+      "sha256": "a67268b2ad709cea264dadd0078a72598d4392cfb89afdbe1444073bf22cf1a9"
     },
     {
       "path": "auto-dev-agent/ide_ipc.py",
@@ -175,6 +180,11 @@
       "sha256": "591283bb5aebbdce2f375921d6eb85b3efd2bbdc575ab5d4ea06ce3fa142f525"
     },
     {
+      "path": "auto-dev-agent/pixel_office.py",
+      "bytes": 5358,
+      "sha256": "137b196aaa21c18222f44495ccd73c2ea7487a6ea216cdf7a01411af2773f13f"
+    },
+    {
       "path": "auto-dev-agent/preflight.py",
       "bytes": 3391,
       "sha256": "6574b41f6fcf386d96f7b8d80881b567a7220a7922dea99b330ef4d45ac0da4d"
@@ -186,8 +196,8 @@
     },
     {
       "path": "auto-dev-agent/slack_dev.py",
-      "bytes": 26817,
-      "sha256": "a2e2367f56f0e662f763e62cce243c6b6d58b19c4e84ec17c8482e90ecb38daa"
+      "bytes": 27464,
+      "sha256": "a01a35212852f7cb90f20e41d4294b97516045c550bfb931039c2e115da32729"
     },
     {
       "path": "auto-dev-agent/test_auto_dev_agent.py",
@@ -208,6 +218,11 @@
       "path": "auto-dev-agent/test_claude_runner.py",
       "bytes": 14395,
       "sha256": "0abe8bc434297565012513b8033b1e18daf7d181b719b9da2f8d9dba1a5046a1"
+    },
+    {
+      "path": "auto-dev-agent/test_cloud_ffmpeg_worker.py",
+      "bytes": 15531,
+      "sha256": "672ca4fdf22e308c665e4ddee9b56cd2afac95b7558790e0554bcb6dc181c379"
     },
     {
       "path": "auto-dev-agent/test_codex_task.py",
@@ -270,6 +285,31 @@
       "sha256": "273652f7762c8491ad63ed9889f14b28dc4b38592861e7187579f18a4c192fdf"
     },
     {
+      "path": "auto-dev-agent/test_video_cloud.py",
+      "bytes": 12625,
+      "sha256": "1eafd3b85810da54e3b07c8cef66f631c48173e639dc4094a4339fffd312ddf4"
+    },
+    {
+      "path": "auto-dev-agent/test_video_cloud_fair_queue.py",
+      "bytes": 12346,
+      "sha256": "787e29dd57d7c6da899b01478ebf53a82e720017c315c2bb7a5e3dbd5c8fc385"
+    },
+    {
+      "path": "auto-dev-agent/test_video_cloud_ingress.py",
+      "bytes": 13887,
+      "sha256": "afad6e68cb7c46e4a4ae361ee109e85b02688db90b4936fe59db03c63a3cb0f5"
+    },
+    {
+      "path": "auto-dev-agent/test_video_cloud_pipeline.py",
+      "bytes": 19447,
+      "sha256": "4e51d8c47ec2275b341edd8b6e01e35516bdf840abbc1af3c9b4879b68baa08c"
+    },
+    {
+      "path": "auto-dev-agent/test_video_drive_output.py",
+      "bytes": 19148,
+      "sha256": "f45fc4ba525779abd7029210ea49af73ed36d906f2080be2315af406af1c733d"
+    },
+    {
       "path": "auto-dev-agent/test_vscode_primary.py",
       "bytes": 10590,
       "sha256": "5c07a6a90cf13345d6d03efb14cc233625b8fa59801a2312f526a75364d64efa"
@@ -278,6 +318,21 @@
       "path": "auto-dev-agent/test_workflow_context.py",
       "bytes": 4563,
       "sha256": "6525f3fc9b7f81af2b6ebaab85f1c8270d9dcebb20089029de2c080078a1162f"
+    },
+    {
+      "path": "auto-dev-agent/video_cloud.py",
+      "bytes": 22108,
+      "sha256": "8f6c9c12c7cc3b73ca0e047f4fdf6b63f255d262995b6006bb998b592f4e7705"
+    },
+    {
+      "path": "auto-dev-agent/video_cloud_pipeline.py",
+      "bytes": 33408,
+      "sha256": "111ad9d77ed9d52fcadecb3943bde90198d1e4e852f99082c32ab2c3d3349eae"
+    },
+    {
+      "path": "auto-dev-agent/video_drive_output.py",
+      "bytes": 15262,
+      "sha256": "33ecb4836b9c85127bf5eb4f502cf37bfb0b62a0a6c9038519cbed026e8e52eb"
     },
     {
       "path": "auto-dev-agent/workflow_context.py",
@@ -601,8 +656,8 @@
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 6978,
-      "sha256": "9555a5944b8bf862f8de7a52eb0d87e26aa6fa92fc3f239876468ac7b3f67d9b"
+      "bytes": 7061,
+      "sha256": "2812d16a45b0ff2b934f4a1d63c2057ddf354987e8332708a92793190dcb51b0"
     },
     {
       "path": "device-setup/publish_source.py",
@@ -1005,6 +1060,11 @@
       "sha256": "25a5d23374f8dd8643826fe722e3a78e82f622195774ec6c97e3f5aba0df05bb"
     },
     {
+      "path": "영상편집기능/editor/cloud_ffmpeg.py",
+      "bytes": 17265,
+      "sha256": "41f82f3c84ef2835f9930ed3842ca70b329d783b493dee0f0bec14eaa6318a64"
+    },
+    {
       "path": "영상편집기능/editor/compare.mjs",
       "bytes": 21997,
       "sha256": "ab7e49dc44fb9a6e48cb1d05b04583141b2d5eb859ee49aefa807d5cfb7bd852"
@@ -1081,8 +1141,8 @@
     },
     {
       "path": "영상편집기능/editor/slack_upload.py",
-      "bytes": 12092,
-      "sha256": "672eb792ec5f7e04ae175808bcfaaf0135e100610a6ce853f2240e86f6bf03fb"
+      "bytes": 12335,
+      "sha256": "ad2ad92dd9d6f6cec2dc49579bad03d3038d3bd2b589912bba4a40e2feb2d834"
     },
     {
       "path": "영상편집기능/editor/test/assembly.test.mjs",
@@ -1151,8 +1211,8 @@
     },
     {
       "path": "영상편집기능/editor/test/test_slack_upload.py",
-      "bytes": 9058,
-      "sha256": "0297f4b087981ce46ee0e92b6d60e07756f80ddf050ef57fc1ee3bf131a6bc5a"
+      "bytes": 9563,
+      "sha256": "dfc7f24114347c31c7696bf038778098b745de4cf01e0558c629ae7369269b7e"
     },
     {
       "path": "영상편집기능/editor/test/test_transcribe.py",
