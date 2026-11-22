@@ -8,6 +8,8 @@ from unittest.mock import Mock, patch
 
 from slack_dev import CodexRunner, Store, command, poll, prompt_for, report_text, validate_result, work
 
+from test_legacy_runner_support import work
+
 OWNER = 'U0123456789'
 RESULT = {'status': 'review', 'summary': '개발 검토 요청', 'verification': '모의 시험', 'question': '', 'next': '검토'}
 
