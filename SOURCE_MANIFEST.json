@@ -11,8 +11,8 @@
     },
     {
       "path": "WORKFLOW_INDEX.md",
-      "bytes": 4586,
-      "sha256": "5b2c65ab503f85756d9c16937baf61a8d53178f3efd8c6caf9305275cb3dcff9"
+      "bytes": 4984,
+      "sha256": "fa0b6d0dec05f7f08f25622ec34923c1f79c1ffb0bff3935caec96e9c10b0c84"
     },
     {
       "path": "auto-dev-agent/AGENTS.md",
@@ -23,6 +23,11 @@
       "path": "auto-dev-agent/AGENT_RULES.md",
       "bytes": 2949,
       "sha256": "ca81abea4fd8553307b8c454e14c92c1fd0b1761a3be863fdc098445f103be36"
+    },
+    {
+      "path": "auto-dev-agent/CLOUD_VIDEO.md",
+      "bytes": 7596,
+      "sha256": "c8198ae940f69e92256abe454aaa38b5b8670ec7a462d68148b3f19ad707afe2"
     },
     {
       "path": "auto-dev-agent/CLOUD_WINDOWS_PLAN.md",
@@ -126,8 +131,8 @@
     },
     {
       "path": "auto-dev-agent/headless_codex.py",
-      "bytes": 12801,
-      "sha256": "52a61f26968b2241da1532704648e722839842401eb08f998f79d9e96423a729"
+      "bytes": 12860,
+      "sha256": "6ce3b111918cf42573af502939649226cc8f827618cb93e41684db1630f14fe6"
     },
     {
       "path": "auto-dev-agent/ide_bridge.py",
@@ -270,6 +275,11 @@
       "sha256": "273652f7762c8491ad63ed9889f14b28dc4b38592861e7187579f18a4c192fdf"
     },
     {
+      "path": "auto-dev-agent/test_video_cloud.py",
+      "bytes": 12625,
+      "sha256": "1eafd3b85810da54e3b07c8cef66f631c48173e639dc4094a4339fffd312ddf4"
+    },
+    {
       "path": "auto-dev-agent/test_vscode_primary.py",
       "bytes": 10590,
       "sha256": "5c07a6a90cf13345d6d03efb14cc233625b8fa59801a2312f526a75364d64efa"
@@ -278,6 +288,11 @@
       "path": "auto-dev-agent/test_workflow_context.py",
       "bytes": 4563,
       "sha256": "6525f3fc9b7f81af2b6ebaab85f1c8270d9dcebb20089029de2c080078a1162f"
+    },
+    {
+      "path": "auto-dev-agent/video_cloud.py",
+      "bytes": 20851,
+      "sha256": "5ae3ae1c046ee945ade7f5ae7aafd57b1424ea876921e8c867122541922c5cb6"
     },
     {
       "path": "auto-dev-agent/workflow_context.py",
@@ -601,8 +616,8 @@
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 6978,
-      "sha256": "9555a5944b8bf862f8de7a52eb0d87e26aa6fa92fc3f239876468ac7b3f67d9b"
+      "bytes": 6996,
+      "sha256": "4654b3e338a324758492c2a228ed88631fcdf900eaf81d37343262eb00a9adea"
     },
     {
       "path": "device-setup/publish_source.py",

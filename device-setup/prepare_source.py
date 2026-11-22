@@ -18,7 +18,7 @@ DOCS = {
     'STRUCTURE_GUIDE.md', 'HOOK_GUIDE.md', 'HOOK_EXAMPLES.md', 'HOOK_RESEARCH.md',
     'SENTENCE_GUIDE.md', 'STRUCTURE_RESEARCH.md', 'GUIDE_HISTORY.md',
     'EXTRACTION_GUIDE.md', 'SLACK_WRITING_RULES.md', 'SLACK_DEV_RULES.md',
-    'AGENT_RULES.md', 'FINAL_HANDOFF.md', 'ASSIGNMENT.md', 'PC_ROUTING.md', 'PC_DIRECT.md',
+    'AGENT_RULES.md', 'FINAL_HANDOFF.md', 'ASSIGNMENT.md', 'PC_ROUTING.md', 'PC_DIRECT.md', 'CLOUD_VIDEO.md',
 }
 EXTRA = (
     'AGENTS.md', 'reel-writer/hook_catalog.json', 'reel-writer/hook_research.json',
