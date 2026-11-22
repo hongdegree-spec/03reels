@@ -44,3 +44,23 @@
 실제 Slack/Pixel UI 인증부터 두 기기 실행·원래 위치 반환·중복 방지까지의 E2E, worker process crash 후 실제 실행 조회, 고객 매체/MP4 첨부·Cloud 파이프라인 연결은 미검증이다. 무거운 영상 렌더는 이 원장으로 로컬 실행하지 않으며 PR #3의 별도 Cloud 정책을 유지한다. 새 포트·권한·비용·서비스·Cloud task는 만들지 않았다. 꽃나음·기존 Slack 작업·paused 업무는 건드리지 않았다.
 
 다음 단계는 `DEVICE_SMOKE.md`의 승인된 기존 어댑터 확보/주입 → 두 실기기 비고객 E2E·중복 영수증 검증 → 현재 담당/consumer 인계와 운영자 검토다. 그 전에는 migration_verified와 운영 채널 소비자 전환을 유지/보류한다.
+
+## 후속: 운영 시작 없는 실기기 검증 준비
+
+같은 PR #4 브랜치에 `device-setup/device_preflight.py`를 추가했다. Mac/WSL2를 실제 OS로
+구분하고 기기 fingerprint·Python/SQLite·깨끗한 기대 commit·소스 manifest·CPU/디스크를
+읽는다. 기존 설정은 비밀값/URL/계정 없이 존재/enable/등록 개수만 읽으며 어떤 연결도
+생성하거나 인증하지 않는다. 기본은 stdout 읽기 전용이며, opt-in smoke만 비고객 임시
+fixture40개를 실행한다. snapshot 옵션은 예약/미확인 작업권·반환/stop·오류 카운트만
+읽고 WAL/미확인 상태에서는 멈춘다. 원문·고객·계정·결과·비밀값은 출력하지 않는다.
+
+로컬 진단 샘플의 시각/60초 창과 실제 승인 worker Heartbeat를 구분한다. 화면 잠금·사용자
+우선·외부 슬롯 미확인을 free로 바꾸지 않으며 admission과 live_dispatch_ready는 false로
+유지한다. Pixel 내부 ingress fixture 통과와 실제 Pixel UI/HTTP 인증 접수·반환은 별개다.
+
+`--handoff`는 검증된 SHA와 WSL 명령을 담은 Windows 네이티브 Codex용 한 줄을 만들며
+전송하지 않는다. 기존 파일을 덮어쓰지 않는 별도 보고서 export만 opt-in으로 가능하다.
+새 진단/비밀값 비노출/dirty·버전 불일치 차단/WSL2 구분/읽기 전용 snapshot/지연·오류
+관찰/인수인계/자식 환경변수 제한 검사15개와 기존 정책/소스 검사13개가 통과했다.
+실제 Mac preflight 및 최종 commit의 fixture smoke 결과는 별도 JSON 인수인계 자료로 남긴다.
+기존 PR 본문의164개·기존 실패3개 분리 기록은 앞선 구현 검증 결과로 그대로 유지한다.

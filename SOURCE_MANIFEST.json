@@ -586,8 +586,8 @@
     },
     {
       "path": "device-setup/DEVICE_SMOKE.md",
-      "bytes": 5276,
-      "sha256": "6020d06e81f92fb8064f6e9509a400f1e7c6bf5b0a788e26394c49ed628a6df7"
+      "bytes": 10460,
+      "sha256": "79fd9e2e6a01814e6482e88f27920932a5ae4628e78e16935f94d0191b2259db"
     },
     {
       "path": "device-setup/DYNAMIC_ASSIGNMENT.md",
@@ -596,8 +596,8 @@
     },
     {
       "path": "device-setup/DYNAMIC_ASSIGNMENT_REPORT.md",
-      "bytes": 7809,
-      "sha256": "b3e3ae891978f9f3bc0f9b1f8efaa519828348b5d4d70f1cb23855615f7f281c"
+      "bytes": 9538,
+      "sha256": "81e0a3b48ac9fa5de8b89ab43a50292b07e67b9211c6d4cb0ab702c8bdd22fee"
     },
     {
       "path": "device-setup/README.md",
@@ -635,6 +635,11 @@
       "sha256": "7ecf4670f5ed7ef21658bb587a06e079aa1466e208dbc8694f40409c0318f71d"
     },
     {
+      "path": "device-setup/device_preflight.py",
+      "bytes": 17261,
+      "sha256": "bbfe53515db3981f4c680f6734a8fcbc146b4f66cc74a80272a86866077fe417"
+    },
+    {
       "path": "device-setup/dynamic-dispatch.example.json",
       "bytes": 188,
       "sha256": "ac6864a721f2afe798543898989e9e41d3729f441fa5d1e0c0109c8de64cb322"
@@ -658,6 +663,11 @@
       "path": "device-setup/test_assignment.py",
       "bytes": 490,
       "sha256": "5a5600b35c88898a2e7ab87ffd5f5faf46f4ac49fa22952734724180ffdd3c14"
+    },
+    {
+      "path": "device-setup/test_device_preflight.py",
+      "bytes": 9590,
+      "sha256": "6164c770dae1214183c7be3c75c87b5bbe94877d1f4c2635ef508b04c1d38a8d"
     },
     {
       "path": "device-setup/test_prepare_source.py",

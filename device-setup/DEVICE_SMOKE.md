@@ -60,3 +60,68 @@ python3 -B -m unittest test_device_dispatch test_direct_slack test_pc_dispatch t
 ```
 
 롤백·판단 초기값은 [한국어 기획](DYNAMIC_ASSIGNMENT.md)에 있다.
+
+## 후속: 운영 시작 없는 Mac/WSL2 로컬 preflight
+
+저장소 루트에서 다음 명령을 실행한다. `EXPECTED_SHA`는 넘겨받은 PR #4의 **전체40자리
+검증 커밋**으로 지정한다. 자기 checkout의 SHA를 무조건 기대값으로 사용하는 방식은
+양쪽 버전 대조를 대신하지 않는다. Windows 네이티브 Codex는 WSL2 안의 별도 깨끗한
+checkout에서 이 명령을 실행하며 Windows Python을 PC worker로 가장하지 않는다.
+
+```sh
+python3 -B device-setup/device_preflight.py --expected-device mac --expected-revision EXPECTED_SHA --handoff
+python3 -B device-setup/device_preflight.py --expected-device pc --expected-revision EXPECTED_SHA --smoke --handoff
+```
+
+Mac에서 기존 설정의 비민감 상태까지 읽는 경우에만
+`--operational-root /Users/cindy/Project/03reels`를 추가한다. 알려진 bridge/과거 PC 직접
+설정의 존재·enable·등록 개수만 출력하며 URL/계정/토큰/인증값은 출력하지 않는다.
+설정의 존재도 실제 승인 연결 성공으로 간주하지 않는다. keychain·SSH 키·VPN 상태·포트는
+읽거나 바꾸지 않으며 어떤 서비스를 켜지도 않는다.
+
+기본 명령은 stdout 진단만 한다. `--smoke`는 별도 opt-in으로 비고객 임시 DB·mock
+transport/화면의 기존40개 검사를 실행한다. 인증 관련 환경변수를 자식 검사에 전달하지
+않는다. 실제 기기 작업·Slack 수신/전송·Pixel HTTP/UI·Cloud task·모델은 호출하지 않는다.
+더러운/버전 불일치/manifest 미검증/잘못된 기기에서는 smoke와 인수인계 생성을 차단한다.
+종료0은 로컬 소스·도구 진단/요청한 모의검사 성공이며 운영 준비 완료가 아니다.
+
+선택적으로 `--worker-state SNAPSHOT`은 승인된 로컬 worker snapshot의 시작 미확인
+화면/백그라운드 예약만 읽고, `--dispatch-state SNAPSHOT`은 ledger의 미확인 작업권·반환·
+stop/오류 카운트만 읽는다. 원문·고객/계정·결과는 출력하지 않는다. WAL이 남은 live DB는
+불완전한 상태로 읽지 않고 일관된 승인 snapshot 확인 대기로 남긴다. DB 생성/수정/잠금
+삭제/예약 해제/재실행은 하지 않는다. 원래 운영 DB를 샘플로 가져오지 않는다.
+
+보고의 구분:
+
+- `device.fingerprint`/Python·SQLite/commit/manifest는 로컬 관찰이다. 기존 승인 연결의
+  기기 identity 증명을 대신하지 않는다. `codex_cli_on_path=false`도 앱 미설치 증거가 아니다.
+- `heartbeat.local_sample_*`는 수집 시각·60초 유효 창을 보여 주는 **미게시 진단 샘플**이다.
+  영속 sequence/인증 연결을 확인하지 않았으므로 `worker_heartbeat_verified=false`이며
+  이 JSON을 그대로 worker 등록에 넣으면 안 된다. 전달이 늦어지면 새로 수집한다.
+- 실제 화면 잠금·사용자 우선·외부 화면 작업은 승인 probe 없이는 unknown이다. journal이
+  비어 있어도 free로 바꾸지 않으며 화면/백그라운드 admission은 모두 false다. 화면을
+  열거나 포커스를 가져오지 않는다. guard의 모의 통과와 실제 화면 lease 검증을 구분한다.
+- snapshot 카운트는 관찰만 한다. 중복/지연/오류에 올바르게 대처했는지는 모의 검사와
+  나중의 실제 ACK/lookup/정상 stop·원 반환처 대조로 확인한다. 카운트0을 E2E 성공으로
+  바꾸지 않는다. 반환 미확인은 새 실행/다른 기기 이관 근거가 아니다.
+- `pixel_internal_ingress_fixture_verified=true`가 되어도 `pixel_actual_ui_auth_intake_or_return_verified`
+  는 false로 유지한다. Slack 외부 수신/반환·고객 권한/계정도 별도 미검증이다.
+
+`--handoff`는 소스/기기 확인 성공 시 정확한 커밋과 PC 명령을 담은 Windows 네이티브
+Codex용 한국어 한 줄을 JSON에 넣는다. 전송은 하지 않는다. `--out NEW_FILE`은 명시적으로
+요청한 새 보고서만 배타 생성하고 기존 파일/선언한 운영 폴더는 덮어쓰지 않는다.
+
+### 실제 연동을 위해 아직 필요한 최소 조건
+
+새 포트/SSH/VPN/권한/비용을 켜는 것으로 해결하지 않는다. 기존 승인 경로가 있다면 다음
+정보/기능을 **비밀값 없이** 확인해야 한다.
+
+1. Mac·WSL2에 이미 승인된 연결의 기기 identity와 소유자/적용 범위, 같은 검증 commit.
+2. 그 연결로 `heartbeat/submit/lookup/stop/lookup_stop` 및 ACK/결과를 왕복할 수 있는
+   host bootstrap(현재 `tick(device_adapter=...)` 주입), 영속 operation·sequence 조회.
+3. 실제 잠금/사용자 우선/화면 점유와 외부 작업·active operation/슬롯/무게를 관찰하는
+   기존 probe 및 기존 executor의 화면 lease/백그라운드 무화면 보장.
+4. 명시 승인된 **새 비고객 개발 테스트** 범위·필수 계정/논리 파일·고객 scope와 반환처.
+   Slack은 새 테스트 parent, Pixel은 실제 UI 인증 접수→원 receipt 반환을 각각 대조한다.
+
+하나라도 미확인이면 local fixture 결과만 전달하고 실기기 submit/운영 활성화는 하지 않는다.
