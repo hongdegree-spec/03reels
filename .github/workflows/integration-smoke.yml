@@ -1,0 +1,33 @@
+name: 03reels same-SHA synthetic smoke
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: 03reels-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  portable:
+    name: portable-${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, observed official tag
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6, observed official tag
+        with:
+          python-version: '3.13.2'
+      - name: Verify source manifest
+        run: python -X utf8 device-setup/verify_source.py .
+      - name: Same exact SHA; no business execution
+        run: python -X utf8 -B device-setup/integration_smoke.py --portable --expected-sha ${{ github.event.pull_request.head.sha }}
