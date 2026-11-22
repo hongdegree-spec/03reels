@@ -11,6 +11,9 @@ RECEIPT = re.compile(r'[a-f0-9]{32}')
 
 
 def enqueue(store, request_id, instruction, parent=None, sender_id="", kind="instruction"):
+    import channel_ownership
+    if channel_ownership.intake_role()=='dot':
+        raise ValueError('DOT_CANONICAL_QUEUE_REQUIRED; legacy Pixel admission disabled')
     if not isinstance(request_id, str) or not RECEIPT.fullmatch(request_id):
         raise ValueError('잘못된 접수 ID')
     if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 6000:

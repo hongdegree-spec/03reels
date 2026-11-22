@@ -14,9 +14,9 @@ def number(value, minimum=0):
 
 
 def load_policy(path=POLICY):
-    p = json.loads(Path(path).read_text())
-    if p.get('schema_version') != 2 or p.get('coordinator') != 'mac':
-        raise ValueError('Central Mac policy v2 required')
+    p = json.loads(Path(path).read_text(encoding='utf-8'))
+    if p.get('schema_version') != 2 or p.get('coordinator') not in ('dot','mac'):
+        raise ValueError('Central Dot policy v2 required')
     for key in ('availability_max_age_seconds', 'aging_seconds', 'disk_min_gib', 'load_max_ratio'):
         number(p[key], .001)
     return p

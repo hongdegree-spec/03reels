@@ -1,3 +1,7 @@
+## 최신 통합 기준
+
+[03릴스 개발 업데이트](03릴스개발/README.md)의 Dot 중앙 접수·GitHub 동일 SHA·Pixel·Cloud 검증 계약을 먼저 확인한다. 통합 브랜치는 운영 설치가 아니며 아래 과거 경로보다 최신 결정이 우선한다.
+
 ## 2026-11-22 Drive 출력 보호 후속의 격리 호환 후보
 
 앞선 integration 432572a는 그대로 보존하며 PR #3 exact 7db29fc와의 [추가 호환 검사](auto-dev-agent/VIDEO_DEVICE_DRIVE_COMPAT.md)만 별도 후보에서 수행했습니다. 준비 단계이며 실제 서비스 동작/운영 전환을 의미하지 않습니다.

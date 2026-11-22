@@ -10,6 +10,9 @@ import time
 
 
 def enqueue_pixel(store, principal, allowed_principals, request_id, instruction, parent=None, kind='instruction'):
+    import channel_ownership
+    if channel_ownership.intake_role()=='dot':
+        raise ValueError('DOT_CANONICAL_QUEUE_REQUIRED; legacy Pixel admission disabled')
     if not principal or principal not in allowed_principals:
         raise ValueError('Existing authenticated Pixel principal required')
     if not isinstance(request_id, str) or not re.fullmatch('[a-f0-9]{32}', request_id):

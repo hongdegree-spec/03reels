@@ -1,12 +1,17 @@
 {
   "schema_version": 2,
-  "coordinator": "mac",
+  "coordinator": "dot",
   "availability_max_age_seconds": 60,
   "aging_seconds": 30,
   "disk_min_gib": 20,
   "load_max_ratio": 0.95,
   "default_background_slots": 2,
   "default_background_weight_limit": 4,
-  "channel_priority": {"원고작성": 200, "개발지시": 100},
-  "paused_channels": ["영업채널"]
+  "channel_priority": {
+    "원고작성": 200,
+    "개발지시": 100
+  },
+  "paused_channels": [
+    "영업채널"
+  ]
 }
