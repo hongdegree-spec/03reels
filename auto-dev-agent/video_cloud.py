@@ -95,6 +95,8 @@ class Ledger:
             file_id TEXT PRIMARY KEY, mapping TEXT NOT NULL, receipt TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS dialog(
             id INTEGER PRIMARY KEY CHECK(id=1), action TEXT NOT NULL UNIQUE);
+          CREATE TABLE IF NOT EXISTS download_dialogs(
+            device_id TEXT PRIMARY KEY, action TEXT NOT NULL UNIQUE);
         ''')
 
     def close(self):
@@ -189,9 +191,16 @@ class Ledger:
                     require(file_identity(receipt['local_path']) == receipt['file_identity'],
                             '완료 원본이 변경됐습니다. 기존 검증 경로로 재확인해야 합니다.')
                     return dict(execute=False, status='complete', receipt=receipt)
-                require(not self.db.execute('SELECT 1 FROM dialog').fetchone(), '기존 저장창/전송을 먼저 확인해야 합니다.')
                 require(payload.get('device_id'), '검증된 다운로드 기기가 필요합니다.')
-                self.db.execute('INSERT INTO dialog VALUES(1,?)', (action_id,))
+                require(not self.db.execute('SELECT 1 FROM download_dialogs WHERE device_id=?',
+                            (payload['device_id'],)).fetchone(), '기존 저장창/전송을 먼저 확인해야 합니다.')
+                # Preserve prior-schema reservations until a confirmed receipt
+                # releases them. Unknown legacy ownership blocks every device.
+                for prior in self.db.execute('SELECT a.payload FROM dialog d LEFT JOIN actions a ON a.id=d.action'):
+                    old=json.loads(prior[0]) if prior[0] else {}
+                    require(isinstance(old,dict) and old.get('device_id')
+                            and old['device_id']!=payload['device_id'], '기존 저장창/전송을 먼저 확인해야 합니다.')
+                self.db.execute('INSERT INTO download_dialogs VALUES(?,?)', (payload['device_id'],action_id))
             else:
                 require(video['state'] == 'review_ready' and video['task'], '최신 원격 결과와 제작 검수가 필요합니다.')
                 event = self.db.execute('SELECT * FROM events WHERE id=? AND video=? AND revision=?',
@@ -255,6 +264,7 @@ class Ledger:
                 self.db.execute('INSERT INTO assets VALUES(?,?,?)',
                                 (payload['file_id'], canonical(payload), canonical(receipt)))
                 self.db.execute('DELETE FROM dialog WHERE action=?', (action_id,))
+                self.db.execute('DELETE FROM download_dialogs WHERE action=?', (action_id,))
             elif action['kind'] == 'return':
                 require(receipt.get('destination') == payload['destination']
                         and receipt.get('sha256') == payload['output']['sha256'], '동일 출력의 원래 반환처 첨부 확인이 필요합니다.')

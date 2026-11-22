@@ -5,6 +5,7 @@ is no default network service, credential discovery, cloud creation or local
 media renderer. Uncertain side effects are reconciled by operation ID, not replayed.
 """
 import argparse
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 from pathlib import Path
@@ -342,7 +343,39 @@ def advance_host(store, slack, route, bridge, *, ports=None):
         return dict(state='blocked',reason=exc.code if isinstance(exc,Blocked) else 'ADAPTER_CONFIGURATION_INVALID',headless_started=0)
     rows=bridge.eligible_queue(store,route)
     if not rows:return dict(state='idle',headless_started=0)
-    row=dict(rows[0])
+    limit=cfg.get('review_limit',8)
+    if type(limit) is not int or not 1<=limit<=32:
+        return dict(state='blocked',reason='INVALID_REVIEW_LIMIT',headless_started=0)
+    # A bounded window of distinct parents, in existing FIFO order. A durable
+    # cursor rotates the window so a blocked prefix cannot hide later orders.
+    first={}
+    for raw in rows:first.setdefault(raw['parent'],raw)
+    parents=list(first)
+    cursor=store.get_meta('video_cloud_host_cursor')
+    if cursor in first:start=(parents.index(cursor)+1)%len(parents)
+    else:
+        try:start=next((i for i,p in enumerate(parents) if Decimal(p)>Decimal(cursor)),0) if cursor else 0
+        except InvalidOperation:start=0
+    ordered=parents[start:]+parents[:start]
+    updates=[]
+    for parent in ordered[:limit]:
+        row=first[parent]
+        # Record before external I/O, including a blocked or interrupted visit.
+        with store.db:store.set_meta('video_cloud_host_cursor',parent)
+        try:result=_advance_parent(store,slack,route,bridge,row,ports)
+        except (ValueError,KeyError,TypeError,OSError):
+            result=dict(state='blocked',reason='PARENT_CONFIGURATION_INVALID',headless_started=0)
+        updates.append(dict(parent=parent,instruction=row['ts'],**result))
+    chosen=next((u for u in updates if u['state']=='reported'),None)
+    chosen=chosen or next((u for u in updates if u['state']=='waiting_for_cloud'),updates[0])
+    return {**chosen,'updates':updates,'checked_parents':len(updates),
+            'unvisited_parents':max(0,len(parents)-len(updates)),'headless_started':0}
+
+
+def _advance_parent(store,slack,route,bridge,raw,ports):
+    """One parent per visit; preserve its original serial/ownership guards."""
+    cfg=route['video_execution']
+    row=dict(raw)
     newer=store.db.execute("SELECT 1 FROM messages WHERE parent=? AND ts<>? AND acked=1 AND state IN ('queued','control') AND CAST(ts AS REAL)>CAST(? AS REAL)",
                            (row['parent'],row['ts'],row['ts'])).fetchone()
     if newer:
