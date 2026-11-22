@@ -17,7 +17,7 @@ import queue_wait_reports
 import workflow_context
 import github_source
 import execution_capacity
-import pc_route
+import device_route
 import channel_ownership
 from ide_ipc import IdeIPC
 from ide_panels import IdePanels, inherited_settings
@@ -44,8 +44,8 @@ def config():
             raise ValueError('VS Code 실행 세대 식별자가 유효하지 않습니다.')
     threads, channels = set(), set()
     for route in value['routes']:
-        if route.get('label') == '원고작성' or route.get('slack', {}).get('channel_id') == pc_route.pc_dispatch.CHANNEL:
-            route['execution_target'] = 'pc'
+        if route.get('execution_target') or route.get('pc_remote'):
+            raise ValueError('과거 기기 고정 설정은 건별 배정으로 명시적으로 이전해야 합니다.')
         execution_capacity.limit(route, 'native_parallel', 2)
         held = route.get('held_threads', {})
         if not isinstance(held, dict):
@@ -733,8 +733,10 @@ def advance_fifo_threads(store, slack, route, ipc, home, panels, claude_slots, n
 
 
 def advance(store, slack, route, ipc, home, allow_start=True, panels=None, allow_claude=None, claude_slots=None, headless_slots=1, native_slots=None):
-    if route.get('execution_target') == 'pc' or route.get('slack', {}).get('channel_id') == pc_route.pc_dispatch.CHANNEL:
-        return observe_external_channel(store, slack, route, ipc, home, panels)
+    return device_route.stage(store, slack, route, ipc, home, sys.modules[__name__], panels)
+
+
+def legacy_advance(store, slack, route, ipc, home, allow_start=True, panels=None, allow_claude=None, claude_slots=None, headless_slots=1, native_slots=None):
     if route.get('orchestrator') == 'codex_headless':
         return headless_codex.advance(store, slack, route, ipc, home, headless_slots, sys.modules[__name__])
     allow_claude = allow_start if allow_claude is None else allow_claude
@@ -931,10 +933,10 @@ def observe_external_channel(store, slack, route, ipc, home, panels=None):
     """Finish observation of accepted legacy jobs; never intake or start new PC work."""
     for raw in store.db.execute("SELECT ts FROM messages WHERE state IN ('ide_dispatching','ide_running') ORDER BY ts").fetchall():
         _advance(store, slack, route, ipc, home, False, panels, raw['ts'], False)
-    return {'state': 'channel_owned_by_pc', 'device': 'pc', 'started': False}
+    return {'state': 'central_intake_only', 'started': False}
 
 
-def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack):
+def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack, device_adapter=None):
     directory.mkdir(parents=True, exist_ok=True)
     results = []
     wait_routes = []
@@ -966,9 +968,8 @@ def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack):
                         claude_running += sum(json.loads(r[0]).get('runner') == 'claude' for r in db.execute(
                             "SELECT m.value FROM meta m JOIN messages s ON m.key='ide_job:'||s.ts "
                             "WHERE s.state IN ('ide_dispatching','ide_running')"))
-        needs_native = any(channel_ownership.may_receive(r['slack']['channel_id'])
-                           and r.get('execution_target') != 'pc' and r.get('orchestrator') != 'codex_headless' for r in cfg['routes'])
-        codex_busy = cfg.get('enabled') and needs_native and not cfg.get('vscode',{}).get('enabled') and any(thread_busy(thread_source(cfg['codex_home'], thread)) for thread in targets)
+        # New work uses device rights; inspecting a template chat is not admission.
+        codex_busy = False
         parallel = execution_capacity.limit(cfg.get('claude', {}), default=6)
         project_busy = codex_busy or claude_running > 0
         for route in sorted(cfg['routes'], key=lambda r: -int(r.get('priority', 0))):
@@ -1062,7 +1063,7 @@ def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack):
                     module.enqueue_due(store, slack, schedule_cfg)
                 route = {**route, 'claude': cfg.get('claude', {}), 'codex': cfg.get('codex', {}),
                          'legacy_running': max(0, all_running - headless_running), 'vscode':cfg.get('vscode',{}),
-                         'browsing': cfg.get('browsing', {}), 'pc_remote': cfg.get('pc_remote', {})}
+                         'browsing': cfg.get('browsing', {}), 'device_dispatch': cfg.get('device_dispatch', {})}
                 result = advance(store, slack, route, ipc, cfg['codex_home'], allow_start=not project_busy,
                                  claude_slots=max(0, parallel - claude_running),
                                  headless_slots=execution_capacity.remaining(cfg.get('codex', {}), headless_running),
@@ -1079,6 +1080,7 @@ def tick(cfg, directory=STATE, ipc_factory=IdeIPC, slack_factory=Slack):
             except Exception as exc:
                 results.append({'channel': route['label'], 'state': 'blocked', 'reason': clean(str(exc))[:500]})
             finally: store.close(); slack.close()
+        results.append(device_route.cycle(cfg, directory, device_adapter, slack_factory))
         # Report after every route has advanced so completed work is not named as
         # a blocker and newly admitted higher-priority work is visible everywhere.
         if wait_routes:

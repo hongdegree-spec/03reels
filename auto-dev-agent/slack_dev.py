@@ -106,6 +106,7 @@ class Store:
         state = 'control' if row['text'].strip() == '중지' else 'queued'
         self.db.execute('INSERT INTO messages(ts,parent,text,state) VALUES(?,?,?,?)', (ts, parent, row['text'], state))
         self.set_meta('instruction_sender:' + ts, user)
+        self.set_meta('instruction_received_at:' + ts, str(time.time()))
         if state == 'control':
             self.db.execute("UPDATE messages SET state='cancel_requested' WHERE parent=? AND state='running'", (parent,))
             self.db.execute("UPDATE messages SET state='cancelled',result=? WHERE parent=? AND state='queued'", (
@@ -400,6 +401,11 @@ def work(store, slack, cfg, runner=None):
     for row in reports: deliver(store, slack, row, message_config(row))
     if not channel_ownership.may_receive(getattr(slack, 'channel_id', '')):
         return {'state': 'channel_owned_by_other_device'}
+    return {'state': 'central_dispatch_required'}
+
+
+def legacy_work_start(store, slack, message_config, runner):
+    # Retained only for pinned legacy-runner regression tests; CLI work cannot call this.
     queued = store.db.execute("SELECT * FROM messages WHERE state='queued' AND acked=1 ORDER BY ts LIMIT 1").fetchone()
     if queued is None: return {'state': 'idle'}
     message = dict(queued)

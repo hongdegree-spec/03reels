@@ -1,0 +1,8 @@
+{
+  "enabled": false,
+  "migration_verified": false,
+  "source_revision": "REPLACE_WITH_CLEAN_COMMON_COMMIT_40_HEX",
+  "devices": {},
+  "profiles": {},
+  "verified_context_bindings": {}
+}

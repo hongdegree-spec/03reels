@@ -4,8 +4,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from ide_bridge import advance, _advance, job_prompt, new_public, thread_busy, tick, seed_pipeline_threads, adopt_current_turn, send_public, report_start, wait_report
+from ide_bridge import legacy_advance as advance, _advance, job_prompt, new_public, thread_busy, tick, seed_pipeline_threads, adopt_current_turn, send_public, report_start, wait_report
 from slack_dev import Store
+from test_legacy_runner_support import tick
 from test_slack_dev import FakeSlack
 
 THREAD = '11111111-1111-4111-8111-111111111111'

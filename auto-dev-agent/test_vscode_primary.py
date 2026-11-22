@@ -1,3 +1,4 @@
+from test_legacy_runner_support import tick as legacy_tick
 import json,tempfile,unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
@@ -16,7 +17,7 @@ class PrimaryTests(unittest.TestCase):
  def accept(self):
   with self.store.db:self.store.accept({'ts':'200.1','user':'U0123456789','text':'상태 확인'},'U0123456789','100.0')
   self.store.change('200.1',acked=1)
- def step(self,slots=1):return ide_bridge.advance(self.store,self.slack,self.route,self.ipc,self.root,panels=self.panels,native_slots=slots)
+ def step(self,slots=1):return ide_bridge.legacy_advance(self.store,self.slack,self.route,self.ipc,self.root,panels=self.panels,native_slots=slots)
  def test_new_work_uses_vscode_and_preserves_old_binding(self):
   self.accept()
   with self.store.db:self.store.set_meta('ide_thread:200.1','old-chat')
@@ -98,7 +99,7 @@ class PrimaryTests(unittest.TestCase):
   cfg={'enabled':True,'codex_home':str(self.root),'ipc_socket':'unused','cutover_at':'100.0','routes':routes,'codex':self.route['codex'],'vscode':self.route['vscode']}
   factory=lambda settings,path:FakeSlack([{'ts':'200.1','user':'U0123456789','text':'확인'}],members=['U0123456789'])
   with patch('ide_bridge.IdePanels',return_value=self.panels),patch('ide_bridge.headless_codex.admission',return_value=''),patch('ide_bridge.seed_pipeline_threads',return_value=0):
-   rows=ide_bridge.tick(cfg,self.root/'tick',ipc_factory=lambda _:self.ipc,slack_factory=factory)
+   rows=legacy_tick(cfg,self.root/'tick',ipc_factory=lambda _:self.ipc,slack_factory=factory)
   self.assertEqual(sum(r.get('native_started',0) for r in rows),1)
  def test_unlimited_tick_starts_all_independent_threads_in_writing_priority_order(self):
   import uuid
@@ -110,7 +111,7 @@ class PrimaryTests(unittest.TestCase):
   factory=lambda settings,path:FakeSlack(messages,members=['U0123456789'])
   directory=self.root/'unlimited'
   with patch('ide_bridge.IdePanels',return_value=self.panels),patch('ide_bridge.headless_codex.admission',return_value=''),patch('ide_bridge.seed_pipeline_threads',return_value=0):
-   rows=ide_bridge.tick(cfg,directory,ipc_factory=lambda _:self.ipc,slack_factory=factory)
+   rows=legacy_tick(cfg,directory,ipc_factory=lambda _:self.ipc,slack_factory=factory)
    self.assertEqual([r['channel'] for r in rows],['원고작성','개발지시'])
    self.assertEqual([r.get('native_started',0) for r in rows],[4,4],rows)
    prompts=[call.args[1] for call in self.ipc.start.call_args_list]
@@ -122,7 +123,7 @@ class PrimaryTests(unittest.TestCase):
     self.assertIn('실제 도구 접근 제한·URL 거부·로그인 차단은 우회하지 마세요',prompt)
     self.assertIn('원본 URL',prompt)
    self.ipc.start.reset_mock()
-   ide_bridge.tick(cfg,directory,ipc_factory=lambda _:self.ipc,slack_factory=factory)
+   legacy_tick(cfg,directory,ipc_factory=lambda _:self.ipc,slack_factory=factory)
    self.ipc.start.assert_not_called()
   for route in routes:
    store=Store(directory/route['slack']['channel_id'])
