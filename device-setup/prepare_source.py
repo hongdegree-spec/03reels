@@ -20,6 +20,7 @@ DOCS = {
     'EXTRACTION_GUIDE.md', 'SLACK_WRITING_RULES.md', 'SLACK_DEV_RULES.md',
     'AGENT_RULES.md', 'FINAL_HANDOFF.md', 'ASSIGNMENT.md', 'PC_ROUTING.md', 'PC_DIRECT.md',
     'DYNAMIC_ASSIGNMENT.md', 'DEVICE_SMOKE.md', 'DYNAMIC_ASSIGNMENT_REPORT.md',
+    'CLOUD_VIDEO.md', 'VIDEO_DEVICE_INTEGRATION.md',
 }
 EXTRA = (
     'AGENTS.md', 'reel-writer/hook_catalog.json', 'reel-writer/hook_research.json',
@@ -67,6 +68,9 @@ node_modules/
 .claude/
 device-setup/local/
 '''
+
+
+EXTRA = EXTRA + ('영상편집기능/editor/cloud_ffmpeg.py',)
 
 
 def selected(root: Path) -> list[Path]:

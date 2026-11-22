@@ -23,12 +23,15 @@ def raw(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
 
 
-def result_value(value):
+def result_value(value, job=None):
     if (not isinstance(value, dict) or value.get('state') not in RESULT_STATES
             or any(not isinstance(value.get(k), str) for k in ('summary', 'verification', 'question'))
             or not value['summary'].strip() or not value['verification'].strip()
             or (value['state'] == 'needs_input' and not value['question'].strip())):
         raise ValueError('Existing result contract required')
+    if job and job.get('result_policy')=='internal_video_download_v1':
+        from video_download_contract import result
+        return result(value, job)
     return {k: value[k] for k in ('state', 'summary', 'verification', 'question')}
 
 
@@ -151,6 +154,11 @@ class Ledger:
             raise ValueError('Explicit workload profile required')
         if type(job['weight']) is not int or not 1 <= job['weight'] <= 4:
             raise ValueError('Weight must be 1..4')
+        if job.get('result_policy') is not None:
+            if (job['result_policy']!='internal_video_download_v1' or job.get('feature')!='video_download'
+                    or job['stage']!='download' or not job.get('download_source')
+                    or not job.get('input_provider_id') or not job.get('input_owner_id')):
+                raise ValueError('Unsupported internal result policy/profile')
         allocation.number(job['priority'])
         for k in ('channel_id', 'parent', 'instruction_id'):
             if not isinstance(job[k], str) or not job[k]:
@@ -242,9 +250,10 @@ class Ledger:
         return {'acknowledged': True}
 
     def finish(self, device, identity, jid, token, result):
-        value = raw(result_value(result))
         with self.db() as db:
             row = self.proof(db, device, identity, jid, token)
+            job = {**json.loads(row['payload']), 'assigned_device':device, 'dispatch_operation':row['operation']}
+            value = raw(result_value(result,job))
             if row['state'] == 'finished':
                 if row['result'] != value:
                     raise ValueError('Conflicting completion receipt')
@@ -334,7 +343,7 @@ class Ledger:
                         changed = db.execute("UPDATE jobs SET sent=1,state='uncertain' WHERE id=? AND sent=0 AND state='assigned'", (row['id'],)).rowcount
                     if not changed:
                         continue
-                    receipt = adapter.submit(device, row['operation'], row['token'], {**job, 'assigned_device': device})
+                    receipt = adapter.submit(device, row['operation'], row['token'], {**job, 'assigned_device': device, 'dispatch_operation':row['operation']})
                 if not receipt:
                     continue
                 if receipt.get('identity') != identity or receipt.get('operation') != row['operation']:
@@ -355,7 +364,7 @@ class Ledger:
             if row['state'] != 'finished':
                 continue
             job = json.loads(row['payload'])
-            if job['thread'] in blocked_threads:
+            if job['thread'] in blocked_threads or job.get('result_policy')=='internal_video_download_v1':
                 continue
             with self.db() as db:
                 # Suppress stale results after a newer accepted instruction in the SAME thread.
@@ -442,7 +451,7 @@ class WorkerJournal:
             db.close()
         # Executor must respect this screen lease and user-priority checks throughout
         # screen actions; this journal never opens/steals an app or closes a save dialog.
-        result = result_value(executor(job))
+        result = result_value(executor(job),job)
         with closing(sqlite3.connect(self.database)) as db, db:
             db.execute("UPDATE operations SET state='finished',result=? WHERE id=?", (raw(result), operation))
         return {'state':'finished', 'result':result}

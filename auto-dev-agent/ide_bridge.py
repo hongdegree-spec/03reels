@@ -733,10 +733,28 @@ def advance_fifo_threads(store, slack, route, ipc, home, panels, claude_slots, n
 
 
 def advance(store, slack, route, ipc, home, allow_start=True, panels=None, allow_claude=None, claude_slots=None, headless_slots=1, native_slots=None):
+    if route.get('label')=='영상편집' and route.get('video_execution',{}).get('mode')=='cloud_ffmpeg':
+        device_route.observe(store,slack,route,ipc,home,sys.modules[__name__],panels)
+        return {'state':'video_device_integration_fixture_only','started':False}
     return device_route.stage(store, slack, route, ipc, home, sys.modules[__name__], panels)
 
 
 def legacy_advance(store, slack, route, ipc, home, allow_start=True, panels=None, allow_claude=None, claude_slots=None, headless_slots=1, native_slots=None):
+    if route.get('label')=='영상편집' and route.get('video_execution',{}).get('mode')=='cloud_ffmpeg':
+        import video_cloud_pipeline
+        legacy=[];legacy_parents=set();updates=[]
+        for raw in store.db.execute("SELECT ts,parent FROM messages WHERE state IN ('ide_dispatching','ide_running') ORDER BY ts"):
+            manifest=json.loads(store.get_meta('ide_job:'+raw['ts']) or '{}')
+            if manifest.get('runner')!='video_cloud':
+                legacy.append(raw['ts']);legacy_parents.add(raw['parent'])
+        if legacy:
+            updates=[_advance(store,slack,route,ipc,home,False,panels,ts,False) for ts in legacy]
+            if not allow_start or not any(r['parent'] not in legacy_parents for r in eligible_queue(store,route)):
+                return {'state':'existing_owner_observed','updates':updates,'headless_started':0}
+        if not allow_start:return {'state':'idle','headless_started':0}
+        result=video_cloud_pipeline.advance_host(store,slack,route,sys.modules[__name__])
+        if updates:result['legacy_updates']=updates
+        return result
     if route.get('orchestrator') == 'codex_headless':
         return headless_codex.advance(store, slack, route, ipc, home, headless_slots, sys.modules[__name__])
     allow_claude = allow_start if allow_claude is None else allow_claude

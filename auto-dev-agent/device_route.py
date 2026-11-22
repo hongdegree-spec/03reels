@@ -211,6 +211,8 @@ class ReturnAdapter:
         import ide_bridge
         row = self.q.status(jid)
         job = json.loads(row['payload'])
+        if job.get('result_policy')=='internal_video_download_v1':
+            raise ValueError('Internal video downloads cannot issue generic final returns')
         if destination != job['destination'] or row['state'] != 'finished':
             raise ValueError('Immutable original destination required')
         route = self.routes[job['channel_id']]
@@ -271,6 +273,8 @@ def apply_returns(q, routes, directory):
             for row in store.db.execute("SELECT * FROM messages WHERE state='device_queued'").fetchall():
                 jid = store.get_meta('device_job:' + row['ts'])
                 status = q.status(jid)
+                if json.loads(status['payload']).get('result_policy')=='internal_video_download_v1':
+                    continue
                 if status['state'] in ('cancelled', 'stopped'):
                     store.change(row['ts'], state='cancelled')
                     continue
@@ -322,6 +326,8 @@ def report_waits(q, routes, directory, slack_factory):
             for row in store.db.execute("SELECT * FROM messages WHERE state='device_queued'").fetchall():
                 jid = store.get_meta('device_job:' + row['ts'])
                 status = q.status(jid)
+                if json.loads(status['payload']).get('result_policy')=='internal_video_download_v1':
+                    continue
                 if status['state'] != 'queued' or not status['reason']:
                     continue
                 why = json.loads(status['reason'])
