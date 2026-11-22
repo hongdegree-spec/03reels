@@ -68,6 +68,9 @@ device-setup/local/
 '''
 
 
+EXTRA = EXTRA + ('영상편집기능/editor/cloud_ffmpeg.py',)
+
+
 def selected(root: Path) -> list[Path]:
     names = set(EXTRA)
     for folder in FOLDERS:

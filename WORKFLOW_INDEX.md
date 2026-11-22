@@ -2,7 +2,7 @@
 
 ## 2026-11-22 영상 원격 인계 후보 · 운영 미적용
 
-auto-dev-agent/CLOUD_VIDEO.md의 상태 원장과 opt-in 정책 hook을 검토한다. 실제 Cloud 기동과
+auto-dev-agent/CLOUD_VIDEO.md의 상태 원장·호스트/JSON 어댑터·FFmpeg worker 후보를 검토한다. 실제 Cloud 기동과
 한국어 제목은 확인했지만 고객 파일 인계·원격 컷 제작·MP4 회수는 차단되어 운영 전환은
 보류다. Slack/픽셀 접수 전체 자동 연결이나 Windows 검증 완료를 뜻하지 않는다.
 

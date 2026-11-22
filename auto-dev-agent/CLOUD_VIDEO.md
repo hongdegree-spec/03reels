@@ -1,5 +1,118 @@
 # 영상별 Codex Cloud 인계 후보
 
+## 2026-11-22 후속 구현 · 같은 PR 검토 변경
+
+상태 원장에 실제 호스트/worker 진입점과 JSON 어댑터 호출 경로를 연결했다. 운영 설정은
+적용하지 않았다. 실제 원본·한글 자막 영상의 비공개 Cloud 왕복과 검토가 끝나야 운영을
+전환한다. 현재 기록에서 승인·설정·왕복까지 검증된 매체 저장소는 확인되지 않았다.
+기존 고객 Cloud 작업과 Slack 스레드는 이 후속 개발에서 조회/수정/재실행하지 않았다.
+
+### 구현된 코드 경로
+
+`ide_bridge.advance`의 opt-in 영상 분기 → `video_cloud_pipeline.advance_host`가 기존 Store의
+acked·실제 발신자·원 parent·픽셀 영수증을 확인 → `Pipeline.tick`이 완료 원본·비공개
+입력·원격 작업·출력 회수·원래 반환처를 연결한다. 기존 담당 실행은 원래 `_advance`에서
+관찰하고 담당권을 옮기지 않는다. 새로 접수된 같은 부모 후속이 있으면 기존 Mac의
+interrupt-and-merge가 최신 지시를 합치기 전 낡은 결과 실행/전달을 차단한다.
+
+원격 후속은 같은 task의 현재 turn을 조회하고, 살아 있으면 task를 지정한 정상 중단
+요청 후 실제 종료를 재조회한다. 정상 종료 확인 전 followup을 보내지 않는다. 원격
+중단 API 자체의 실제 지원은 설정된 Cloud 어댑터가 확인해야 한다. 프로세스 강제 종료나
+다른 task 중단은 없다.
+
+각 부작용은 호출 전 SQLite에 operation ID와 불변 요청을 기록한다. 응답이 사라지면
+어댑터의 `lookup(operation_id)`로 동일 영수증만 회수하며 호출을 재실행하지 않는다.
+이미 받은 원본과 변경 없는 비공개 입력은 새 revision에서도 재사용한다. 원격 poll은
+한 tick에 한 번이며 대기 루프나 사용자 ‘이어가’ 질문을 만들지 않는다.
+
+`영상편집기능/editor/cloud_ffmpeg.py`는 비공개 입력 ZIP SHA와 안전한 압축 해제, 기존
+`cuts.json`·원본 바인딩·씬의 PNG 자막 타이밍·전체 mix를 읽는 Linux worker다. 기존
+오더별 FFmpeg 스크립트의 컷별 합성/concat/mux와 1프레임 말끝 여유를 재사용했다.
+지원 범위는1080×1920/30fps의 준비된 컷·전체 화면 PNG·기존0.10초 opening zoom이다.
+임의 HTML/GSAP/직접 글자 렌더러가 아니며 미지원 레이아웃/모션을 거부한다. raw 원본의
+ASR·테이크 선정·기존 draft/assemble은 먼저 원격 담당이 기존 절차로 수행해야 한다.
+이 단계의 일반 Linux 호환·실촬영 검증까지 완료됐다고 주장하지 않는다.
+
+worker는 FFmpeg/FFprobe/기존 `guide_check.py`만 실행한다. 네이티브 Mac/Windows에서는 바이너리
+실행 전에 거부한다. Linux라는 사실은 Codex Cloud 증명이 아니며 task provenance는
+인증된 Cloud 어댑터의 실제 조회 근거와 결합해야 한다. 자동 측정 뒤 worker의 결정은
+항상 `needs_review`다. 시각·싱크·전체 음성 ASR·직접 청취를 수행했다고 만들지 않는다.
+
+회수는 task/revision/입출력 SHA를 대조한 새 경로에만 쓰며 같은 출력의 검사 결과를
+재사용한다. 필수 제작 검수가 없어도 MP4를 담당 작업공간까지 회수해 `continue`로
+남길 수 있지만 고객에게 반환하지 않는다. 검수가 갖춰진 출력만 기존 Slack uploader
+또는 기존 픽셀 결과 callback으로 반환한다. Slack uploader의 새 선택적
+`expected_sha256`는 실제 전송용으로 동결한 사본이 검수 출력과 다르면 업로드 전에
+차단한다. 기존 호출과 중복/응답 미확인 보호는 유지한다.
+
+### 실제 서비스 어댑터 계약과 미연결 범위
+
+`CommandAdapter`는 기존에 승인된 로컬 실행 파일을 shell 없이 JSON stdin/stdout으로
+호출한다. 부모의 Slack/API 토큰을 환경변수로 전달하거나 인증을 추출하지 않는다.
+기본 실행 파일·URL·스토리지·인증은 없다. 설정되지 않으면 다운로드 전에 차단한다.
+capabilities와 rollout 영수증은 운영자가 실제 검증해 공급하는 계약이지 OS 보안 격리나
+독립 인증 증명이 아니다. 모델 지침만으로 로컬 금지를 보안 보장이라 주장하지 않는다.
+
+| 어댑터 | 요청 | 실제 제공자가 보장할 것 |
+| --- | --- | --- |
+| download | download / lookup | 정확한 오더·파일·목적지, 기존 다운로드/저장창 재조회, 버튼·경로·완료 확인, CPU95% load/디스크20GiB, 완료 영수증 |
+| media | publish_inputs / receive_output / lookup | 같은 소유자의 이미 승인된 비공개 매체, 불변 버전·크기·SHA, 입력 배치와 출력 회수 양방향 |
+| cloud | submit / read / poll / request_stop / followup / lookup | 공식 지원 경로, 실제 task ID·한국어 제목·원격 runtime, 동일 작업 정상 중단/후속, worker 결과와 검수 근거 |
+| returns | return / lookup | 기존 Slack uploader 또는 픽셀 host 결과 연결, 원래 접수의 정확한 첨부와 재조회 |
+
+위 요청 이름은 **내부 어댑터 계약**이며 Codex/OpenAI의 새 공개 API 이름이 아니다.
+현재 설치된 운영 어댑터가 이 계약을 지원한다고 확인한 것은 아니다. 특히 로컬 다운로드
+버튼/저장창 자동화 제공자와 실제 양방향 매체/Cloud 제공자는 아직 연결되지 않았다.
+`ExistingReturnAdapter`는 기존 업로더/픽셀 callback을 재사용하는 코드이며 실제 고객
+전송은 실행하지 않았다.
+
+입출력 식별은 기존 Library ID/버전 계약 또는 `kind: private_media`, `provider_id`,
+`object_id`, `owner_id`, `access: owner_private`, 정수 version·name·bytes·sha256으로
+전달한다. signed URL/자격증명을 상태 원장에 저장하지 않는다. media 어댑터는
+private_input/private_output/same_owner와 실제 확인 evidence를 모두 제공해야 한다.
+fixture 검증 어댑터는 live 경로에 혼용할 수 없다.
+
+```sh
+# 기존 인증 접수기가 만든 request/plan만 입력. 어댑터 설정이 없으면 차단 결과만 반환.
+python3 -B auto-dev-agent/video_cloud_pipeline.py --database /private/handoff.sqlite3 --work-root /private/results < accepted-packet.json
+# Cloud가 비공개 입력 ZIP을 실제 배치한 뒤에만 원격에서 실행:
+python3 -B 영상편집기능/editor/cloud_ffmpeg.py /workspace/input.zip /workspace/output/new-run --task-id ACTUAL_TASK_ID --operation-id ACTUAL_OPERATION_SHA256 --input-sha256 ACTUAL_INPUT_SHA256 --revision 1 --sample-seconds 6
+```
+
+### 필요한 최소 매체 연결 결정
+
+기존 기록의 성공은 소유자 Library 저장까지다. 원격 세션에는 import 도구가 없었고,
+완료된 비공개 입력/출력 경로는 확인되지 않았다. 새 인증·공개 링크·유료 저장소를
+설정하지 않았다. GCS/OIDC를 포함한 기존 승인 저장소 설정 기록도 이번 범위에서
+찾지 못했으므로 무해한 파일 왕복 시험조차 실행하지 않았다.
+
+공식 Cloud 환경 문서는 Advanced → OIDC에서 연결한 신뢰 관계로 짧은 자격증명을
+발급하며 `gcloud`/Cloud Storage의 객체 읽기·업로드(이어올리기 포함)를 지원한다고
+설명한다. 개인 계정 권한은 Cloud identity로 자동 이전되지 않는다.
+[공식 OIDC 지원 범위](https://learn.chatgpt.com/docs/environments/cloud-environments#access-cloud-resources-with-oidc).
+
+사람이 결정할 최소 범위는 **사용할 소유자 비공개 매체 경로, 입력 읽기·출력 쓰기
+범위, Mac과 Cloud의 정상 인가된 접근 방법**이다. 기존 승인·설정이 확인되면 비민감
+파일의 양방향 전송과 거부해야 할 범위를 먼저 시험하고, 이후 실제 원본·자막 샘플을
+같은 권한 안에서 시험한다. 새 OIDC 신뢰·저장소·비용·환경 publish가 필요하면 별도
+명시적 결정이 필요하다. 이 문서는 해당 변경이나 새 Cloud task 생성 승인이 아니다.
+
+### 후속 검증의 의미
+
+실제 Python worker·기존 Store/host 진입점·JSON subprocess 어댑터를 fixture로 연결했다.
+픽셀/Slack 각각 완료·재시작·중복·응답 유실 후 조회·원격 작업 진행·같은 task 후속·정상
+중단 대기·검수 전 회수·잘못된 출력/낡은 revision·어댑터 부재·기존 담당 보존을 검사한다.
+fixture의 MP4 바이트는 실제 영상이 아니며 worker의 media command 실행도 stub이다.
+실제 Mac FFmpeg 실행은0회다. 원본·한글 자막 실물 왕복/Windows/고객 전송/운영 적용은
+여전히 미검증이다. 아래 초기 기록은 이력이며 어댑터 코드 미구현 설명은 위 후속 상태로
+대체한다. 기존 headless 실패1건은 변경 전 c3d851e에서도 동일 누락으로 재현했다.
+
+후속 최종 검사: 원장/실제 host 진입/JSON subprocess/worker control fixture50개,
+기존 Slack uploader 회귀·동결 출력 SHA 검사12개, 소스 export/검증/게시 모의12개 통과.
+strict source239파일·문법·diff 검사 통과. 추가 기존 IDE 회귀69개 중67개 통과,
+영상 지침 누락1개와 예약 조회 idle/blocked 차이1개는 변경 전 c3d851e에서 동일 재현됐다.
+신규 기능 실패를 기존 실패로 숨기거나 검사/가이드를 삭제하지 않았다.
+
 이 코드는 운영 전환 전의 소스 검토용 후보다. 운영 Mac 설정·큐·기존 작업을 변경하지
 않는다. 실제 고객 컷 원격 렌더와 MP4 회수가 검증되지 않아 활성화하면 안 된다.
 

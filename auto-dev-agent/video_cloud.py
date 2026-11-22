@@ -207,10 +207,14 @@ class Ledger:
 
     @staticmethod
     def _library(value):
-        require(all(value.get(k) for k in ('library_file_id', 'file_id', 'name', 'sha256'))
+        identity_ok = (bool(value.get('library_file_id') and value.get('file_id'))
+                       or (value.get('kind')=='private_media' and value.get('access')=='owner_private'
+                           and all(isinstance(value.get(k), str) and value[k] and '://' not in value[k]
+                                   and '?' not in value[k] for k in ('provider_id','object_id','owner_id'))))
+        require(identity_ok and all(value.get(k) for k in ('name', 'sha256'))
                 and type(value.get('version')) is int and value['version'] >= 0
                 and type(value.get('bytes')) is int and value['bytes'] > 0
-                and re.fullmatch('[0-9a-f]{64}', value['sha256']), '검증된 비공개 Library 파일/버전/크기/해시가 필요합니다.')
+                and re.fullmatch('[0-9a-f]{64}', value['sha256']), '검증된 비공개 매체 ID/버전/크기/해시가 필요합니다.')
 
     @staticmethod
     def _mapping(payload):
