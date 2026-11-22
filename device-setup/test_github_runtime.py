@@ -43,4 +43,17 @@ class PinTests(unittest.TestCase):
    with self.assertRaises(ValueError):runtime.validate(ref,SHA)
  def test_manifest_integrity_failure_cannot_be_bypassed_by_matching_sha(self):
   with self.assertRaises(ValueError):runtime.inspect(self.root,REF,SHA,runner=self.fake_run,integrity=lambda p:dict(verified=False))
+ def test_windows_autocrlf_keeps_identical_markdown_json_python_bytes(self):
+  import subprocess
+  from verify_source import ATTRIBUTES
+  seed=self.root/'seed';seed.mkdir();(seed/'.gitattributes').write_text(ATTRIBUTES,encoding='utf-8',newline='\n')
+  data='한글 source\n같은 SHA/같은 bytes\n'.encode('utf-8')
+  for name in ('guide.md','profile.json','worker.py'):(seed/name).write_bytes(data)
+  def git(*args):
+   r=subprocess.run(['git',*args],capture_output=True,text=True,timeout=15)
+   self.assertEqual(r.returncode,0,r.stderr)
+  git('init',str(seed));git('-C',str(seed),'add','.')
+  git('-C',str(seed),'-c','user.name=source-fixture','-c','user.email=fixture@example.invalid','commit','-m','neutral source fixture')
+  copied=self.root/'windows-checkout';git('clone','--no-hardlinks','--config','core.autocrlf=true',str(seed),str(copied))
+  for name in ('guide.md','profile.json','worker.py'):self.assertEqual((copied/name).read_bytes(),data)
 if __name__=='__main__':unittest.main()

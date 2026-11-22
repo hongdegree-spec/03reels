@@ -11,8 +11,8 @@
     },
     {
       "path": "03릴스개발/검증기록.md",
-      "bytes": 8890,
-      "sha256": "5b2165844dcf5208c1254bb2c4005b701a3480ef13326ccc0fe9c9104242e707"
+      "bytes": 9237,
+      "sha256": "a10f56807dc0e0eed7f6ce5c938630e1be6f367d6e9b8ace79829321e20297f3"
     },
     {
       "path": "03릴스개발/통합운영.md",
@@ -896,8 +896,8 @@
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 7678,
-      "sha256": "4f008402615bf90cc0081818bd088961881c6061950de87a2a35a002d4fc0e39"
+      "bytes": 7727,
+      "sha256": "641ca4d3636798fa872bc4458d06e5b20ca00d389a28d0441b0611a79bf3a2e8"
     },
     {
       "path": "device-setup/publish_source.py",
@@ -916,8 +916,8 @@
     },
     {
       "path": "device-setup/test_github_runtime.py",
-      "bytes": 3151,
-      "sha256": "ac855bfb40ff64510db6074f76a658c4e8d7050f84b535ec303869000e43f98b"
+      "bytes": 4105,
+      "sha256": "9cc07f02968b851d9797bfc572ce8711959a0c9da3c90ef860052727b2244b69"
     },
     {
       "path": "device-setup/test_prepare_source.py",
@@ -936,8 +936,8 @@
     },
     {
       "path": "device-setup/verify_source.py",
-      "bytes": 4438,
-      "sha256": "feae051444430bd02a9570cd74c2a09512ac76d2eddde59fbde37b484016fe9f"
+      "bytes": 4445,
+      "sha256": "9b06b5ff9eb4c62c5dc38c47e10c5874c9bff82e1e1f11b0b2b1158d9693829f"
     },
     {
       "path": "device-setup/windows-macos-smoke.workflow.example.yml",

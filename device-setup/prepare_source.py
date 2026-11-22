@@ -125,13 +125,13 @@ def export(root: Path, target: Path) -> dict:
             dest.write_bytes(data)
             records.append({'path': relative.as_posix(), 'bytes': len(data),
                             'sha256': hashlib.sha256(data).hexdigest()})
-        (target / '.gitignore').write_text(IGNORE, encoding='utf-8')
-        (target / '.gitattributes').write_text('* text=auto\n*.sh text eol=lf\n*.py text eol=lf\n', encoding='utf-8')
+        (target / '.gitignore').write_text(IGNORE, encoding='utf-8', newline='\n')
+        (target / '.gitattributes').write_text('* text=auto eol=lf\n*.sh text eol=lf\n*.py text eol=lf\n', encoding='utf-8', newline='\n')
         manifest = {'schema_version': 1, 'scope': 'writing, automation and video editor code; restricted guides and templates excluded',
                     'runtime_configs_included': False, 'customer_run_data_included': False,
                     'files': records}
         (target / 'SOURCE_MANIFEST.json').write_text(
-            json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+            json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
         return {'files': len(records), 'bytes': sum(r['bytes'] for r in records),
                 'target': str(target), 'published': False}
     except BaseException:
