@@ -1,5 +1,46 @@
 # 영상별 Codex Cloud 인계 후보
 
+## 실제 접수 함수 연결 검증 · 2026-11-22 후속
+
+이전 fixture가 앞선 행을 직접 reported로 바꿨던 빈틈을 제거했다. Slack은 기존
+`slack_dev.poll → Store.accept/ack`에서, Pixel은 운영 소스의 기존 `pixel_office.enqueue`
+(변경 없이 포함)에서 시작한다. 새 통합 fixture는 Store 상태·meta를 직접 삽입/변경하지
+않는다. 기존 fair-queue 후속 시험도 직접 reported 변경을 제거했다.
+
+주문 신뢰 경계는 운영자 설정이다. Slack은 `video_execution.orders[원 parent]`의 이미
+알려진 범위를 사용한다. Pixel 새 업무의 synthetic parent를 Slack으로 조회하지 않으며,
+`pixel_orders[최초 request_id] → orders[이미 알려진 주문 키]` 또는 명시적 parent 설정만
+허용한다. 최초 binding을 host meta `video_cloud_order:<parent>`에 고정해 이후 답글은
+같은 범위·파일·로컬 목적지·Cloud 원장을 상속한다. Pixel receipt 매핑으로 부모를 바꿀
+때 scope/asset의 order_id만 실제 synthetic parent로 맞춘다. 원문 JSON/경로/task_id,
+UI의 임의 고객명/제목, 후속 receipt로 새 주문 범위나 기존 Cloud task를 추측하지 않는다.
+최초 승인 매핑이 없는 새 Pixel 업무는 차단한다. 자동 주문 검색/승인 UI를 추가하지 않았다.
+
+영상 route의 `followup_policy: interrupt_and_merge`에서만, 확인된 approver의 접수 완료
+답글까지 같은 부모 queued 원문·발신자·순서를 통합한다. 다른 참여자 원문도 중간에
+포함하지만 봇/미접수/발신자 미확인/미확인 별도 담당 실행은 추정하지 않는다. 앞선
+행은 superseded로 남기며 원격 종료나 업무 완료로 표시하지 않는다. Pipeline이 기존
+원장 task를 read → 필요 시 정상 request_stop → 실제 completed/stopped 재조회한 뒤에만
+followup한다. 동일 원본은 완료 영수증/identity로 재사용한다. 새 답글/중지가 어댑터 응답
+중 접수돼도 이전 revision의 회수·전달과 cancelled 행의 queued 복원을 막는다. Pixel
+나노초 ID는 Decimal로 비교해 현재 Unix timestamp의 REAL 정밀도 손실을 피한다.
+
+Slack 후속은 원 Slack parent에 보고/반환하고, Pixel 후속은 그 접수의 Reports와 receipt에
+보고/반환한다. 알려진 Slack 주문에 Pixel 후속을 접수한 경우도 새 Slack 스레드를 만들지
+않는다. Pixel enqueue는 기존 인증 완료 caller 내부 경계다. 이번 시험은 HTTP/UI의
+세션·접근 제어·office_workspace.submit 전체를 실행한 검증이 아니며 운영 API 설정도
+변경하지 않았다. 기존 Pixel stop_pending 로직만 Store에 재사용했다. 정확한 중지의
+낡은 결과 차단/비재개를 시험했으며 실제 Cloud stop API의 종료를 증명하지 않는다.
+
+최초 세 통합 시험은 수정 전 모두 실패했다. 수정 후 실제 poll/enqueue/advance 함수와
+모의 외부 어댑터로 동일 task 후속·원본 재사용·별도 B 주문 접수·stale revision 차단·
+원격 종료 대기·승인 없는 매핑 차단·혼합 발신자·중지 중 응답·나노초 경계를 검사했다.
+접수11개·공정 순회12개·pipeline21개·원장23개·worker16개 총83개가 통과했다.
+일반 Slack/IDE/headless115개 중112개 통과, 기존과 같은 지침 제외2개/예약 조회 차이1개는
+실패했다. 테스트의 MP4는 fixture 바이트이며 승인된 비공개 매체·실제 촬영본/자막·원격 ASR·
+실제 Cloud 병렬 렌더·고객 반환 검증은 계속 별도다. 운영 Mac/main/Slack/Cloud/권한은
+변경하지 않았다.
+
 ## 독립 영상의 제한된 공정 순회
 
 수정 전 `rows[0]`만 처리해 A가 원격 실행 중·제작 검수 대기·오더 미연결이면 별도 B가
@@ -9,8 +50,8 @@
 host meta에 저장해 재시작·차단·부모 제거 뒤에도 뒤쪽 주문을 검토한다.
 
 같은 부모는 한 번만 방문하고 원래 담당권·접수 미확인·최신 후속 병합 가드를 유지한다.
-기존 interrupt-and-merge가 앞선 지시를 정상 정리한 후 같은 영상 후속은 기존 task에
-보낸다. 한 부모의 미연결/잘못된 설정은 다른 부모를 멈추지 않는다. 기존 실행도 원래
+Cloud 전용 접수 통합기가 본인 후속까지 앞선 queued 지시를 superseded로 보존하고
+같은 영상 후속을 기존 task에 보낸다. superseded는 완료나 원격 종료 확인이 아니다. 한 부모의 미연결/잘못된 설정은 다른 부모를 멈추지 않는다. 기존 실행도 원래
 경로로 관찰하면서 다른 부모의 접수는 진행한다. 결과의 `updates`는 부모별 상태,
 `checked_parents`와 `unvisited_parents`는 이번 순회 범위를 뜻하며 전체 업무 완료 수가 아니다.
 
@@ -58,8 +99,8 @@ fixture 통과를 원본 원격 ASR·조립 성공으로 표현하지 않는다.
 `ide_bridge.advance`의 opt-in 영상 분기 → `video_cloud_pipeline.advance_host`가 기존 Store의
 acked·실제 발신자·원 parent·픽셀 영수증을 확인 → `Pipeline.tick`이 완료 원본·비공개
 입력·원격 작업·출력 회수·원래 반환처를 연결한다. 기존 담당 실행은 원래 `_advance`에서
-관찰하고 담당권을 옮기지 않는다. 새로 접수된 같은 부모 후속이 있으면 기존 Mac의
-interrupt-and-merge가 최신 지시를 합치기 전 낡은 결과 실행/전달을 차단한다.
+관찰하고 담당권을 옮기지 않는다. 새로 접수된 같은 부모 후속은 Cloud 전용 통합 경로가 발신자·원문·순서를 보존하며,
+같은 원격 task의 정상 종료 확인 전 후속 실행과 낡은 결과 전달을 차단한다.
 
 원격 후속은 같은 task의 현재 turn을 조회하고, 살아 있으면 task를 지정한 정상 중단
 요청 후 실제 종료를 재조회한다. 정상 종료 확인 전 followup을 보내지 않는다. 원격

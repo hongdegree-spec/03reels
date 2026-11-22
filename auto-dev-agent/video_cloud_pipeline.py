@@ -5,6 +5,7 @@ is no default network service, credential discovery, cloud creation or local
 media renderer. Uncertain side effects are reconciled by operation ID, not replayed.
 """
 import argparse
+import copy
 from decimal import Decimal, InvalidOperation
 import hashlib
 import json
@@ -365,22 +366,103 @@ def advance_host(store, slack, route, bridge, *, ports=None):
         try:result=_advance_parent(store,slack,route,bridge,row,ports)
         except (ValueError,KeyError,TypeError,OSError):
             result=dict(state='blocked',reason='PARENT_CONFIGURATION_INVALID',headless_started=0)
-        updates.append(dict(parent=parent,instruction=row['ts'],**result))
+        updates.append(dict(parent=parent,instruction=result.get('instruction_ts',row['ts']),**result))
     chosen=next((u for u in updates if u['state']=='reported'),None)
     chosen=chosen or next((u for u in updates if u['state']=='waiting_for_cloud'),updates[0])
     return {**chosen,'updates':updates,'checked_parents':len(updates),
             'unvisited_parents':max(0,len(parents)-len(updates)),'headless_started':0}
 
 
+def order_binding(store, cfg, row):
+    """Freeze a trusted configured order; never resolve paths/task IDs from prose."""
+    key='video_cloud_order:'+row['parent']
+    prior=store.get_meta(key)
+    if prior:return json.loads(prior)
+    origin=store.get_meta('ide_origin:'+row['ts']) or 'slack'
+    if origin=='pixel_owner':
+        # The authenticated Pixel caller supplies only a request receipt. A
+        # trusted operator maps that FIRST receipt to an already known order.
+        # Replies inherit the frozen parent binding, not their own text/receipt.
+        direct=cfg.get('orders',{}).get(row['parent'])
+        require(direct or store.get_meta('ide_origin:'+row['parent'])=='pixel_owner', '픽셀 원 접수 확인이 필요합니다.')
+        receipt=store.get_meta('pixel_receipt:'+row['parent'])
+        name=cfg.get('pixel_orders',{}).get(receipt)
+        template=direct or (cfg.get('orders',{}).get(name) if name else None)
+        if not template:return None
+        binding=copy.deepcopy(template)
+        old=binding['scope']['order_id']
+        binding['scope']['order_id']=row['parent']
+        for asset in binding['plan']['assets']:
+            require(asset['order_id']==old, '기존 주문 원본 범위가 다릅니다.')
+            asset['order_id']=row['parent']
+    else:
+        require(origin=='slack', '지원하지 않는 접수 경로입니다.')
+        binding=copy.deepcopy(cfg.get('orders',{}).get(row['parent']))
+        if not binding:return None
+    require(binding['scope']['order_id']==row['parent'], '기존 주문 부모가 다릅니다.')
+    # Persistent host metadata is an operator boundary, not user message data.
+    with store.db:store.set_meta(key,canonical(binding))
+    return binding
+
+
+def later_instructions(store, row):
+    # Pixel IDs have nanoseconds. REAL/float loses that ordering at current
+    # Unix timestamps and can otherwise let an already accepted reply be missed.
+    return sorted((dict(r) for r in store.db.execute(
+        "SELECT * FROM messages WHERE parent=? AND state IN ('queued','control')",(row['parent'],))
+        if Decimal(r['ts'])>Decimal(row['ts'])),key=lambda r:Decimal(r['ts']))
+
+
+def merge_cloud_replies(store, route, row):
+    """Supersede queued instructions only; Pipeline stops the SAME remote task.
+
+    Queue supersession is not a remote termination receipt or completed work.
+    Never take over a local runner or an uncertain separately assigned reply.
+    """
+    if route.get('followup_policy')!='interrupt_and_merge':return row
+    owner=route['slack'].get('approver_id')
+    replies=[r for r in later_instructions(store,row) if r['state']=='queued']
+    def verified(item):
+        origin=store.get_meta('ide_origin:'+item['ts'])
+        return (store.get_meta('instruction_sender:'+item['ts']) and
+                (not origin or (origin=='pixel_owner' and store.get_meta('pixel_receipt:'+item['ts']))))
+    targets=[r for r in replies if r['acked'] and owner
+             and store.get_meta('instruction_sender:'+r['ts'])==owner and verified(r)]
+    if not targets:return row
+    selected=[r for r in replies if Decimal(r['ts'])<=Decimal(targets[-1]['ts'])]
+    if any(not r['acked'] or not verified(r) or store.get_meta('ide_job:'+r['ts']) for r in selected):return row
+    if store.db.execute("SELECT 1 FROM messages WHERE parent=? AND state IN "
+            "('ide_dispatching','ide_running','ide_result_missing','ide_stalled','control')",(row['parent'],)).fetchone():return row
+    assigned=json.loads(store.get_meta('ide_job:'+row['ts']) or '{}')
+    if assigned and assigned.get('runner')!='video_cloud':return row
+    target=selected[-1]
+    chain=json.loads(store.get_meta('video_cloud_chain:'+row['ts']) or '[]')
+    known={r['ts'] for r in chain}
+    for item in [row]+selected:
+        if item['ts'] not in known:
+            chain.append(dict(ts=item['ts'],text=item['text'],sender=store.get_meta('instruction_sender:'+item['ts']),
+                              origin=store.get_meta('ide_origin:'+item['ts']) or 'slack'))
+    with store.db:
+        store.set_meta('video_cloud_chain:'+target['ts'],canonical(chain))
+        for item in [row]+selected[:-1]:
+            store.set_meta('superseded_by:'+item['ts'],target['ts'])
+            store.db.execute("UPDATE messages SET state='superseded',error=? WHERE ts=? AND state='queued'",
+                             ('영상 Cloud 최신 접수로 통합 · 원격 종료/완료 판정 아님',item['ts']))
+    return target
+
+
 def _advance_parent(store,slack,route,bridge,raw,ports):
     """One parent per visit; preserve its original serial/ownership guards."""
     cfg=route['video_execution']
     row=dict(raw)
-    newer=store.db.execute("SELECT 1 FROM messages WHERE parent=? AND ts<>? AND acked=1 AND state IN ('queued','control') AND CAST(ts AS REAL)>CAST(? AS REAL)",
-                           (row['parent'],row['ts'],row['ts'])).fetchone()
+    binding=order_binding(store,cfg,row)
+    if not binding:
+        newer=any(r['acked'] for r in later_instructions(store,row))
+        return dict(state='blocked',reason='LATEST_ACCEPTED_FOLLOWUP_MUST_BE_MERGED' if newer else 'EXPLICIT_ORDER_BINDING_REQUIRED',headless_started=0)
+    row=merge_cloud_replies(store,route,row)
+    newer=any(r['acked'] for r in later_instructions(store,row))
     if newer:
-        # Existing Mac interrupt-and-merge must reconcile accepted followups
-        # before handing the merged latest row to this entry.
+        # A newer unmerged/assigned/non-owner instruction blocks stale output.
         return dict(state='blocked',reason='LATEST_ACCEPTED_FOLLOWUP_MUST_BE_MERGED',headless_started=0)
     assigned=json.loads(store.get_meta('ide_job:'+row['ts']) or '{}')
     if assigned and assigned.get('runner')!='video_cloud':
@@ -388,8 +470,6 @@ def _advance_parent(store,slack,route,bridge,raw,ports):
     others=store.db.execute("SELECT 1 FROM messages WHERE parent=? AND ts<>? AND state IN ('ide_dispatching','ide_running','ide_result_missing','ide_stalled')",
                             (row['parent'],row['ts'])).fetchone()
     if others:return dict(state='blocked',reason='SAME_PARENT_OWNER_PRESERVED',headless_started=0)
-    binding=cfg.get('orders',{}).get(row['parent'])
-    if not binding:return dict(state='blocked',reason='EXPLICIT_ORDER_BINDING_REQUIRED',headless_started=0)
     # Resolve actual identity from the same existing ingress metadata, never
     # invent a Slack sender or treat a synthetic Pixel parent as a Slack thread.
     row['origin']=store.get_meta('ide_origin:'+row['ts']) or 'slack'
@@ -398,26 +478,38 @@ def _advance_parent(store,slack,route,bridge,raw,ports):
     try:
         request=accepted_request(route,row,scope=binding['scope'],client=binding['client'],subject=binding['subject'],
                   pixel_receipt=store.get_meta('pixel_receipt:'+row['ts']),legacy_state=binding.get('legacy_state'))
+        chain=store.get_meta('video_cloud_chain:'+row['ts'])
+        if chain:request['instruction']=('시간순 원문과 발신자를 보존한 최신 통합 지시입니다. 최신 지시가 취소·축소한 범위를 다시 수행하지 마세요. '
+                    '영향 없는 원본·검증 체크포인트를 재사용하세요. 원격 turn의 종료 확인은 실행기가 별도로 처리합니다.\n'+chain)
     except (ValueError,KeyError):
         return dict(state='blocked',reason='ACCEPTED_IDENTITY_OR_SCOPE_REQUIRED',headless_started=0)
     ledger=Ledger(store.directory/'video-cloud.sqlite3')
     def guard():
         # Recheck accepted ingress before/after external effects, not only at
         # admission. Newly received replies cannot wait behind an old transfer.
-        if store.db.execute("SELECT 1 FROM messages WHERE parent=? AND acked=1 AND state IN ('queued','control') AND CAST(ts AS REAL)>CAST(? AS REAL)",
-                            (row['parent'],row['ts'])).fetchone():
+        current=store.message(row['ts'])
+        if current['state']!='queued' or not current['acked']:
+            raise Blocked('LATEST_INSTRUCTION_CHANGED')
+        if any(r['acked'] for r in later_instructions(store,row)):
             raise Blocked('LATEST_ACCEPTED_FOLLOWUP_MUST_BE_MERGED')
     try:
         result=Pipeline(ledger,ports,store.directory/'video-cloud-files',current_guard=guard).tick(request,binding['plan'])
     finally:
         ledger.close()
+    # An exact stop may have been accepted while an adapter call was in flight.
+    # Never turn the cancelled/superseded row back into a queued continuation.
+    if store.message(row['ts'])['state']!='queued':
+        return dict(state='blocked',reason='QUEUE_INSTRUCTION_CHANGED',instruction_ts=row['ts'],headless_started=0)
     manifest=dict(runner='video_cloud',task_id=result.get('task_id'),source='existing_authenticated_ingress')
     with store.db:store.set_meta('ide_job:'+row['ts'],canonical(manifest))
     key='video-cloud:'+row['ts']+':'+fingerprint(result)
+    if row['origin']=='pixel_owner':
+        from pixel_office import Reports
+        slack=Reports(store,slack)
     bridge.send_public(slack,row,'final_answer' if result['state']=='done' else 'commentary',result['summary'],key)
     # Queue reporting is separate from customer/business DB completion.
     store.change(row['ts'],state='reported' if result['state']=='done' else 'queued',result=canonical(result))
-    return dict(state='reported' if result['state']=='done' else 'waiting_for_cloud',result=result,headless_started=0)
+    return dict(state='reported' if result['state']=='done' else 'waiting_for_cloud',result=result,instruction_ts=row['ts'],headless_started=0)
 
 
 def main():

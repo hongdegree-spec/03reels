@@ -54,6 +54,7 @@ class FixtureAdapters:
             self.tasks[task]=dict(revision=p['revision'],title=p['title'],parent=p['scope']['order_id'])
             receipt.update(task_id=task,title=p['title'],runtime='codexCloud')
         elif kind=='read':receipt.update(task_id=p['task_id'],turn_state='completed')
+        elif kind=='request_stop':receipt.update(task_id=p['task_id'],stop_requested=True)
         elif kind=='followup':
             self.tasks[p['task_id']]['revision']=p['revision']
             receipt.update(task_id=p['task_id'])
@@ -84,7 +85,7 @@ class FairQueueTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name).resolve()
         self.store=Store(self.root/'queue');self.adapter=FixtureAdapters()
         self.ports=Ports(download=self.adapter,media=self.adapter,cloud=self.adapter,returns=self.adapter,fixture=True)
-        self.route=dict(label='영상편집',slack={'channel_id':'C0CDRTGJU1K'},video_execution=dict(mode='cloud_ffmpeg',
+        self.route=dict(label='영상편집',followup_policy='interrupt_and_merge',slack={'channel_id':'C0CDRTGJU1K','approver_id':'fixture-user'},video_execution=dict(mode='cloud_ffmpeg',
             rollout_evidence=dict(actual_source_subtitle_roundtrip=True,reviewed=True,evidence_path='fixture-only'),orders={}))
         self.reports=[]
         self.bridge=SimpleNamespace(eligible_queue=ide_bridge.eligible_queue,
@@ -165,12 +166,10 @@ class FairQueueTests(unittest.TestCase):
         a=self.add(0);self.adapter.modes[a]='running';self.step()
         reply=self.add(1,parent=a);b=self.add(2)
         self.adapter.modes[a]='complete'
-        self.step()  # An unmerged older row may wait, but another parent proceeds.
+        self.step()
         self.assertEqual(self.store.message(b)['state'],'reported')
         self.assertEqual(self.adapter.calls['submit'],2)
-        # Existing interrupt-and-merge resolves the older instruction; this is
-        # a fixture receipt of that host operation, not an automatic merge here.
-        self.store.change(a,state='reported')
+        self.assertEqual(self.store.message(a)['state'],'superseded')
         self.step()
         self.assertEqual(self.store.message(reply)['state'],'reported')
         self.assertEqual(self.adapter.calls['submit'],2)

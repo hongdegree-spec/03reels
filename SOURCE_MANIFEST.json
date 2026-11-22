@@ -26,8 +26,8 @@
     },
     {
       "path": "auto-dev-agent/CLOUD_VIDEO.md",
-      "bytes": 20735,
-      "sha256": "9d3510a2c274c009110b4236ec211c59ead67c1832838f358ca4d86fbff9a10a"
+      "bytes": 24549,
+      "sha256": "7dde3aa0d408f130d0e8ebc615f9fab9184ef0607680877bea3f17ae6ef85754"
     },
     {
       "path": "auto-dev-agent/CLOUD_WINDOWS_PLAN.md",
@@ -180,6 +180,11 @@
       "sha256": "591283bb5aebbdce2f375921d6eb85b3efd2bbdc575ab5d4ea06ce3fa142f525"
     },
     {
+      "path": "auto-dev-agent/pixel_office.py",
+      "bytes": 5358,
+      "sha256": "137b196aaa21c18222f44495ccd73c2ea7487a6ea216cdf7a01411af2773f13f"
+    },
+    {
       "path": "auto-dev-agent/preflight.py",
       "bytes": 3391,
       "sha256": "6574b41f6fcf386d96f7b8d80881b567a7220a7922dea99b330ef4d45ac0da4d"
@@ -191,8 +196,8 @@
     },
     {
       "path": "auto-dev-agent/slack_dev.py",
-      "bytes": 26817,
-      "sha256": "a2e2367f56f0e662f763e62cce243c6b6d58b19c4e84ec17c8482e90ecb38daa"
+      "bytes": 27464,
+      "sha256": "a01a35212852f7cb90f20e41d4294b97516045c550bfb931039c2e115da32729"
     },
     {
       "path": "auto-dev-agent/test_auto_dev_agent.py",
@@ -286,8 +291,13 @@
     },
     {
       "path": "auto-dev-agent/test_video_cloud_fair_queue.py",
-      "bytes": 12388,
-      "sha256": "283f8586558e6e68f1dfdb1e7198a7ffc6b222d88c62425f2c8aeb8280709a9d"
+      "bytes": 12346,
+      "sha256": "787e29dd57d7c6da899b01478ebf53a82e720017c315c2bb7a5e3dbd5c8fc385"
+    },
+    {
+      "path": "auto-dev-agent/test_video_cloud_ingress.py",
+      "bytes": 13887,
+      "sha256": "afad6e68cb7c46e4a4ae361ee109e85b02688db90b4936fe59db03c63a3cb0f5"
     },
     {
       "path": "auto-dev-agent/test_video_cloud_pipeline.py",
@@ -311,8 +321,8 @@
     },
     {
       "path": "auto-dev-agent/video_cloud_pipeline.py",
-      "bytes": 26490,
-      "sha256": "84c7404765266e22a4d9a1e9c4b11d07a4e3f2dd9b7000a688a3760d377fa095"
+      "bytes": 31862,
+      "sha256": "487a34b4cb0b7d58fb4b05d36d00006b9358df4822865535ebbeb9dab363848c"
     },
     {
       "path": "auto-dev-agent/workflow_context.py",
