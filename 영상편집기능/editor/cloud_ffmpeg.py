@@ -5,6 +5,7 @@ the caller's authenticated task adapter; Linux alone is not Cloud attestation.
 """
 import argparse
 from html.parser import HTMLParser
+import importlib.util
 import hashlib
 import json
 import math
@@ -127,6 +128,82 @@ def native_plan(bundle, *, sample_seconds=None):
                 full_project_frames=total)
 
 
+def guide_cues(bundle, output, plan):
+    """Use [0, actual frames/fps) for a shortened sample; preserve full input."""
+    name='run/sfx-cues.json'
+    source=bundle/name
+    if not source.exists():
+        return None  # Missing is not an explicit empty list; existing checker blocks it.
+    check(name in plan['pins'], 'UNPINNED_SFX_CUES')
+    source=inside(bundle,name)
+    check(identity(source)==plan['pins'][name]['identity'], 'SFX_CUES_CHANGED')
+    if plan['frames']==plan['full_project_frames']:
+        return source
+    cues=json.loads(source.read_text())
+    # Reuse all existing cue validation, including malformed cues outside the
+    # sample; never turn invalid input into an apparently valid empty list.
+    spec=importlib.util.spec_from_file_location('cloud_guide_cue_validation',Path(__file__).with_name('guide_check.py'))
+    checker=importlib.util.module_from_spec(spec);spec.loader.exec_module(checker)
+    checker.validate_cues(cues)
+    # No epsilon or rounding: an event at exactly frames/fps is outside.
+    # Use the same division as the rendered timeline, including fractional fps times.
+    end=plan['frames']/plan['fps']
+    scoped=[c for c in cues if c['t']<end]
+    dest=output/'sample-sfx-cues.json'
+    dest.write_text(json.dumps(scoped,ensure_ascii=False,allow_nan=False,indent=2)+'\n')
+    return dest
+
+
+def audit_guide(bundle, output, plan, commands, binding):
+    """Persist both successful and failed structured checker output before raising."""
+    report_path=output/'automatic-guide.json'
+    status_path=output/'automatic-guide-status.json'
+    status=dict(schema_version=1,stage='automatic_guide',decision='failed',**binding,
+                frames=plan['frames'],fps=plan['fps'],interval='[0, frames/fps)',
+                full_project_frames=plan['full_project_frames'],exit_code=None,command_executed=False)
+    def save_status():
+        status_path.write_text(json.dumps(status,ensure_ascii=False,allow_nan=False,indent=2)+'\n')
+    try:
+        cue_path=guide_cues(bundle,output,plan)
+    except (ValueError,OSError) as exc:
+        report_path.write_text(json.dumps(dict(error=str(exc),stage='sfx_cues',**binding),ensure_ascii=False)+'\n')
+        status['code']='SFX_CUE_INPUT_INVALID';save_status()
+        raise
+    guide=Path(__file__).with_name('guide_check.py')
+    check(guide.is_file(), 'EXISTING_GUIDE_CHECK_MISSING')
+    args=[sys.executable,'-B',str(guide),str(output/'review.mp4')]
+    if cue_path is not None:args+=['--sfx-cues',str(cue_path)]
+    status['cue_input']=(dict(path=str(cue_path),sha256=digest(cue_path),
+                              scope='full' if cue_path==bundle/'run/sfx-cues.json' else 'sample')
+                         if cue_path is not None else None)
+    try:
+        result=subprocess.run(args,capture_output=True,timeout=900)
+    except (subprocess.TimeoutExpired,OSError) as exc:
+        report_path.write_text(json.dumps(dict(error='GUIDE_EXECUTION_FAILED',kind=type(exc).__name__)))
+        status['code']='GUIDE_EXECUTION_FAILED';save_status()
+        commands.append(dict(argv=args,exit_code=None))
+        raise ValueError('GUIDE_EXECUTION_FAILED') from exc
+    commands.append(dict(argv=args,exit_code=result.returncode))
+    status.update(exit_code=result.returncode,command_executed=True)
+    (output/'automatic-guide.stdout.log').write_bytes(result.stdout)
+    (output/'automatic-guide.stderr.log').write_bytes(result.stderr)
+    try:
+        report=json.loads(result.stdout)
+        check(isinstance(report,dict), 'GUIDE_RESPONSE_NOT_STRUCTURED')
+    except (ValueError,UnicodeError):
+        report_path.write_text(json.dumps(dict(error='GUIDE_RESPONSE_NOT_STRUCTURED',exit_code=result.returncode)))
+        status['code']='GUIDE_RESPONSE_NOT_STRUCTURED';save_status()
+        raise ValueError('GUIDE_RESPONSE_NOT_STRUCTURED') from None
+    # Preserve exit 2 pass:false and exit 1 {error:...} exactly as emitted.
+    report_path.write_bytes(result.stdout)
+    passed=result.returncode==0 and report.get('pass') is True
+    status.update(decision='passed' if passed else 'failed',report_sha256=digest(report_path))
+    if not passed:status['code']='GUIDE_CHECK_FAILED'
+    save_status()
+    check(passed,'GUIDE_CHECK_FAILED')
+    return dict(report=report_path.name,sha256=status['report_sha256'],cue_input=status['cue_input'])
+
+
 def run(archive, output, *, task_id, operation_id, input_sha256, revision, sample_seconds=None):
     # Enforced before any binary discovery or process creation. There is no CLI override.
     check(sys.platform == 'linux', 'CLOUD_LINUX_REQUIRED_NO_LOCAL_RENDER')
@@ -204,13 +281,8 @@ def run(archive, output, *, task_id, operation_id, input_sha256, revision, sampl
           and abs(float(pr['format']['duration'])-plan['frames']/30)<=1/30+1e-6, 'OUTPUT_PROBE')
     execute([ff,'-v','error','-xerror','-i',str(mp4),'-f','null','-'])
     # Reuse the existing audio/silence/SFX checker; this does not certify visual/listening/ASR.
-    guide=Path(__file__).with_name('guide_check.py')
-    check(guide.is_file(), 'EXISTING_GUIDE_CHECK_MISSING')
-    guide_args=[sys.executable,'-B',str(guide),str(mp4)]
-    if (bundle/'run/sfx-cues.json').is_file():
-        guide_args+=['--sfx-cues',str(bundle/'run/sfx-cues.json')]
-    guide_out=execute(guide_args)
-    (output/'automatic-guide.json').write_bytes(guide_out)
+    automatic_guide=audit_guide(bundle,output,plan,commands,dict(task_id=task_id,operation_id=operation_id,
+                               revision=revision,input_sha256=input_sha256))
     for name,pin in plan['pins'].items():
         check(identity(inside(bundle,name))==pin['identity'], 'INPUT_CHANGED_DURING_RENDER')
     receipt=dict(schema_version=1,task_id=task_id,operation_id=operation_id,engine='ffmpeg',revision=revision,
@@ -219,6 +291,7 @@ def run(archive, output, *, task_id, operation_id, input_sha256, revision, sampl
                  input_manifest_sha256=digest(bundle/'manifest.json'),source_binding_sha256=plan['source_binding_sha256'],
                  output=dict(name=mp4.name,bytes=mp4.stat().st_size,sha256=digest(mp4)),frames=plan['frames'],
                  duration=plan['frames']/30,automatic_checks='passed',decision='needs_review',
+                 automatic_guide=automatic_guide,
                  missing_reviews=['visual','sync','whole_audio_asr','listening'],hyperframes_count=0)
     (output/'worker-receipt.json').write_text(json.dumps(receipt,ensure_ascii=False,indent=2)+'\n')
     return receipt

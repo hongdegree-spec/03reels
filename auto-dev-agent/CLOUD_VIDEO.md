@@ -1,5 +1,24 @@
 # 영상별 Codex Cloud 인계 후보
 
+## 샘플 SFX 검수 경계·실패 보고서 수정
+
+짧은 샘플은 실제 출력 `frames/fps`를 종료 시각으로 삼아 `[0, frames/fps)`의 큐만
+`sample-sfx-cues.json`에 파생한다. 종료 시각과 같은 cue는 제외하며, epsilon/프레임
+반올림으로 경계를 넓히지 않는다. 유효한 큐가 모두 샘플 밖이면 명시적 `[]`다.
+전체 렌더(전체 길이와 같은 명시적 sample 포함)는 원본 큐 파일을 그대로 검사한다.
+원본 누락을 빈 큐로 대체하지 않으며 기존 guide_check의 미검수 차단을 유지한다.
+
+큐가 ZIP에 존재하더라도 manifest에 고정된 크기·SHA/identity가 없으면 사용하지 않는다.
+파생 큐도 기존 validate_cues 검증을 거쳐 저장하고, 검사에 사용한 범위·큐 SHA를
+`automatic-guide-status.json`에 남긴다. `automatic-guide.json`에는 checker 종료2의
+`pass:false`와 종료1의 구조화 오류를 그대로 보존한다. 실패 시 stderr/exit code와
+실패 상태도 저장하고 worker 성공 영수증과 고객 반환을 만들지 않는다.
+
+이 worker 검증은 **이미 준비된 컷·PNG 자막·mix 패키지를 소비하는 검증**이다. 원본
+촬영본을 원격에서 ASR하고 테이크를 선정해 조립하는 검증과 서로 다르며, 준비 패키지
+fixture 통과를 원본 원격 ASR·조립 성공으로 표현하지 않는다. 이번 수정도 실제 고객
+렌더·매체 왕복·운영 적용은 수행하지 않았다.
+
 ## 2026-11-22 후속 구현 · 같은 PR 검토 변경
 
 상태 원장에 실제 호스트/worker 진입점과 JSON 어댑터 호출 경로를 연결했다. 운영 설정은

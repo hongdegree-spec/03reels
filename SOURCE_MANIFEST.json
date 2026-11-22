@@ -26,8 +26,8 @@
     },
     {
       "path": "auto-dev-agent/CLOUD_VIDEO.md",
-      "bytes": 17001,
-      "sha256": "c3fa9162844d0d62d5ea86355ac2acd61c2c5710d3a10d12d0eca7a997754a83"
+      "bytes": 18498,
+      "sha256": "93c82372d9f1ccf8160740b9f3b8ab3f50cbc84b9f2c3305adebd8cf47708e0d"
     },
     {
       "path": "auto-dev-agent/CLOUD_WINDOWS_PLAN.md",
@@ -216,8 +216,8 @@
     },
     {
       "path": "auto-dev-agent/test_cloud_ffmpeg_worker.py",
-      "bytes": 7111,
-      "sha256": "9829d6775193eb6a2173eca17e90c90785cb36e457ad2b775c00cca9706b8040"
+      "bytes": 15531,
+      "sha256": "672ca4fdf22e308c665e4ddee9b56cd2afac95b7558790e0554bcb6dc181c379"
     },
     {
       "path": "auto-dev-agent/test_codex_task.py",
@@ -1036,8 +1036,8 @@
     },
     {
       "path": "영상편집기능/editor/cloud_ffmpeg.py",
-      "bytes": 13051,
-      "sha256": "7eaba31663ce846534df0f116b2db5cff37a68a7d6a5489166d69dd2790c15fe"
+      "bytes": 17265,
+      "sha256": "41f82f3c84ef2835f9930ed3842ca70b329d783b493dee0f0bec14eaa6318a64"
     },
     {
       "path": "영상편집기능/editor/compare.mjs",
