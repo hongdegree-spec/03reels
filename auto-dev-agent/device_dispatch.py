@@ -217,6 +217,13 @@ class Ledger:
                 elif row['state'] in LIVE:
                     reservations.append(j)
             workers = {r['device']: json.loads(r['info']) for r in db.execute('SELECT * FROM workers')}
+            if db.execute("SELECT 1 FROM metadata WHERE key='connection_first_required' AND value='1'").fetchone():
+                for device in self.registry:
+                    workers.setdefault(device,{'device':device,'ready':False,'observed_at':0,'capabilities':[],
+                        'accounts':[],'files':[],'customer_scopes':[],'tools':[],'screen_state':'unknown',
+                        'background_slots':self.policy['default_background_slots'],
+                        'background_weight_limit':self.policy['default_background_weight_limit']})
+                for worker in workers.values():worker['connection_first']=True
             snapshot = dict(ownership_verified=True, workers=workers, jobs=jobs, reservations=reservations,
                             bindings=dict(db.execute('SELECT thread,device FROM bindings')),
                             blocked_threads=list(blocked_threads))
@@ -316,12 +323,16 @@ class Ledger:
                 waiting = True
         return not waiting
 
-    def drive(self, adapter, blocked_threads=()):
+    def drive(self, adapter, blocked_threads=(), admission_guard=None):
         """adapter is an installed trusted object, never selected by a message.
 
         lookup must use operation IDs. No response is 'unknown', not 'not started'.
         Once an intent has been stored, submit is never repeated, even after crash.
         """
+        with self.db() as db:
+            required=db.execute("SELECT 1 FROM metadata WHERE key='connection_first_required' AND value='1'").fetchone()
+        if required and admission_guard is None:
+            raise ValueError('Connection-first admission guard required')
         pending = self.pending()
         pending.sort(key=lambda row: (
             -(json.loads(row['payload'])['priority'] + max(0, self.clock() - json.loads(row['payload'])['received_at']) / self.policy['aging_seconds']),
@@ -332,6 +343,11 @@ class Ledger:
             job = json.loads(row['payload'])
             if job['thread'] in blocked_threads and not row['sent']:
                 continue
+            if admission_guard is not None:
+                allowed,reason=admission_guard(row,job)
+                if not allowed:
+                    with self.db() as db:db.execute('UPDATE jobs SET reason=? WHERE id=?',(raw({'reason':reason}),row['id']))
+                    continue
             device = row['device']
             identity = self.registry[device]['identity']
             try:

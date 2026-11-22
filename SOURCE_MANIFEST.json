@@ -40,6 +40,11 @@
       "sha256": "bec3033c2b47de7b6e89e5234f0ea823527fedc01f18fe3e09694473e2ad9ba4"
     },
     {
+      "path": "auto-dev-agent/CONNECTION_FIRST_SPM_PREP.md",
+      "bytes": 13543,
+      "sha256": "c66f6c9af5a88acd4432933f241e4b00a5ed293e3e1c5be8d75216ce408f6c2e"
+    },
+    {
       "path": "auto-dev-agent/PC_DIRECT.md",
       "bytes": 679,
       "sha256": "f07d070e9b88bb0663acf84394559797026419fc2d8db8838b8464e237868f10"
@@ -110,9 +115,19 @@
       "sha256": "32ab9b53ae7cd3d3b466b5ad4b1c795bbfaaa0bd190aef3d8b133afe4ed2830b"
     },
     {
+      "path": "auto-dev-agent/cloud_cli_preflight.py",
+      "bytes": 2942,
+      "sha256": "71cfabba789ef29527ed9afb4c8e49cef0d12cafb040f33b564fe7e5e745364a"
+    },
+    {
       "path": "auto-dev-agent/codex_task.py",
       "bytes": 10888,
       "sha256": "138857af124468302dc84cf9af9075fa7fd82b5c70bc82caa5bf1ad02caeb6c3"
+    },
+    {
+      "path": "auto-dev-agent/connection_first.py",
+      "bytes": 11707,
+      "sha256": "97eb94b98921adb25f759ae33b9398ab4ee583ca12f59a7e01054a9c4b2e6787"
     },
     {
       "path": "auto-dev-agent/desktop_app_control.py",
@@ -121,13 +136,13 @@
     },
     {
       "path": "auto-dev-agent/device_assignment.py",
-      "bytes": 6377,
-      "sha256": "2268b8666f0e4cc6ba3ccd7c9e1bd958b4c968ae2dc63eb4ba4a3b61a6c9536f"
+      "bytes": 7179,
+      "sha256": "9a98dd3797dba18d4748e43b3714150cb904e5375fbdce3ee6faf77d5eb2214d"
     },
     {
       "path": "auto-dev-agent/device_dispatch.py",
-      "bytes": 27368,
-      "sha256": "761f6f3499d31dee3c0408f2f8cdae6f73bc0c69f6cd96f7cd8d8203a426ed46"
+      "bytes": 28593,
+      "sha256": "62e7c6e716d7ccf85fa8dfb6b09a4e90a08a7e8ce288473d12d725285d415478"
     },
     {
       "path": "auto-dev-agent/device_ingress.py",
@@ -183,6 +198,11 @@
       "path": "auto-dev-agent/ide_panels.py",
       "bytes": 2838,
       "sha256": "76513639dfb244b6a703e666e19ecfd3a19cb97e9a677585dc5cc0e65d8fb442"
+    },
+    {
+      "path": "auto-dev-agent/isolated_slack_trial.py",
+      "bytes": 18422,
+      "sha256": "4bf60b0d583dddf69c15258cd326cc7f3c6816b174678b4efe9387b2be3337a5"
     },
     {
       "path": "auto-dev-agent/notion_client.py",
@@ -250,6 +270,11 @@
       "sha256": "0abe8bc434297565012513b8033b1e18daf7d181b719b9da2f8d9dba1a5046a1"
     },
     {
+      "path": "auto-dev-agent/test_cloud_cli_preflight.py",
+      "bytes": 1584,
+      "sha256": "681d165010658dabeb87a7a01d5acc99ae1f0ffc85199899a097412a28959e0c"
+    },
+    {
       "path": "auto-dev-agent/test_cloud_ffmpeg_worker.py",
       "bytes": 15531,
       "sha256": "672ca4fdf22e308c665e4ddee9b56cd2afac95b7558790e0554bcb6dc181c379"
@@ -258,6 +283,11 @@
       "path": "auto-dev-agent/test_codex_task.py",
       "bytes": 5004,
       "sha256": "0aed6ccfa731d515c803146bf1abfc572f0bdcf5355a9887810c2fe89e645710"
+    },
+    {
+      "path": "auto-dev-agent/test_connection_first.py",
+      "bytes": 12649,
+      "sha256": "f4e078fcd043674d8832288ed8fe6082626ed1b18afbaeaf7ad201c8b684949b"
     },
     {
       "path": "auto-dev-agent/test_desktop_app_control.py",
@@ -298,6 +328,11 @@
       "path": "auto-dev-agent/test_ide_panels.py",
       "bytes": 1305,
       "sha256": "be93ea061a982bfc4fdf8dd2ef36257647a26d0f2a9db93d35b1fbeb01ed3456"
+    },
+    {
+      "path": "auto-dev-agent/test_isolated_slack_trial.py",
+      "bytes": 13868,
+      "sha256": "8cb492add052ab9aeed134a7cf815ee8ba4e1043d3990415f3a520662d0ab799"
     },
     {
       "path": "auto-dev-agent/test_legacy_runner_support.py",
@@ -376,8 +411,8 @@
     },
     {
       "path": "auto-dev-agent/video_cloud_pipeline.py",
-      "bytes": 33408,
-      "sha256": "111ad9d77ed9d52fcadecb3943bde90198d1e4e852f99082c32ab2c3d3349eae"
+      "bytes": 35935,
+      "sha256": "8840c1c06452a6267714fb701cb9176c071f2c409fb4777c0e3bb211cb90dc51"
     },
     {
       "path": "auto-dev-agent/video_device_integration.py",
@@ -730,14 +765,19 @@
       "sha256": "ac6864a721f2afe798543898989e9e41d3729f441fa5d1e0c0109c8de64cb322"
     },
     {
+      "path": "device-setup/isolated-slack-trial.example.json",
+      "bytes": 1334,
+      "sha256": "f08362e538339fc8d74c77dfc1089e6cc52af88e71c46de28fca7b418050bfea"
+    },
+    {
       "path": "device-setup/pc-slack-app-manifest.json",
       "bytes": 539,
       "sha256": "3c3018036efdff40e4815ab7d1b2c16dd642dca8711594855ab47ad76c27be8c"
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 7208,
-      "sha256": "a479b99b9f98fb5f345b63a8aba22aa13e8bafab1b0a478e928fe93ce6a71600"
+      "bytes": 7298,
+      "sha256": "1c8b6827ef7072a0b3025c4b9e8456586d8c75c7afc4a762b99b4f42fae8fcd1"
     },
     {
       "path": "device-setup/publish_source.py",

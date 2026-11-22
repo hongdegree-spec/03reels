@@ -52,9 +52,16 @@ def reasons(job, w, reservations, p, now):
     if not w:
         return ['heartbeat_missing']
     errors = []
+    if w.get('connection_first'):
+        if not w.get('connected') or now>w.get('auth_expires_at',0):
+            errors.append('connection_or_fresh_auth_missing')
+        if not w.get('inventory_verified'):
+            errors.append('cached_tool_access_inventory_unverified')
+        if now>w.get('runtime_expires_at',0):
+            errors.append('realtime_runtime_stale')
     if not w.get('ready') or not 0 <= now - w['observed_at'] <= p['availability_max_age_seconds']:
         errors.append('heartbeat_stale_or_not_ready')
-    for field in ('capabilities', 'accounts', 'files', 'customer_scopes'):
+    for field in ('capabilities', 'accounts', 'files', 'customer_scopes', 'tools'):
         if set(job.get(field, [])) - set(w.get(field, [])):
             errors.append('missing_' + field)
     if w.get('disk_free_gib', 0) < p['disk_min_gib']:
@@ -113,13 +120,18 @@ def plan(snapshot, policy=None, now=None):
                 else:
                     usable.append(device)
             if usable:
+                d['candidate_scores'] = {}
                 def score(device):
                     w = workers[device]
                     u = usage(w, reserved)
                     light = (.25 * min(w['load_ratio'], 1)
                              + .25 * min(w.get('ram_ratio', 0), 1)
                              + .25 * min(p['disk_min_gib'] / max(w['disk_free_gib'], 1), 1))
-                    return (u['total_weight'] + w.get('queued_weight', 0) + .25 * u['active'] + light, device)
+                    total=u['total_weight'] + w.get('queued_weight', 0) + .25 * u['active'] + light
+                    d['candidate_scores'][device]={'total':total,'active_jobs':u['active'],'active_weight':u['total_weight'],
+                        'queued_weight':w.get('queued_weight',0),'resource_adjustment':light,
+                        'load_ratio':w['load_ratio'],'ram_ratio':w.get('ram_ratio',0),'disk_free_gib':w['disk_free_gib']}
+                    return (total, device)
                 device = min(usable, key=score)
                 d.update(state='proposed', device=device, reason='explicit' if pin else 'thread_context' if owner else 'weighted_load_then_device_id')
                 reserved.append({**j, 'device': device})

@@ -1,0 +1,54 @@
+{
+  "mode": "preparation",
+  "trial_id": "00000000000000000000000000000000",
+  "nonce": "00000000000000000000000000000000",
+  "team_id": "UNVERIFIED_TEST_TEAM",
+  "channel_id": "UNVERIFIED_TEST_CHANNEL",
+  "bot_id": "UNVERIFIED_EXISTING_BOT",
+  "bot_user_id": "UNVERIFIED_EXISTING_BOT_USER",
+  "source_folder_id": "APPROVED_SOURCE_FOLDER_REQUIRED",
+  "cloud_title": "격리 영상 한글 자막·원음 짧은 검증",
+  "approved_control_ts": null,
+  "parent_release": {
+    "approved": false,
+    "approved_by": null,
+    "evidence": null
+  },
+  "bot_auth": {
+    "verified": false,
+    "observed_at": 0
+  },
+  "consumer_exclusion": {
+    "mac": {
+      "verified": false,
+      "mode": null,
+      "evidence": null
+    },
+    "pc": {
+      "verified": false,
+      "mode": null,
+      "evidence": null
+    }
+  },
+  "official_cloud_cli": {
+    "login_verified": false,
+    "observed_at": 0,
+    "environment_id": null,
+    "observed_environment_ids": [],
+    "evidence_source": null,
+    "approved_target": false
+  },
+  "interfaces": {
+    "same_task_followup": false,
+    "input_materialization": false,
+    "output_receipts": false,
+    "return_attachment": false
+  },
+  "prior_sample_exclusion": {
+    "verified": false,
+    "task_ids": [],
+    "sha256": [],
+    "artifact_ids": []
+  },
+  "pc_download_profile_verified": false
+}

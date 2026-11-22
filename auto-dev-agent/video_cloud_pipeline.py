@@ -22,15 +22,21 @@ class Blocked(RuntimeError):
         super().__init__(code)
 
 
-def accepted_request(route, row, *, scope, client, subject, pixel_receipt=None, legacy_state=None):
+def accepted_request(route, row, *, scope, client, subject, pixel_receipt=None, legacy_state=None, isolated_admission=None):
     """Called after existing ingress authentication/admission, never on raw web input."""
-    require(route['label']=='영상편집' and route['slack']['channel_id']=='C0CDRTGJU1K', '영상 route가 아닙니다.')
+    if isolated_admission is not None:
+        from isolated_slack_trial import TrialInbox
+        require(isinstance(isolated_admission,TrialInbox), '격리 시험 접수 증명이 필요합니다.')
+        isolated_admission.validate_admission(route,row)
+    else:
+        require(route['label']=='영상편집' and route['slack']['channel_id']=='C0CDRTGJU1K', '영상 route가 아닙니다.')
     require(row.get('acked') and row.get('sender_id') and row.get('accepted_evidence'), '기존 접수 확인이 필요합니다.')
     require(scope['order_id']==row['parent'], '기존 오더 부모가 다릅니다.')
     if row.get('origin')=='pixel_owner':
         destination=dict(type='pixel',parent=row['parent'],receipt=pixel_receipt)
     else:
-        require(row.get('origin') in (None,'slack'), '지원하지 않는 입력 경로입니다.')
+        require(row.get('origin') in (None,'slack') or
+                isolated_admission is not None and row.get('origin')=='isolated_bot_control', '지원하지 않는 입력 경로입니다.')
         destination=dict(type='slack',channel=route['slack']['channel_id'],parent=row['parent'])
     return dict(event_id=route['slack']['channel_id']+':'+row['ts'],scope=scope,client=client,subject=subject,
                 instruction=row['text'],destination=destination,authenticated=True,sender_id=row['sender_id'],
@@ -47,8 +53,9 @@ class Ports:
         self.adapters=dict(download=download,media=media,cloud=cloud,returns=returns)
         self.fixture=fixture
 
-    def preflight(self):
+    def preflight(self, *, skip_download=False):
         for name,adapter in self.adapters.items():
+            if skip_download and name=='download':continue
             if adapter is None:
                 raise Blocked('ADAPTER_UNCONFIGURED_'+name.upper())
             caps=adapter.capabilities()
@@ -215,31 +222,64 @@ class Pipeline:
             require(receipt.get('operation_id')==key, '이전 실행 영수증 ID가 다릅니다.')
             self.ledger.acknowledge(action['id'],receipt)
 
+    def _existing_task_input(self,video,plan):
+        """An acknowledged Cloud input survives local-device offline/file loss.
+
+        Only unchanged trusted source/project plans may reuse it. A raw task ID
+        or old output cannot establish this link; confirmed submit/followup and
+        its exact task receipt are required. This never creates a task.
+        """
+        if not video['task']:return None
+        actions=self.ledger.db.execute("SELECT * FROM actions WHERE video=? AND status='confirmed' AND kind IN ('submit','followup') ORDER BY revision DESC",(video['id'],))
+        for action in actions:
+            payload=json.loads(action['payload']);receipt=json.loads(action['receipt'])
+            if receipt.get('task_id')!=video['task'] or not receipt.get('confirmed') or not receipt.get('evidence'):
+                continue
+            previous=self.ledger.db.execute('SELECT plan FROM cloud_plans WHERE video=? AND revision=?',(video['id'],action['revision'])).fetchone()
+            if not previous:continue
+            old=json.loads(previous[0])
+            if old.get('environment_id')!=plan.get('environment_id'):
+                raise Blocked('EXISTING_TASK_ENVIRONMENT_CHANGED')
+            if any(canonical(old.get(k))!=canonical(plan.get(k)) for k in ('assets','project')):
+                return None
+            reference=payload.get('input')
+            if reference:
+                self.ledger._library(reference)
+                return reference
+        return None
+
     def tick(self,request,plan):
         """A bounded tick. Remote running => continue; no blocking poll loop."""
         try:
+            require(isinstance(plan,dict), '정확한 매체/편집 계획이 필요합니다.')
             intake=self.ledger.intake(**request)
             vid,rev=intake['video_id'],intake['revision']
             self._current(vid,rev)
             with self.ledger.transaction():
                 prior=self.ledger.db.execute('SELECT plan FROM cloud_plans WHERE video=? AND revision=?',(vid,rev)).fetchone()
-                require(prior is None or prior[0]==canonical(plan), '동일 지시의 매체/편집 계획 충돌입니다.')
-                self.ledger.db.execute('INSERT OR IGNORE INTO cloud_plans VALUES(?,?,?)',(vid,rev,canonical(plan)))
-            self.ports.preflight()
+                stable=lambda value:{k:v for k,v in value.items() if k!='devices'}
+                require(prior is None or canonical(stable(json.loads(prior[0])))==canonical(stable(plan)), '동일 지시의 매체/편집 계획 충돌입니다.')
+                self.ledger.db.execute('INSERT OR IGNORE INTO cloud_plans VALUES(?,?,?)',(vid,rev,canonical(stable(plan))))
+            cached=self._existing_task_input(self._current(vid,rev),plan)
+            self.ports.preflight(skip_download=cached is not None)
             self._reconcile_older_actions(vid,rev)
-            device=select_downloader(plan['devices'])
-            if not device:
-                raise Blocked('VERIFIED_DOWNLOAD_DEVICE_UNAVAILABLE')
-            require(plan['assets'], '정확한 원본 매핑이 필요합니다.')
-            assets=[]
-            # Stage ordering is durable: a single pending browser/dialog claim
-            # blocks other downloads; completed originals are reused by identity.
-            for mapping in plan['assets']:
-                require(mapping['device_id']==device, '검증된 다운로드 담당 기기가 다릅니다.')
-                assets.append(self._record_action(vid,'download',mapping,'download','download',revision=rev))
-            published=self.effect('media','publish_inputs',dict(scope=request['scope'],assets=assets,
-                project=plan['project'],owner_id=self.ports.get('media').capabilities()['owner_id']),video_id=vid,revision=rev,shared=True)
-            reference=published['input']
+            cached=self._existing_task_input(self._current(vid,rev),plan)
+            if cached is not None:
+                reference=cached
+            else:
+                device=select_downloader(plan['devices'])
+                if not device:
+                    raise Blocked('VERIFIED_DOWNLOAD_DEVICE_UNAVAILABLE')
+                require(plan['assets'], '정확한 원본 매핑이 필요합니다.')
+                assets=[]
+                # Stage ordering is durable: a single pending browser/dialog claim
+                # blocks other downloads; completed originals are reused by identity.
+                for mapping in plan['assets']:
+                    require(mapping['device_id']==device, '검증된 다운로드 담당 기기가 다릅니다.')
+                    assets.append(self._record_action(vid,'download',mapping,'download','download',revision=rev))
+                published=self.effect('media','publish_inputs',dict(scope=request['scope'],assets=assets,
+                    project=plan['project'],owner_id=self.ports.get('media').capabilities()['owner_id']),video_id=vid,revision=rev,shared=True)
+                reference=published['input']
             self.ledger._library(reference)
             if reference.get('kind')=='private_media':
                 require(reference['owner_id']==self.ports.get('media').capabilities()['owner_id'], '입력 매체 소유자가 다릅니다.')
