@@ -1,5 +1,94 @@
 # 영상별 Codex Cloud 인계 후보
 
+## 비공개 My Drive 출력 최소 경로 · 수동 실물 검증과 무인 연결 구분
+
+상위 작업이 실제 Codex Default Cloud에서 앱 첨부 입력과 원격 FFmpeg 실행을 확인했다.
+합성 결과에 이어 SPM 실촬영3.313초·한글 자막 결과 MP4 **2,081,336바이트**도 이미 연결된
+개인 Google Drive의 공유되지 않은 소유자 전용 위치로 올리고, 독립 재조회·다운로드의
+SHA-256 일치를 확인해 사용자에게 링크를 전달했다고 보고했다. 이 개발 작업은 그
+본문/영상/파일ID/고객 폴더를 조회·다운로드·업로드하지 않았다. 이는 **앱에서 수동 첨부와
+후속 업로드로 검증한 비공개 실물 왕복**이며, PR 자동 연동·원본 전체 자동 다운로드·
+Slack/Pixel 자동 반환·Mac 운영 설치 성공의 증거가 아니다. 아래 mock 시험과도 구분한다.
+
+기존 private_media 계약은 공급자/객체/소유자 식별과 바이트 해시를 담지만, Drive의
+실제 ACL/정확한 연결/부모/파일 버전을 조회하거나 업로드 응답 유실을 원격에서 찾는
+구현은 없었다. `video_drive_output.PrivateDriveOutputs`와 `DriveMediaAdapter`를 추가했다.
+새 서비스/권한/로그인/기본 대상은 만들지 않는다. 아직 실제 provider bridge를 설정하거나
+호출하지 않았으며, code의 callback·JSON 동사는 내부 계약이지 새 공개 OpenAI API가 아니다.
+
+### 명시적 기존 공급자·대상과 차단 기준
+
+등록된 기존 Google Drive 연결의 정확한 connection_id, 실제 owner permissionId, 실제
+My Drive root file ID, 승인된 Cloud environment ID와 기존 승인 근거를 **신뢰한 설정**에서
+공급해야 한다. provider_id는 google_drive, parent_id는 그 root_id와 같아야 한다.
+고객/공유 폴더·메시지 속 경로·이름·URL·root 별칭으로 대상을 추정하지 않는다. 실제 값은
+이 저장소에 쓰지 않았으며 기본값도 없다. App 연결 인증을 CLI에 복사하거나 토큰/쿠키를
+추출하지 않는다. fixture provider/Cloud 증거는 live 모드와 섞을 수 없다.
+
+provider의 현재 인증된 identity와 task verifier를 조회해 환경/task/revision/입력 SHA/
+출력 SHA·바이트를 결합한다. Linux 문자열이나 runtime 자기신고만으로 Cloud라고 승인하지
+않는다. 등록된 verifier가 실제 공식 task/environment 조회와 기존 worker 실행 근거를
+확인해야 한다. 공급자 identity와 verifier 자체는 신뢰 경계이며 이 클래스가 인증 서비스나
+OS 격리를 새로 구현한 것은 아니다. verifier/identity 고정 dict를 운영 증거로 쓰면 안 된다.
+
+파일과 root metadata는 ownedByMe=true, shared=false, trashed=false, shared-drive 아님,
+정확한 단일 소유자와 owner 권한만 있는 전체 permissions를 요구한다. 파일은 정확한 root
+부모·video/mp4·file ID·version·크기·sha256Checksum을 확인한다. canShare/전체 permissions나
+checksum 등 필요한 필드가 미제공이면 추정하지 않고 차단한다. 이 엄격한 metadata 조건이
+실제 root 응답에서도 충족되는지는 아직 확인하지 않았다. ACL을 고치거나 공유를 줄이는
+호출은 없다. 전송 전후 및 캐시된 출력 사용/고객 반환 직전에도 현재 metadata를 확인한다.
+
+### 응답 유실·바이트 검증·검수 분리
+
+업로드 전 SQLite에 task/revision/SHA/대상과 operation ID를 고정하고 create는 한 번만
+실행한다. 같은 환경/task/revision/대상에는 출력 하나만 예약한다. 새 operation ID나 다른 입력/출력 SHA로 바꿔 중복 생성하는 우회도 차단한다. 이름은
+codex-private-<operation SHA>.mp4다. 응답 유실 후에는 기존 ID 또는 정확한 이름+root의
+완전한 조회로 한 객체만 확인한다. 0개/복수/불완전 조회는 미확인으로 남기고 재업로드하지
+않는다. 그 객체를 독립 다운로드해 실제 바이트 SHA를 비교한다. 늦은 다운로드 응답은
+기록한 의도와 일치하는 완료 바이트만 채택하고, 파일/응답이 모두 없으면 전송을 반복하지
+않는다. 버전/권한/파일 identity 변경·기존 경로 충돌은 실패로 보존한다.
+
+반환 상태는 private_output_received_needs_review다. 소유자 비공개 Drive의 중간 결과
+저장/회수이며 제작 검수 통과나 고객 전달/게시/최종 Drive 전달/업무DB 완료가 아니다.
+Pipeline은 worker·task/revision·입력/출력 SHA를 먼저 결합하고 이 경로로 회수한 뒤에도
+기존 시각/싱크/전체 ASR/청취 또는 허용된 청취 제약 검수를 요구한다. 검수 없는 결과는
+담당 작업공간까지만 회수한다. 검수 대기 뒤 ACL이 바뀌면 캐시된 영수증이 있어도 반환을
+차단한다. 새 제작·공개 권한을 추가하지 않는다.
+
+### 실제 무인 실행에 필요한 기존 공식 호출 경로
+
+| 등록 callback | 기존 공식/앱 동작과 필요한 확인 |
+| --- | --- |
+| identity() | 같은 사용자 기존 Google Drive get_profile와 My Drive root의 실제 ID를 확인해 승인된 연결과 소유자에 결합. 프로필 이름/이메일 추측 금지 |
+| metadata(file_id) | Google Drive get_file_metadata / files.get의 명시적 fields: id,name,mimeType,parents,ownedByMe,shared,trashed,driveId,owners(permissionId,me),permissions(id,type,role),capabilities(canShare,canDownload),size,version,sha256Checksum |
+| upload(path,name,parent) | 기존 google_drive.upload_file: file_uri=실제 접근 가능한 절대 MP4 경로, file_name=고정 operation 이름, mime_type=video/mp4, parent_folder_id=승인된 실제 root ID. 새 공유/권한 호출 없음 |
+| find_exact(name,parent) | 기존 metadata search의 정확한 name·parent·trashed=false 조건과 모든 페이지 확인. 부분 목록을 complete=true로 바꾸지 않음. 파일명만으로 채택하지 않음 |
+| download(file_id,path) | 기존 인증된 raw blob 다운로드(fetch download_raw_file=true/include_base64=false 또는 files.get alt=media). 실제 반환된 file_uri 바이트가 해당 소비 작업공간에 도착해야 함. 링크/metadata만을 바이트로 대체하지 않음 |
+| verify_task(binding) | 같은 승인 사용자/워크스페이스의 공식 Codex Cloud 작업·환경 조회와 worker 실행 기록을 task/revision/입출력 SHA에 결합. 앱의 수동 성공을 headless CLI 인증/첨부 지원으로 가정하지 않음 |
+
+현재 도구 선언에서 upload_file의 file_uri/file_name/mime_type/parent_folder_id, metadata의
+fields, search, raw fetch는 확인했다. **이 턴에서 실제 Drive/Cloud 호출은 하지 않았다.**
+App 안의 연결 도구가 Mac의 Python subprocess에 자동으로 노출되는 것은 아니다.
+무인 bridge는 이미 승인된 앱/agent 실행 경로 안에서 위 동작을 실제 호출하고 receipt를
+host로 돌려주는 지원 경로가 필요하다. 정확한 실행기·계정/연결·대상·task/environment·
+작업공간 파일 전달을 끝까지 검증하기 전에는 adapter_config나 rollout을 활성화하지 않는다.
+가짜 REST endpoint, OAuth 재발급/인증 복사, 공개 URL, 새 서버·스토리지는 만들지 않는다.
+
+JSON media bridge는 기존 publish_inputs/lookup/receive_output에 read-only validate_output을
+추가 지원해야 한다. CommandAdapter는 output·binding·동일 operation ID와
+owner_private_verified 응답을 검사한다. DriveMediaAdapter가 기존 입력 어댑터는 유지하고
+새 출력 조회/회수만 담당한다. 실제 bridge executable과 callbacks는 아직 설치/연결하지
+않았다. 미지원 validate_output은 차단이며 다른 다운로드 방식으로 조용히 대체하지 않는다.
+
+중립 fixture에서 Drive 새 경로22개와 기존 pipeline21개·공정 순회12개·실제 접수 함수11개·
+worker16개를 합쳐 중립82개 모의/회귀 검사가 통과했다. source export/verify/publish 모의12개도 통과했다. fixture MP4는 실제 영상이 아닌 바이트이며
+실제 Drive/Cloud 호출이나 FFmpeg 실행이 아니다. 원래 고객 이름을 쓰는 과거 원장 fixture는
+이번 중립 시험 집합에 포함하지 않았다.
+
+Drive 공식 근거: [files metadata·권한·version·checksum](https://developers.google.com/workspace/drive/api/reference/rest/v3/files),
+[정확한 파일 검색](https://developers.google.com/workspace/drive/api/guides/search-files),
+[인증된 blob 다운로드](https://developers.google.com/workspace/drive/api/guides/manage-downloads).
+
 ## 실제 접수 함수 연결 검증 · 2026-11-22 후속
 
 이전 fixture가 앞선 행을 직접 reported로 바꿨던 빈틈을 제거했다. Slack은 기존
@@ -91,7 +180,7 @@ fixture 통과를 원본 원격 ASR·조립 성공으로 표현하지 않는다.
 
 상태 원장에 실제 호스트/worker 진입점과 JSON 어댑터 호출 경로를 연결했다. 운영 설정은
 적용하지 않았다. 실제 원본·한글 자막 영상의 비공개 Cloud 왕복과 검토가 끝나야 운영을
-전환한다. 현재 기록에서 승인·설정·왕복까지 검증된 매체 저장소는 확인되지 않았다.
+전환한다. 무인 host용으로 승인·설정·왕복까지 검증된 매체 어댑터는 아직 확인되지 않았다. 앱의 기존 개인 Drive 수동 왕복은 위 최신 기록과 구분한다.
 기존 고객 Cloud 작업과 Slack 스레드는 이 후속 개발에서 조회/수정/재실행하지 않았다.
 
 ### 구현된 코드 경로

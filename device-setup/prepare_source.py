@@ -20,7 +20,7 @@ DOCS = {
     'EXTRACTION_GUIDE.md', 'SLACK_WRITING_RULES.md', 'SLACK_DEV_RULES.md',
     'AGENT_RULES.md', 'FINAL_HANDOFF.md', 'ASSIGNMENT.md', 'PC_ROUTING.md', 'PC_DIRECT.md',
     'DYNAMIC_ASSIGNMENT.md', 'DEVICE_SMOKE.md', 'DYNAMIC_ASSIGNMENT_REPORT.md',
-    'CLOUD_VIDEO.md', 'VIDEO_DEVICE_INTEGRATION.md',
+    'CLOUD_VIDEO.md', 'VIDEO_DEVICE_INTEGRATION.md', 'VIDEO_DEVICE_DRIVE_COMPAT.md',
 }
 EXTRA = (
     'AGENTS.md', 'reel-writer/hook_catalog.json', 'reel-writer/hook_research.json',

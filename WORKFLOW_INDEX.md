@@ -1,3 +1,7 @@
+## 2026-11-22 Drive 출력 보호 후속의 격리 호환 후보
+
+앞선 integration 432572a는 그대로 보존하며 PR #3 exact 7db29fc와의 [추가 호환 검사](auto-dev-agent/VIDEO_DEVICE_DRIVE_COMPAT.md)만 별도 후보에서 수행했습니다. 준비 단계이며 실제 서비스 동작/운영 전환을 의미하지 않습니다.
+
 ## 2026-11-22 PR #3/#4 integration fixture 후보
 
 현재 별도 작업공간은 두 exact head의 비고객 통합 fixture 후보입니다. 운영 자동 실행은 켜지지 않으며 [연결 설계·고정 SHA·검증 제약](auto-dev-agent/VIDEO_DEVICE_INTEGRATION.md)을 먼저 확인합니다. 기존 두 PR 브랜치는 이 후보에서 수정하지 않습니다.

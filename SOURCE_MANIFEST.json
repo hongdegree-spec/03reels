@@ -11,8 +11,8 @@
     },
     {
       "path": "WORKFLOW_INDEX.md",
-      "bytes": 6645,
-      "sha256": "3f683a87131b192cb45c695276782041c9799da8bfd4b7e4d90ffaaa9fff9408"
+      "bytes": 6990,
+      "sha256": "be81d78c77eca748afe42414b5f7bc76416ef59223059dc797a0a2367c99f347"
     },
     {
       "path": "auto-dev-agent/AGENTS.md",
@@ -26,8 +26,8 @@
     },
     {
       "path": "auto-dev-agent/CLOUD_VIDEO.md",
-      "bytes": 24549,
-      "sha256": "7dde3aa0d408f130d0e8ebc615f9fab9184ef0607680877bea3f17ae6ef85754"
+      "bytes": 33297,
+      "sha256": "9016b349292c4341af5881f5c624b5fc8d8758dd2f4ba74a4513ba47b0ca34cc"
     },
     {
       "path": "auto-dev-agent/CLOUD_WINDOWS_PLAN.md",
@@ -58,6 +58,11 @@
       "path": "auto-dev-agent/SLACK_DEV_RULES.md",
       "bytes": 5817,
       "sha256": "73b01f800fb125e75dc935a0a0ea2f08ce25be2fc695db28160a18ca07e302d3"
+    },
+    {
+      "path": "auto-dev-agent/VIDEO_DEVICE_DRIVE_COMPAT.md",
+      "bytes": 6530,
+      "sha256": "f4c6565c5ba4af1ece391abbd2f132046af9a835acc238d36926137f1eda61fc"
     },
     {
       "path": "auto-dev-agent/VIDEO_DEVICE_INTEGRATION.md",
@@ -340,9 +345,19 @@
       "sha256": "af4a10d6d2b3c3fc11c10f7467300e2810a1e5a95e7a90cfe3499bed4b53b66b"
     },
     {
+      "path": "auto-dev-agent/test_video_device_drive_compat.py",
+      "bytes": 8852,
+      "sha256": "ee797a3c68baed71ab87ffdfa05ef5ddbeb3a8c24228e1eaa4ed69c4fa8e2343"
+    },
+    {
       "path": "auto-dev-agent/test_video_device_integration.py",
       "bytes": 25058,
       "sha256": "bddd7f37a8a84e6a8de789af22eee7e447921a2f9a3a5db2c1cdaaad956ce5c7"
+    },
+    {
+      "path": "auto-dev-agent/test_video_drive_output.py",
+      "bytes": 19148,
+      "sha256": "f45fc4ba525779abd7029210ea49af73ed36d906f2080be2315af406af1c733d"
     },
     {
       "path": "auto-dev-agent/test_vscode_primary.py",
@@ -361,8 +376,8 @@
     },
     {
       "path": "auto-dev-agent/video_cloud_pipeline.py",
-      "bytes": 31862,
-      "sha256": "487a34b4cb0b7d58fb4b05d36d00006b9358df4822865535ebbeb9dab363848c"
+      "bytes": 33408,
+      "sha256": "111ad9d77ed9d52fcadecb3943bde90198d1e4e852f99082c32ab2c3d3349eae"
     },
     {
       "path": "auto-dev-agent/video_device_integration.py",
@@ -373,6 +388,11 @@
       "path": "auto-dev-agent/video_download_contract.py",
       "bytes": 2956,
       "sha256": "11a1acb56f8c0c2c08022a7f5e835259069c8840f1183edc8b81fbd00b99201f"
+    },
+    {
+      "path": "auto-dev-agent/video_drive_output.py",
+      "bytes": 15675,
+      "sha256": "b22403a21ca09aba592e1960deb8c4c6b093190e170c9bf8246a8c733b9c78c7"
     },
     {
       "path": "auto-dev-agent/workflow_context.py",
@@ -716,8 +736,8 @@
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 7176,
-      "sha256": "3775ba7bb3ab6f241e1ebb51dfdb18e890f053f29a304c6f437b10cc8eb655f1"
+      "bytes": 7208,
+      "sha256": "a479b99b9f98fb5f345b63a8aba22aa13e8bafab1b0a478e928fe93ce6a71600"
     },
     {
       "path": "device-setup/publish_source.py",

@@ -101,6 +101,17 @@ class CommandAdapter:
         result=self._call('lookup',dict(operation_id=operation_id))
         return result.get('receipt')
 
+    def validate_output(self,output,binding):
+        # Read-only provider verification must run even when the transfer
+        # receipt is cached. This is an internal bridge verb, not a public API.
+        key=fingerprint(['private-drive-validation',output,binding])
+        result=self.invoke(key,'validate_output',dict(output=output,binding=binding))
+        require(result.get('operation_id')==key and result.get('confirmed') is True and result.get('evidence')
+                and result.get('decision')=='owner_private_verified'
+                and result.get('output')==output and result.get('binding')==binding,
+                'DRIVE_BRIDGE_VALIDATION_RESPONSE_MISMATCH')
+        return result
+
 
 class Pipeline:
     def __init__(self, ledger, ports, work_root, *, current_guard=None):
@@ -177,6 +188,15 @@ class Pipeline:
                 require(hashlib.file_digest(stream,'sha256').hexdigest()==expected['sha256'], '회수 파일 SHA 불일치')
             require(file_identity(target)==ident, '회수 검사 중 파일 변경')
             self.ledger.db.execute('INSERT INTO cloud_effects VALUES(?,?,?)',(key,'{}',canonical(ident)))
+
+    def _drive_output(self,output,plan,task,revision,input_sha):
+        if output.get('provider_id')!='google_drive':return None
+        validate=getattr(self.ports.get('media'),'validate_output',None)
+        require(callable(validate), 'PRIVATE_DRIVE_OUTPUT_VALIDATOR_REQUIRED')
+        binding=dict(environment_id=plan['environment_id'],task_id=task,revision=revision,
+                     input_sha256=input_sha,sha256=output['sha256'],bytes=output['bytes'])
+        validate(output,binding)
+        return binding
 
     def _reconcile_older_actions(self,video_id,revision):
         """Adopt only known late receipts; never invoke a superseded operation."""
@@ -261,9 +281,11 @@ class Pipeline:
             require(worker.get('task_id')==task and worker.get('revision')==rev
                     and worker.get('input_sha256')==reference['sha256'] and worker.get('output_sha256')==output['sha256']
                     and worker.get('engine')=='ffmpeg' and worker.get('automatic_checks')=='passed', '원격 worker 결과 바인딩 오류')
+            drive_binding=self._drive_output(output,plan,task,rev,reference['sha256'])
             target=self.root/vid/str(rev)/'review.mp4'
-            recovered=self.effect('media','receive_output',dict(output=output,destination=str(target),
-                owner_id=self.ports.get('media').capabilities()['owner_id']),video_id=vid,revision=rev)
+            receive=dict(output=output,destination=str(target),owner_id=self.ports.get('media').capabilities()['owner_id'])
+            if drive_binding is not None:receive['binding']=drive_binding
+            recovered=self.effect('media','receive_output',receive,video_id=vid,revision=rev)
             self._received(recovered,output,target)
             if proof.get('decision') not in ('review_ready','review_ready_with_limits'):
                 return dict(state='continue',summary='원격 MP4 회수 완료 · 필수 제작 검수 대기',question='',
@@ -277,6 +299,8 @@ class Pipeline:
                 return dict(state='done',summary='원래 요청에 검토본 전달 확인',question='',task_id=task,mp4=str(target),duplicate=True)
             payload=dict(event_id=request['event_id'],destination=request['destination'],output=proof['output'],
                          local_path=str(target),limitations=proof.get('limitations',[]))
+            # Permission changes must also block a cached/recovered output.
+            self._drive_output(output,plan,task,rev,reference['sha256'])
             sent=self._record_action(vid,'return',payload,'returns','return',revision=rev)
             return dict(state='done',summary='원래 요청에 검토본 전달 확인',question='',task_id=task,
                         mp4=str(target),return_receipt=sent,verification='fixture' if self.ports.fixture else 'live')
