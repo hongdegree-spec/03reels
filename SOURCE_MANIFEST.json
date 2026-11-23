@@ -11,13 +11,13 @@
     },
     {
       "path": "03릴스개발/검증기록.md",
-      "bytes": 9237,
-      "sha256": "a10f56807dc0e0eed7f6ce5c938630e1be6f367d6e9b8ace79829321e20297f3"
+      "bytes": 11502,
+      "sha256": "244f8f3b5cb55b8261c266a416f6edba2520bd6b167c381d426feb7120e29036"
     },
     {
       "path": "03릴스개발/통합운영.md",
-      "bytes": 9897,
-      "sha256": "65fc43e4849351cc78e68375c3fac1fb351b07c178c4d7ddc28930d5b8310975"
+      "bytes": 16633,
+      "sha256": "3e08e8ef8701176f94cfdeae487001a08068f1961db27cbe079ededb33d52ef9"
     },
     {
       "path": "AGENTS.md",
@@ -146,8 +146,8 @@
     },
     {
       "path": "auto-dev-agent/connection_first.py",
-      "bytes": 11707,
-      "sha256": "97eb94b98921adb25f759ae33b9398ab4ee583ca12f59a7e01054a9c4b2e6787"
+      "bytes": 11923,
+      "sha256": "251d1c8acd3d6135c75a0c4d7ceb95a01a29a4a406767835c50680ddc347150b"
     },
     {
       "path": "auto-dev-agent/desktop_app_control.py",
@@ -161,8 +161,8 @@
     },
     {
       "path": "auto-dev-agent/device_dispatch.py",
-      "bytes": 28593,
-      "sha256": "62e7c6e716d7ccf85fa8dfb6b09a4e90a08a7e8ce288473d12d725285d415478"
+      "bytes": 29665,
+      "sha256": "4e150f6ba378e7c45f7842e02f2438f910aef5c6e00c36371758e677ca5c6bda"
     },
     {
       "path": "auto-dev-agent/device_ingress.py",
@@ -181,18 +181,23 @@
     },
     {
       "path": "auto-dev-agent/dot_cloud_port.py",
-      "bytes": 5996,
-      "sha256": "2b807a3149826938dd871e330c394786420fd18e9bc96508b53fe05c217c39f4"
+      "bytes": 6152,
+      "sha256": "cf526cc2cd7b117d983a290a9b27d6424d74e584d0bb74428cc40f162a10ef5a"
     },
     {
       "path": "auto-dev-agent/dot_return_port.py",
-      "bytes": 8092,
-      "sha256": "b3977f18d0840724ea2faf8200b5bfe19b7f092734672ae46bc0b95ab35b36a6"
+      "bytes": 8154,
+      "sha256": "cac283555649d80276ad7ef08a5785842e1f9d6c5e76d8da31cb376c46780f4d"
+    },
+    {
+      "path": "auto-dev-agent/dot_runtime.py",
+      "bytes": 15426,
+      "sha256": "1fa79b484ef63b06a592504c046bea4aab699ad8596343ac0505fb4a562f5c81"
     },
     {
       "path": "auto-dev-agent/dot_task_hub.py",
-      "bytes": 27224,
-      "sha256": "2e74a027560d9bc1872a4e99f5350c36707b353e1cf0c04dd7bcb27636326125"
+      "bytes": 39153,
+      "sha256": "6fd775844b3180135572a0149b157715ab2fa7f4488937ec2c7e032becc843b5"
     },
     {
       "path": "auto-dev-agent/execution_capacity.py",
@@ -256,8 +261,8 @@
     },
     {
       "path": "auto-dev-agent/official_media_adapters.py",
-      "bytes": 24795,
-      "sha256": "9d714a053472a1e7c1a5fa5a0a164935a2a136908ca0eb85e7f5d28fcd0a8c5c"
+      "bytes": 25334,
+      "sha256": "868d250f42ccb7c2d17bb1ff6d3d501a7b3925b53806178bcf5ddc0ba1330007"
     },
     {
       "path": "auto-dev-agent/package-lock.json",
@@ -286,8 +291,8 @@
     },
     {
       "path": "auto-dev-agent/pixel_dot_panel.html",
-      "bytes": 6124,
-      "sha256": "b9c24ecce0f5845caecc4edabfe18be38557805df0684a5cf3c67f0f5b00f8c7"
+      "bytes": 6341,
+      "sha256": "93598e81a12ad71f94594ed197dc28cd25c419b4041d6ee1d7982f91416a8464"
     },
     {
       "path": "auto-dev-agent/pixel_office.py",
@@ -303,6 +308,11 @@
       "path": "auto-dev-agent/queue_wait_reports.py",
       "bytes": 5367,
       "sha256": "b1aff683a936481b1f29dfaf4e5cc04437af95a698f53fbc9e616359a9bb27fc"
+    },
+    {
+      "path": "auto-dev-agent/release_state_audit.py",
+      "bytes": 3463,
+      "sha256": "0012402d363f454945cba9d9b9ed390cf8b94dea4584e0d320a2f4e56fd78882"
     },
     {
       "path": "auto-dev-agent/slack_dev.py",
@@ -375,14 +385,24 @@
       "sha256": "e6af0e75485d577e490dbfc22b88e76dea5df11d49180b78698bc7f162ffc493"
     },
     {
+      "path": "auto-dev-agent/test_dot_recovery.py",
+      "bytes": 8203,
+      "sha256": "3a25d49b07d92f35529c5ef519acaffec866852cb6f9e896c5d4d44db0e549cd"
+    },
+    {
       "path": "auto-dev-agent/test_dot_return_port.py",
-      "bytes": 6789,
-      "sha256": "2834222c9be80ff52a790474672f766cd08c91ede324205e0b73b286e6ba4d96"
+      "bytes": 6896,
+      "sha256": "8a7ea7c75006037af62b5c6fe5785b640e7ea103174886a97bf50d0a5afc10b3"
+    },
+    {
+      "path": "auto-dev-agent/test_dot_runtime.py",
+      "bytes": 12485,
+      "sha256": "30a87b27d709b178edfba0f24afd2ce3867a8ba2c8165db8965b3c9f48b4fdc0"
     },
     {
       "path": "auto-dev-agent/test_dot_task_hub.py",
-      "bytes": 20226,
-      "sha256": "222b4a3192b9969380d7c095e914da935af8d4f443447def9e6146aa827433f0"
+      "bytes": 20372,
+      "sha256": "846d1b0aac03243821029441a2a664adad7b0c9e1a398d51b554c6fc9e1b033c"
     },
     {
       "path": "auto-dev-agent/test_execution_metrics.py",
@@ -426,8 +446,8 @@
     },
     {
       "path": "auto-dev-agent/test_official_media_adapters.py",
-      "bytes": 19028,
-      "sha256": "143357ce04fae2c1b52a441cbb174eea93de98739ff64ca892a2294c7285f66e"
+      "bytes": 19311,
+      "sha256": "a2a8fc839e2e18cea6c1eedd41a428bcf373ee328c76390894ff0c2e111a8115"
     },
     {
       "path": "auto-dev-agent/test_pc_dispatch.py",
@@ -856,8 +876,8 @@
     },
     {
       "path": "device-setup/dot-runtime.example.json",
-      "bytes": 1740,
-      "sha256": "c295b44c0a1485aea835a38986d33c448ae4ebfcd19a6381c675b1e990eaa7c1"
+      "bytes": 1856,
+      "sha256": "13f1b23f3b8e281ed4e620ce0be0dcc0c85cb8d9c6a8ddfa6fbe22fa4b997300"
     },
     {
       "path": "device-setup/dynamic-dispatch.example.json",
@@ -871,8 +891,8 @@
     },
     {
       "path": "device-setup/integration_smoke.py",
-      "bytes": 4110,
-      "sha256": "cd20f403adb04c380dd47176b4b3852c1e664b7574086987ea1ada3598ab2026"
+      "bytes": 4149,
+      "sha256": "7bca1460ba590771e36b64515817639364b4b589953d4e95213c5f7f6dcb5d12"
     },
     {
       "path": "device-setup/isolated-slack-trial.example.json",

@@ -130,8 +130,11 @@ class Broker:
         return bool(catalog and not peer['refresh_reason'] and worker.get('inventory_generation')==
                     [catalog['epoch'],catalog['configuration'],catalog['refreshed_at']])
 
-    def drive(self,adapter,blocked_threads=()):
+    def drive(self,adapter,blocked_threads=(),admission_guard=None,submit_claim=None):
         def guard(row,job):
+            if admission_guard is not None:
+                allowed,reason=admission_guard(row,job)
+                if not allowed:return False,reason
             try:
                 with self.q.db() as db:
                     peer=self._peer(db,row['device'])
@@ -147,7 +150,7 @@ class Broker:
                 errors=allocation.reasons(job,value,reservations,self.q.policy,self.clock())
                 return not errors,','.join(errors)
             except ValueError:return False,'connection_offline_or_auth_stale'
-        return self.q.drive(adapter,blocked_threads,admission_guard=guard)
+        return self.q.drive(adapter,blocked_threads,admission_guard=guard,submit_claim=submit_claim)
 
 
 def context_route(context, *, scope, cloud_authenticated, local_authenticated):

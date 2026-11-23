@@ -1,7 +1,7 @@
 """Executable media boundaries for installed, explicitly authorized host adapters.
 
 No provider discovery, credentials, new listener, local renderer, or default live
-transfer. PC paths are resolved ONLY by the PC-local completion issuer. A remote
+transfer. Source paths are resolved ONLY by the assigned device's local issuer. A remote
 host receives object references via an existing authenticated transport, never a
 path that it should stat. Missing adapters block before network/file transfer.
 """
@@ -52,15 +52,16 @@ class Journal:
     def close(self):self.db.close()
 
 
-class PCCompletionIssuer(Journal):
-    """Called inside the existing approved PC download executor after completion.
+class LocalCompletionIssuer(Journal):
+    """Called on the assigned Mac/PC inside its approved download executor.
 
     The WorkerJournal must already own this exact operation/job. Public claims
     are returned by read() only after an authenticated host invokes that method;
     possession of this JSON alone is NOT a remote-device attestation/signature.
     """
-    def __init__(self,database,*,worker_database,download_root,source_revision,source_root):
-        require(channel_ownership.local_device()=='pc','PC_LOCAL_ISSUER_ONLY')
+    def __init__(self,database,*,worker_database,download_root,source_revision,source_root,device=None):
+        self.device=device or channel_ownership.local_device()
+        require(self.device in ('mac','pc') and channel_ownership.local_device()==self.device,'LOCAL_ISSUER_DEVICE_MISMATCH')
         self.source=source_revision;self.source_root=Path(source_root)
         self.root=Path(download_root).absolute();self.worker=Path(worker_database).absolute()
         require(self.root.resolve()==self.root and self.worker.resolve()==self.worker and self.worker.is_file(),'EXISTING_PC_WORKER_AND_DOWNLOAD_ROOT_REQUIRED')
@@ -69,7 +70,7 @@ class PCCompletionIssuer(Journal):
     def _owned(self,operation,job):
         require(isinstance(operation,str) and re.fullmatch('[a-f0-9]{32}',operation)
             and checkout_revision(self.source_root)==self.source==job.get('source_revision')
-            and job.get('assigned_device')=='pc' and job.get('dispatch_operation')==operation
+            and job.get('assigned_device')==self.device and job.get('dispatch_operation')==operation
             and job.get('result_policy')==POLICY and job.get('stage')=='download'
             and job.get('download_source_mime')=='video/mp4'
             and re.fullmatch('[a-f0-9]{64}',job.get('download_source_sha256',''))
@@ -89,8 +90,8 @@ class PCCompletionIssuer(Journal):
             return self.local(operation)[0]
         sha,identity=digest_file(source);mapping=job['download_source']
         require(sha==job['download_source_sha256'] and identity[2]==job['download_source_bytes'],'ORIGINAL_PROVIDER_BYTES_OR_SHA_MISMATCH')
-        public=dict(schema='pc_completed_download/v1',work_id=job['id'],dispatch_operation=operation,
-            device='pc',source_revision=self.source,file_id=mapping['file_id'],parent_id=mapping['parent_id'],
+        public=dict(schema='pc_completed_download/v1' if self.device=='pc' else 'local_completed_download/v1',work_id=job['id'],dispatch_operation=operation,
+            device=self.device,source_revision=self.source,file_id=mapping['file_id'],parent_id=mapping['parent_id'],
             scope={k:mapping[k] for k in SCOPE},bytes=identity[2],sha256=sha,download_only=True,completed=True)
         with self.transaction():
             prior=self.db.execute('SELECT * FROM pc_completed WHERE operation=?',(operation,)).fetchone()
@@ -99,7 +100,7 @@ class PCCompletionIssuer(Journal):
             self.db.execute('INSERT OR IGNORE INTO pc_completed VALUES(?,?,?,?,?)',(operation,raw(job),raw(public),str(source),raw(identity)))
         return public
     def local(self,operation):
-        require(channel_ownership.local_device()=='pc','PC_LOCAL_BYTES_ONLY')
+        require(channel_ownership.local_device()==self.device,'LOCAL_BYTES_DEVICE_MISMATCH')
         row=self.db.execute('SELECT * FROM pc_completed WHERE operation=?',(operation,)).fetchone()
         require(row,'PC_COMPLETION_NOT_FOUND');job=json.loads(row['job']);self._owned(operation,job)
         path=Path(row['path']);require(path.resolve()==path and path.is_relative_to(self.root),'PC_LOCAL_PATH_CHANGED')
@@ -109,8 +110,15 @@ class PCCompletionIssuer(Journal):
     def read(self,operation):return self.local(operation)[0]
 
 
+class PCCompletionIssuer(LocalCompletionIssuer):
+    """Compatibility entry for already approved PC journals, never a Mac alias."""
+    def __init__(self,*args,**kwargs):
+        require(channel_ownership.local_device()=='pc','PC_LOCAL_ISSUER_ONLY')
+        super().__init__(*args,device='pc',**kwargs)
+
+
 class OwnerPrivateInputTransfer(Journal):
-    """PC-local one-create transfer using the existing Drive provider contract.
+    """Assigned-device-local one-create transfer through the existing provider.
 
     upload/download/find_exact/identity/metadata are the same registered provider
     interface used by PrivateDriveOutputs, so no second OAuth/service is invented.
@@ -242,10 +250,10 @@ class CentralPrivateInputVerifier:
         from video_download_contract import mapping as validate_mapping,receipt as validate_receipt
         validate_mapping(mapping);inner=outer.get('device_receipt');require(isinstance(inner,dict),'INTERNAL_DEVICE_RECEIPT_REQUIRED')
         status=self.ledger.status(inner['work_id']);job=json.loads(status['payload'])
-        require(status['state']=='finished' and status['device']=='pc' and status['operation']==inner['dispatch_operation']
+        require(status['state']=='finished' and status['device'] in ('mac','pc') and status['operation']==inner['dispatch_operation']
             and json.loads(status['result']).get('download_receipt')==inner,'AUTHENTICATED_CENTRAL_COMPLETION_REQUIRED')
         validate_receipt(inner,{**job,'assigned_device':status['device'],'dispatch_operation':status['operation']})
-        require(all(mapping[k]==inner['scope'][k] for k in SCOPE) and mapping['device_id']=='pc'
+        require(all(mapping[k]==inner['scope'][k] for k in SCOPE) and mapping['device_id']==status['device']
             and mapping['file_id']==inner['file_id'] and mapping['parent_id']==inner['parent_id']
             and outer.get('input')==inner['input'],'ORIGINAL_SOURCE_MAPPING_REQUIRED')
         self._context();ref=inner['input']

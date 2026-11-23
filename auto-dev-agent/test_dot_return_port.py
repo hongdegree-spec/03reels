@@ -38,6 +38,7 @@ class ReturnTests(unittest.TestCase):
   task=self.task();self.h.verifiers.pop('return_release')
   self.assertEqual(self.h.tick(task,worker=self.f.w,returns=self.port)['state'],'waiting');self.assertEqual(self.sdk.writes,0)
  def test_pixel_result_is_the_same_canonical_task_no_slack_mirror(self):
+  self.f.cfg['pixel_slack_required']=False # Output-port unit contract, not the installed Pixel bootstrap.
   task=self.h.pixel(dict(request_id='a'*32,channel_id='C0C69UN1N31',text='픽셀 신규'),'verified')['task_id'];self.f.ready('pc');self.f.plan(task)
   self.assertEqual(self.h.tick(task,worker=self.f.w,returns=self.port)['state'],'done');self.assertEqual(self.sdk.writes,0);self.assertEqual(self.h.snapshot()['tasks'][0]['result']['summary'],'합성 업무 결과')
 

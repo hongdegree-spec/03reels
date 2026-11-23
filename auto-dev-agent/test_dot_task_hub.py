@@ -118,10 +118,11 @@ class HubTests(unittest.TestCase):
   receipt=self.pixel(task);self.assertEqual(receipt['task_id'],task);self.assertEqual(self.h.task(task)['state'],'feedback')
   self.h.slack(self.event(ts='201.000001',parent='200.000001',text='같은 원 스레드 후속'),'verified');self.plan(task);self.tick(task)
   self.assertEqual(self.h.task(task)['revision'],3);self.assertEqual(len(self.h.snapshot()['tasks']),1);self.assertTrue(all(x['destination']==dict(kind='slack',channel_id='C0C69UN1N31',parent='200.000001') for x in self.r.calls))
- def test_pixel_new_then_authorized_slack_link_preserves_pixel_original_return(self):
+ def test_pixel_new_links_one_slack_thread_and_preserves_pixel_card_identity(self):
   receipt=self.h.pixel(dict(request_id='a'*32,channel_id='C0C69UN1N31',text='픽셀 신규',kind='instruction'),'verified');task=receipt['task_id']
   self.h.link_slack(task,'C0C69UN1N31','300.000001','verified');reply=self.h.slack(self.event(ts='301.000001',parent='300.000001',text='연결된 Slack 후속'),'verified');self.assertEqual(reply['task_id'],task)
-  self.ready('pc');self.plan(task);self.tick(task);self.assertEqual(self.r.calls[0]['destination'],dict(kind='pixel',receipt='a'*32))
+  self.ready('pc');self.plan(task);self.tick(task);self.assertEqual(self.r.calls[0]['destination'],dict(kind='slack',channel_id='C0C69UN1N31',parent='300.000001'))
+  self.assertEqual(self.h.db.execute('SELECT receipt FROM dot_pixel_origins WHERE task=?',(task,)).fetchone()[0],'a'*32)
  def test_pixel_duplicate_stale_revision_unknown_command_and_output_echo_blocked(self):
   task=self.accept();p=dict(request_id='a'*32,task_id=task,kind='feedback',base_revision=1,text='피드백');self.h.pixel(p,'verified');self.assertTrue(self.h.pixel(p,'verified')['duplicate'])
   with self.assertRaises(ValueError):self.h.pixel({**p,'request_id':'b'*32},'verified')
@@ -190,7 +191,7 @@ class HubTests(unittest.TestCase):
   with self.assertRaises(ValueError):self.h.slack(self.event(ts='300.000001'),'verified')
   with self.assertRaises(ValueError):self.h.pixel(dict(request_id='a'*32,channel_id='C0C69UN1N31',text='오프라인 신규'),'verified')
   with self.assertRaises(ValueError):self.plan(task,'video_cloud')
-  before=self.c.calls['submit'];self.assertEqual(self.tick(task)['state'],'waiting');self.assertEqual(self.h.task(task)['cloud_task'],'fixture-cloud-only');self.assertEqual(self.c.calls['submit'],before)
+  before=self.c.calls['submit'];self.assertEqual(self.tick(task)['state'],'done');self.assertEqual(self.h.task(task)['cloud_task'],'fixture-cloud-only');self.assertEqual(self.c.calls['submit'],before)
  def test_snapshot_never_claims_live_queue_or_utilization_from_fixture(self):
   self.accept();snapshot=self.h.snapshot();self.assertFalse(snapshot['queue_connected']);self.assertEqual(snapshot['verification'],'fixture');self.assertIsNone(snapshot['utilization']);self.assertEqual(snapshot['counts']['received'],1)
 

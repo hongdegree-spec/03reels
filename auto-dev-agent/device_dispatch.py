@@ -59,6 +59,14 @@ class Ledger:
             raise ValueError('Approved device identity registry required')
         if len({c['identity'] for c in registry.values()}) != len(registry):
             raise ValueError('Device identities must be unique')
+        if self.path.exists():
+            if self.path.is_symlink():raise ValueError('Device ledger symlink rejected')
+            with closing(sqlite3.connect(self.path.absolute().as_uri()+'?mode=ro',uri=True)) as previous_db:
+                old=previous_db.execute("SELECT value FROM metadata WHERE key='source'").fetchone()
+                previous=previous_db.execute("SELECT value FROM metadata WHERE key='registry'").fetchone()
+            if old and old[0]!=self.source:raise ValueError('Reconcile/drain pinned release before changing source')
+            if previous and previous[0]!=hashlib.sha256(raw(registry).encode()).hexdigest():
+                raise ValueError('Approved identity/inventory registry changed; reconcile pinned release')
         with self.db() as db:
             db.executescript('''
                 PRAGMA journal_mode=WAL;
@@ -194,6 +202,11 @@ class Ledger:
                 raise ValueError('Unknown job')
             return dict(row)
 
+    def cancel_unstarted(self,jid,reason):
+        with self.db() as db:
+            return bool(db.execute("UPDATE jobs SET state='cancelled',reason=? WHERE id=? AND sent=0 AND state IN ('queued','assigned')",
+                                   (raw(dict(reason=reason)),jid)).rowcount)
+
     def bind_checkpoint(self, thread, device, receipt):
         if device not in self.registry or not isinstance(receipt, str) or not receipt.strip():
             raise ValueError('Verified existing device checkpoint required')
@@ -323,7 +336,7 @@ class Ledger:
                 waiting = True
         return not waiting
 
-    def drive(self, adapter, blocked_threads=(), admission_guard=None):
+    def drive(self, adapter, blocked_threads=(), admission_guard=None,submit_claim=None):
         """adapter is an installed trusted object, never selected by a message.
 
         lookup must use operation IDs. No response is 'unknown', not 'not started'.
@@ -354,9 +367,10 @@ class Ledger:
                 if row['sent']:
                     receipt = adapter.lookup(device, row['operation'])
                 else:
-                    with self.db() as db:
-                        # Claim the one submission attempt atomically across coordinator processes.
-                        changed = db.execute("UPDATE jobs SET sent=1,state='uncertain' WHERE id=? AND sent=0 AND state='assigned'", (row['id'],)).rowcount
+                    if submit_claim is not None:changed=submit_claim(row,job)
+                    else:
+                        with self.db() as db:
+                            changed = db.execute("UPDATE jobs SET sent=1,state='uncertain' WHERE id=? AND sent=0 AND state='assigned'", (row['id'],)).rowcount
                     if not changed:
                         continue
                     receipt = adapter.submit(device, row['operation'], row['token'], {**job, 'assigned_device': device, 'dispatch_operation':row['operation']})

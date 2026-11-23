@@ -51,7 +51,8 @@ class OfficialCloudPort(Journal):
             request=dict(scope=payload['scope'],revision=payload['revision'],title=payload['title'],nonce=nonce,input=payload['input'],
                 instruction='기존 Cloud worker 영상편집기능/editor/cloud_ffmpeg.py와 검증된 대본·클라이언트 가이드를 사용하세요. '
                 '원격 Codex Cloud FFmpeg만 허용합니다. 로컬 렌더/HyperFrames는 금지합니다. 컷·실제 한글 자막·원음·모션·자료·샘플·'
-                '프로젝트 검증과 비공개 출력의 task/revision/input/output SHA 영수증을 남기세요.\n승인된 계획: '+raw(payload['production']))
+                '프로젝트 검증과 비공개 출력의 task/revision/input/output SHA 영수증을 남기세요. '
+                '시간순 지시 중 최신 승인 후속의 변경·취소 범위를 우선하세요.\n승인된 원 지시: '+payload['instruction']+'\n승인된 계획: '+raw(payload['production']))
             receipt=self.cli.submit(request)
             require(receipt.get('confirmed') is True,'CLI_SUBMISSION_UNCERTAIN_LOOKUP_ONLY')
             return self._bind(key,scope,receipt)

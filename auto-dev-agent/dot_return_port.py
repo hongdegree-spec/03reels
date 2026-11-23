@@ -21,7 +21,7 @@ class ExistingSlackTextReturn:
         dest=payload['destination'];result=payload['result'];info=self.slack.verify_connection()
         require(dest['kind']=='slack' and dest['channel_id']==self.slack.channel_id and info['bot_user_id']==self.bot,
                 'APPROVED_RETURN_BOT_AND_ORIGINAL_CHANNEL_REQUIRED')
-        text=result['summary']+('\n검증: '+result['verification'] if result.get('verification') else '')
+        text=result['summary']+('\n\n'+result['question'] if result.get('question') else '')+('\n검증: '+result['verification'] if result.get('verification') else '')
         require(0<len(text)<=2900,'EXISTING_SLACK_REPORT_LIMIT')
         try:sent=self.slack.post('dot:'+key,text,dest['parent'])
         except RuntimeError:raise ValueError('SLACK_TEXT_RETURN_UNKNOWN_LOOKUP_ONLY') from None

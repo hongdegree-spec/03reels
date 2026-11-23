@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parent.parent
 sys.path[:0]=[str(ROOT/'auto-dev-agent'),str(ROOT/'device-setup')]
-PORTABLE=['test_dot_return_port','test_dot_cloud_port','test_dot_task_hub','test_pixel_dot','test_dot_policy','test_github_runtime','test_assignment']
+PORTABLE=['test_dot_recovery','test_dot_runtime','test_dot_return_port','test_dot_cloud_port','test_dot_task_hub','test_pixel_dot','test_dot_policy','test_github_runtime','test_assignment']
 LEGACY=['test_device_dispatch','test_pc_dispatch','test_pc_route','test_direct_slack','test_ide_bridge','test_headless_codex','test_vscode_primary','test_slack_dev','test_video_cloud','test_video_cloud_pipeline','test_video_cloud_fair_queue','test_video_cloud_ingress','test_cloud_ffmpeg_worker','test_video_device_integration','test_video_drive_output','test_video_device_drive_compat','test_connection_first','test_isolated_slack_trial','test_cloud_cli_preflight','test_official_media_adapters','test_official_cloud_cli']
 SOURCE=['test_device_preflight','test_prepare_source','test_publish_source','test_verify_source']
 KNOWN={

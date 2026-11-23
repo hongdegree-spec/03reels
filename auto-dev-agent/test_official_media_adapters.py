@@ -140,19 +140,24 @@ class TransferTests(unittest.TestCase):
   self.assertTrue(self.t.lookup('a'*32)['confirmed'])
 
  def test_real_atomic_grant_worker_journal_transfer_and_central_verifier_compose(self):
+  self.compose_local_download('pc')
+ def test_mac_atomic_grant_local_receipt_transfer_and_central_verifier_compose(self):
+  self.compose_local_download('mac')
+ def compose_local_download(self,chosen):
   from connection_first import Broker
-  from official_media_adapters import CentralPrivateInputVerifier
+  from official_media_adapters import CentralPrivateInputVerifier,LocalCompletionIssuer
+  self.local_mock.return_value=chosen
   q=d.d.Ledger(self.root/'central',d.COMMIT,d.registry(),clock=lambda:1000);broker=Broker(q)
   for device in ('mac','pc'):
    broker.connection(device,'approved-'+device,epoch='fixture',configuration='fixture',authenticated_at=1000,evidence='fixture approved connection')
    broker.catalog(device,'approved-'+device,reason='initial',facts=d.registry()[device],evidence='fixture approved inventory')
-   broker.runtime(device,'approved-'+device,d.heartbeat(active_operations=[],queued_weight=3 if device=='mac' else 0))
-  job={**self.job,'capabilities':['video_download']};jid=q.accept(job)['id'];broker.reserve();status=q.status(jid);self.assertEqual(status['device'],'pc')
-  worker=d.d.WorkerJournal(self.root/'real-worker','pc',d.COMMIT)
+   broker.runtime(device,'approved-'+device,d.heartbeat(active_operations=[],queued_weight=0 if device==chosen else 3))
+  job={**self.job,'capabilities':['video_download']};jid=q.accept(job)['id'];broker.reserve();status=q.status(jid);self.assertEqual(status['device'],chosen)
+  worker=d.d.WorkerJournal(self.root/'real-worker',chosen,d.COMMIT)
   self.t.close();self.i.close()
-  self.i=PCCompletionIssuer(self.root/'real-complete.sqlite3',worker_database=worker.database,download_root=self.source,source_revision=d.COMMIT,source_root=self.root)
+  self.i=LocalCompletionIssuer(self.root/'real-complete.sqlite3',worker_database=worker.database,download_root=self.source,source_revision=d.COMMIT,source_root=self.root)
   self.t=OwnerPrivateInputTransfer(self.root/'real-transfer.sqlite3',issuer=self.i,provider=self.p,target=self.target,verification_root=self.root/'real-verify',fixture=True,clock=lambda:1000)
-  with q.db() as db:runtime=json.loads(db.execute("SELECT info FROM workers WHERE device='pc'").fetchone()[0])
+  with q.db() as db:runtime=json.loads(db.execute("SELECT info FROM workers WHERE device=?",(chosen,)).fetchone()[0])
   host=self
   class Transport(d.Adapter):
    def submit(adapter,device,operation,token,payload):
@@ -161,13 +166,13 @@ class TransferTests(unittest.TestCase):
      host.i.issue(operation,owned,host.file)
      return internal_download_result(owned,host.t.transfer(operation))
     result=worker.execute(operation,payload,execute,lambda:runtime)
-    adapter.responses[operation]=dict(identity='approved-pc',operation=operation,acknowledged=True,result=result['result'])
+    adapter.responses[operation]=dict(identity='approved-'+chosen,operation=operation,acknowledged=True,result=result['result'])
     return adapter.responses[operation]
   adapter=Transport()
   with patch('device_dispatch.checkout_revision',return_value=d.COMMIT),patch('device_dispatch.time.time',return_value=1000):
    broker.drive(adapter);broker.drive(adapter)
   status=q.status(jid);self.assertEqual(status['state'],'finished');self.assertEqual(len(adapter.submits),1)
-  inner=json.loads(status['result'])['download_receipt'];mapping=dict(boundary='private_input_object',**job['download_source'],device_id='pc',role='original',evidence='fixture source mapping')
+  inner=json.loads(status['result'])['download_receipt'];mapping=dict(boundary='private_input_object',**job['download_source'],device_id=chosen,role='original',evidence='fixture source mapping')
   verifier=CentralPrivateInputVerifier(q,provider=self.p,target=self.target,fixture=True,clock=lambda:1000)
   self.local_mock.return_value='mac'
   with patch('official_media_adapters.file_identity',side_effect=AssertionError('No PC path on Mac')):
