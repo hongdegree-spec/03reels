@@ -5,6 +5,11 @@
   "customer_run_data_included": false,
   "files": [
     {
+      "path": ".github/workflows/video-cloud.yml",
+      "bytes": 781,
+      "sha256": "46298eeaf0f7671dd16789c309f84828359394306ce75178b6a26a1b08a456e5"
+    },
+    {
       "path": "AGENTS.md",
       "bytes": 31618,
       "sha256": "8ac9e5302b90fcb4619ec4c69f263127f6809de877064ddc7a5dcc6196d16ada"
@@ -23,6 +28,11 @@
       "path": "auto-dev-agent/AGENT_RULES.md",
       "bytes": 2949,
       "sha256": "ca81abea4fd8553307b8c454e14c92c1fd0b1761a3be863fdc098445f103be36"
+    },
+    {
+      "path": "auto-dev-agent/CLOUD_VIDEO.md",
+      "bytes": 39939,
+      "sha256": "23534e8644cf8fbe5d2337bf9b716a49f4889f609fd2cb95263b1d909b5c182c"
     },
     {
       "path": "auto-dev-agent/CLOUD_WINDOWS_PLAN.md",
@@ -126,13 +136,13 @@
     },
     {
       "path": "auto-dev-agent/headless_codex.py",
-      "bytes": 12801,
-      "sha256": "52a61f26968b2241da1532704648e722839842401eb08f998f79d9e96423a729"
+      "bytes": 12860,
+      "sha256": "6ce3b111918cf42573af502939649226cc8f827618cb93e41684db1630f14fe6"
     },
     {
       "path": "auto-dev-agent/ide_bridge.py",
-      "bytes": 80640,
-      "sha256": "f97bddcedebcc3db9c10e76b99509b8a446af6fd42a0bcc6af8375bcf7070a29"
+      "bytes": 81738,
+      "sha256": "a67268b2ad709cea264dadd0078a72598d4392cfb89afdbe1444073bf22cf1a9"
     },
     {
       "path": "auto-dev-agent/ide_ipc.py",
@@ -210,6 +220,11 @@
       "sha256": "0abe8bc434297565012513b8033b1e18daf7d181b719b9da2f8d9dba1a5046a1"
     },
     {
+      "path": "auto-dev-agent/test_cloud_ffmpeg_worker.py",
+      "bytes": 15531,
+      "sha256": "672ca4fdf22e308c665e4ddee9b56cd2afac95b7558790e0554bcb6dc181c379"
+    },
+    {
       "path": "auto-dev-agent/test_codex_task.py",
       "bytes": 5004,
       "sha256": "0aed6ccfa731d515c803146bf1abfc572f0bdcf5355a9887810c2fe89e645710"
@@ -270,6 +285,51 @@
       "sha256": "273652f7762c8491ad63ed9889f14b28dc4b38592861e7187579f18a4c192fdf"
     },
     {
+      "path": "auto-dev-agent/test_video_cloud.py",
+      "bytes": 12625,
+      "sha256": "1eafd3b85810da54e3b07c8cef66f631c48173e639dc4094a4339fffd312ddf4"
+    },
+    {
+      "path": "auto-dev-agent/test_video_cloud_fair_queue.py",
+      "bytes": 12346,
+      "sha256": "787e29dd57d7c6da899b01478ebf53a82e720017c315c2bb7a5e3dbd5c8fc385"
+    },
+    {
+      "path": "auto-dev-agent/test_video_cloud_pipeline.py",
+      "bytes": 20932,
+      "sha256": "02fae2d0f264855100983fa184b6ba7a75b6473820e77010245d2e48a81779ba"
+    },
+    {
+      "path": "auto-dev-agent/test_video_drive_output.py",
+      "bytes": 19148,
+      "sha256": "f45fc4ba525779abd7029210ea49af73ed36d906f2080be2315af406af1c733d"
+    },
+    {
+      "path": "auto-dev-agent/test_video_official_cli.py",
+      "bytes": 6367,
+      "sha256": "b8da76e5585d2053e85302dd8a6359db147dca815bae7ffe6d64e31662f10dd6"
+    },
+    {
+      "path": "auto-dev-agent/test_video_release.py",
+      "bytes": 2270,
+      "sha256": "8640d49c77abf5c3396ba6cc5c720a733db98ae75575c54197785f2c6a7c86b9"
+    },
+    {
+      "path": "auto-dev-agent/test_video_task_port.py",
+      "bytes": 4298,
+      "sha256": "687746fbe69da2602b4f8069c749e82431183696b98718528ad41ef3fe4c7b5f"
+    },
+    {
+      "path": "auto-dev-agent/test_video_template_contract.py",
+      "bytes": 4000,
+      "sha256": "96d62e89ce8dc9727f5a12e5889fd5cc50987bd7286bb23d4595791b09f99405"
+    },
+    {
+      "path": "auto-dev-agent/test_video_trial_preflight.py",
+      "bytes": 2328,
+      "sha256": "626023f9926eb53cb22e78f4102448529de0fb8d80afdd3b28185bd9868aae62"
+    },
+    {
       "path": "auto-dev-agent/test_vscode_primary.py",
       "bytes": 10590,
       "sha256": "5c07a6a90cf13345d6d03efb14cc233625b8fa59801a2312f526a75364d64efa"
@@ -278,6 +338,41 @@
       "path": "auto-dev-agent/test_workflow_context.py",
       "bytes": 4563,
       "sha256": "6525f3fc9b7f81af2b6ebaab85f1c8270d9dcebb20089029de2c080078a1162f"
+    },
+    {
+      "path": "auto-dev-agent/video_cloud.py",
+      "bytes": 22108,
+      "sha256": "8f6c9c12c7cc3b73ca0e047f4fdf6b63f255d262995b6006bb998b592f4e7705"
+    },
+    {
+      "path": "auto-dev-agent/video_cloud_pipeline.py",
+      "bytes": 37292,
+      "sha256": "0673816db45e772d77d9a9bd5dc4904aa5349ad9ce8ab2b292d38eee7ae9cbb3"
+    },
+    {
+      "path": "auto-dev-agent/video_drive_output.py",
+      "bytes": 15810,
+      "sha256": "f10a81f8beb8456a8bd6ab91f7eaeb99874a3150699886bd140ef29cdc47c711"
+    },
+    {
+      "path": "auto-dev-agent/video_journal.py",
+      "bytes": 1434,
+      "sha256": "286b075ca2f95e153ba7b409423c66d3eac0fa0a28672e8a05b3aa1c1a897f11"
+    },
+    {
+      "path": "auto-dev-agent/video_official_cli.py",
+      "bytes": 12429,
+      "sha256": "17dfd1e7d3f717dd837bd5d7f7d9fad9c748bb69097de3b9fd8a3cd386cfbf26"
+    },
+    {
+      "path": "auto-dev-agent/video_task_port.py",
+      "bytes": 5403,
+      "sha256": "5a308a7e9fdaf18462c277ee23b233d89f634a873ed246dab68e3447d470863c"
+    },
+    {
+      "path": "auto-dev-agent/video_template_contract.py",
+      "bytes": 7170,
+      "sha256": "3c5e263e0f7c510a2d81fa36f7c966ac1fcb5a3cf74519d570f04cd028e8cd82"
     },
     {
       "path": "auto-dev-agent/workflow_context.py",
@@ -601,8 +696,8 @@
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 6978,
-      "sha256": "9555a5944b8bf862f8de7a52eb0d87e26aa6fa92fc3f239876468ac7b3f67d9b"
+      "bytes": 7100,
+      "sha256": "24f49c1ec2f81053ce490743acec8ea67f82c6fd608bc9d1ec16f21446d0a6fe"
     },
     {
       "path": "device-setup/publish_source.py",
@@ -631,8 +726,28 @@
     },
     {
       "path": "device-setup/verify_source.py",
-      "bytes": 4438,
-      "sha256": "feae051444430bd02a9570cd74c2a09512ac76d2eddde59fbde37b484016fe9f"
+      "bytes": 4445,
+      "sha256": "9b06b5ff9eb4c62c5dc38c47e10c5874c9bff82e1e1f11b0b2b1158d9693829f"
+    },
+    {
+      "path": "device-setup/video-cloud.example.json",
+      "bytes": 477,
+      "sha256": "5ad9a0c5830a11333aba2df047503cde1a553ba99551fe0e43468470ea956b83"
+    },
+    {
+      "path": "device-setup/video_release.py",
+      "bytes": 6305,
+      "sha256": "f62357c3466fa3bdc336c40a1b579556f0321461fbad1d23576833c215d12163"
+    },
+    {
+      "path": "device-setup/video_smoke.py",
+      "bytes": 1966,
+      "sha256": "98225828b8377b05af02843d3d9002afc89102fed0f3e287842cffec63276998"
+    },
+    {
+      "path": "device-setup/video_trial_preflight.py",
+      "bytes": 5400,
+      "sha256": "3f62bdc7088ab86e93e9e457e61471b8ceaa7d785c285dcae078e6fcc695b14e"
     },
     {
       "path": "reel-writer/AGENTS.md",
@@ -1081,8 +1196,8 @@
     },
     {
       "path": "영상편집기능/editor/slack_upload.py",
-      "bytes": 12092,
-      "sha256": "672eb792ec5f7e04ae175808bcfaaf0135e100610a6ce853f2240e86f6bf03fb"
+      "bytes": 12335,
+      "sha256": "ad2ad92dd9d6f6cec2dc49579bad03d3038d3bd2b589912bba4a40e2feb2d834"
     },
     {
       "path": "영상편집기능/editor/test/assembly.test.mjs",
@@ -1151,8 +1266,8 @@
     },
     {
       "path": "영상편집기능/editor/test/test_slack_upload.py",
-      "bytes": 9058,
-      "sha256": "0297f4b087981ce46ee0e92b6d60e07756f80ddf050ef57fc1ee3bf131a6bc5a"
+      "bytes": 9563,
+      "sha256": "dfc7f24114347c31c7696bf038778098b745de4cf01e0558c629ae7369269b7e"
     },
     {
       "path": "영상편집기능/editor/test/test_transcribe.py",

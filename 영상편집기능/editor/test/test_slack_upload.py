@@ -56,6 +56,15 @@ class HTTPMock:
 
 
 class UploadTests(unittest.TestCase):
+    def test_expected_cloud_output_hash_blocks_before_upload(self):
+        mock = HTTPMock([auth()])
+        client = upload.Client(TOKEN, mock)
+        with self.assertRaises(upload.UploadError) as caught:
+            upload.upload(self.file, CHANNEL, THREAD, client=client, deliveries=self.store,
+                          expected_sha256='0'*64)
+        self.assertEqual(caught.exception.code, 'OUTPUT_SHA_MISMATCH')
+        self.assertEqual(len(mock.requests), 1)  # auth only, no file upload/share
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
