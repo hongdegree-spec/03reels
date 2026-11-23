@@ -1,0 +1,18 @@
+{
+  "mode": "cloud_ffmpeg",
+  "admission_not_before": null,
+  "approved_new_roots": [],
+  "existing_video_consumer_exclusion": null,
+  "isolated_test_scope": null,
+  "rollout_evidence": {
+    "actual_source_subtitle_roundtrip": false,
+    "reviewed": false,
+    "evidence_path": null
+  },
+  "adapter_config": null,
+  "orders": {},
+  "template_registry": null,
+  "actual_cli_environment_id": null,
+  "same_task_observer_mapping": null,
+  "private_input_output_provider": null
+}

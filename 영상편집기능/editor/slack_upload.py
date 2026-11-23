@@ -114,7 +114,7 @@ def destination(channel, thread_ts):
         raise UploadError('INVALID_THREAD', '원래 Slack 스레드 부모 thread_ts가 필요합니다.')
 
 
-def upload(filename, channel, thread_ts, initial_comment='완성 MP4입니다.', *, client=None, deliveries=DELIVERIES):
+def upload(filename, channel, thread_ts, initial_comment='완성 MP4입니다.', *, client=None, deliveries=DELIVERIES, expected_sha256=None):
     destination(channel, thread_ts)
     if not isinstance(initial_comment, str) or len(initial_comment) > 2900:
         raise UploadError('INVALID_COMMENT', '첨부 설명은 2900자 이내여야 합니다.')
@@ -144,6 +144,8 @@ def upload(filename, channel, thread_ts, initial_comment='완성 MP4입니다.',
             if size != info.st_size or os.fstat(source.fileno()).st_mtime_ns != info.st_mtime_ns:
                 raise UploadError('FILE_CHANGED', '읽는 동안 파일이 변경됐습니다. 재검증이 필요합니다.')
             sha = digest.hexdigest()
+            if expected_sha256 is not None and sha != expected_sha256:
+                raise UploadError('OUTPUT_SHA_MISMATCH', '검수·회수한 MP4와 전송 사본 해시가 다릅니다. 전송하지 않습니다.')
             key = hashlib.sha256(json.dumps([team, channel, thread_ts, sha]).encode()).hexdigest()
             db = sqlite3.connect(deliveries / 'deliveries.sqlite3', timeout=10)
             try:
