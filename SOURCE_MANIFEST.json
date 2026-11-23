@@ -251,8 +251,8 @@
     },
     {
       "path": "auto-dev-agent/test_headless_codex.py",
-      "bytes": 13740,
-      "sha256": "9787d91d037e4694fbd5b583de0b165aa32444d2899484f29f6792981743fcd2"
+      "bytes": 13944,
+      "sha256": "a3566254641e183e3e57030c78f72182b8f17ec424e89748e3823f75c9b454ba"
     },
     {
       "path": "auto-dev-agent/test_ide_bridge.py",
@@ -286,8 +286,8 @@
     },
     {
       "path": "auto-dev-agent/test_video_cloud.py",
-      "bytes": 12625,
-      "sha256": "1eafd3b85810da54e3b07c8cef66f631c48173e639dc4094a4339fffd312ddf4"
+      "bytes": 12690,
+      "sha256": "0a7980e5e5a02e4f05ac206bc5273b77f16735d38e79885935a922341a271cfe"
     },
     {
       "path": "auto-dev-agent/test_video_cloud_fair_queue.py",

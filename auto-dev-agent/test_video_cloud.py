@@ -217,7 +217,7 @@ class VideoCloudTests(unittest.TestCase):
             for n, origin in enumerate(('slack', 'pixel_owner')):
                 proc = Mock(pid=900000+n)
                 row = dict(ts=f'200.{n}',parent=f'200.{n}',origin=origin)
-                with patch.object(headless_codex.subprocess,'Popen',return_value=proc):
+                with patch.object(headless_codex,'binary',return_value='/fake/codex'),patch.object(headless_codex.subprocess,'Popen',return_value=proc):
                     m = headless_codex.start(store,route,row,'fixture instruction',self.root/'result.json')
                 text = (Path(m['job_dir'])/'prompt.md').read_text()
                 self.assertIn('로컬 전사',text)

@@ -46,8 +46,8 @@ class HeadlessTests(unittest.TestCase):
   self.assertEqual(self.store.get_meta('headless_codex_session:200.1'),'fake-session')
   self.accept('201.1','200.1');self.assertEqual(self.step()['state'],'started')
   self.assertEqual(self.manifest('201.1')['session_id'],'fake-session')
-  self.assertNotIn('resume',worker.command({},'',Path('/tmp/out')))
-  self.assertIn('fake-session',worker.command({},'fake-session',Path('/tmp/out')))
+  self.assertNotIn('resume',worker.command(self.route['codex'],'',Path('/tmp/out')))
+  self.assertIn('fake-session',worker.command(self.route['codex'],'fake-session',Path('/tmp/out')))
  def test_global_slots_and_same_thread_serialization(self):
   self.accept();self.assertEqual(self.step(0)['state'],'idle')
   self.step();self.accept('201.1','200.1')
@@ -132,7 +132,7 @@ class HeadlessTests(unittest.TestCase):
  def test_claude_readonly_and_timeout(self):
   with patch.object(claude_consult.claude_runner,'claude_path',return_value='/fake/claude'):
    cmd=claude_consult.command({});self.assertEqual(cmd[cmd.index('--tools')+1],'Read,Grep,Glob')
-  with patch.object(claude_consult.subprocess,'Popen') as popen:
+  with patch.object(claude_consult.claude_runner,'claude_path',return_value='/fake/claude'),patch.object(claude_consult.subprocess,'Popen') as popen:
    popen.return_value.communicate.return_value=('not json','')
    self.assertFalse(claude_consult.consult('review',{})['ok'])
  def test_stop_and_timeout_preserve_saved_files(self):
@@ -196,7 +196,7 @@ class HeadlessTests(unittest.TestCase):
    self.assertNotIn('새로운 무거운 로컬 작업은 기존 실행의 종료',prompt)
  def test_claude_timeout_kills_only_owned_group(self):
   import subprocess
-  with patch.object(claude_consult.subprocess,'Popen') as popen,patch.object(claude_consult.os,'killpg') as kill:
+  with patch.object(claude_consult.claude_runner,'claude_path',return_value='/fake/claude'),patch.object(claude_consult.subprocess,'Popen') as popen,patch.object(claude_consult.os,'killpg') as kill:
    popen.return_value.pid=12345
    popen.return_value.communicate.side_effect=[subprocess.TimeoutExpired('claude',1),('','')]
    self.assertFalse(claude_consult.consult('review',{},1)['ok'])
