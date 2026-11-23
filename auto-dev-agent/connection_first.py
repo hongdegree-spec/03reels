@@ -60,6 +60,19 @@ class Broker:
             catalog=db.execute('SELECT * FROM peer_catalogs WHERE device=?',(device,)).fetchone()
             return peer['refresh_reason'] or ('initial' if not catalog else None)
 
+    def context_ready(self,device):
+        """Fresh explicit-device context, without fabricating a local work ACK."""
+        try:
+            with self.q.db() as db:
+                peer=self._peer(db,device)
+                row=db.execute('SELECT info FROM workers WHERE device=?',(device,)).fetchone()
+                if not row:return False
+                worker=json.loads(row[0])
+                return bool(worker.get('ready') and worker.get('source_revision')==self.q.source
+                    and 0<=self.clock()-worker.get('observed_at',0)<=self.runtime_age
+                    and self._current_inventory(db,peer,worker))
+        except ValueError:return False
+
     def execution_error(self,device,identity, *, operation,evidence):
         self._identity(device,identity)
         if not operation or not evidence:raise ValueError('Exact execution error evidence required')

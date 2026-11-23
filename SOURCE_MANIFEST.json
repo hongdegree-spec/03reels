@@ -11,8 +11,8 @@
     },
     {
       "path": "03릴스개발/검증기록.md",
-      "bytes": 11502,
-      "sha256": "244f8f3b5cb55b8261c266a416f6edba2520bd6b167c381d426feb7120e29036"
+      "bytes": 11870,
+      "sha256": "7d523bc7fcd3dd0cac73f2bcf571148d3d79b5f25d75db19583909cebc1fabd5"
     },
     {
       "path": "03릴스개발/통합운영.md",
@@ -146,8 +146,8 @@
     },
     {
       "path": "auto-dev-agent/connection_first.py",
-      "bytes": 11923,
-      "sha256": "251d1c8acd3d6135c75a0c4d7ceb95a01a29a4a406767835c50680ddc347150b"
+      "bytes": 12599,
+      "sha256": "8432cd21f04dcd6a1f4a428feaacfbfe4610140911c78578f009173fbc779adb"
     },
     {
       "path": "auto-dev-agent/desktop_app_control.py",
@@ -196,8 +196,8 @@
     },
     {
       "path": "auto-dev-agent/dot_task_hub.py",
-      "bytes": 39153,
-      "sha256": "6fd775844b3180135572a0149b157715ab2fa7f4488937ec2c7e032becc843b5"
+      "bytes": 39887,
+      "sha256": "2dee3b5018f13016958a123063a1be101cd629aa28ecefe3f5d03e0f9473e85e"
     },
     {
       "path": "auto-dev-agent/execution_capacity.py",
@@ -386,8 +386,8 @@
     },
     {
       "path": "auto-dev-agent/test_dot_recovery.py",
-      "bytes": 8203,
-      "sha256": "3a25d49b07d92f35529c5ef519acaffec866852cb6f9e896c5d4d44db0e549cd"
+      "bytes": 9371,
+      "sha256": "8dbe03b6f8fdc0acb95c1030439825f11420043a52b4c25776ee21ae4708596d"
     },
     {
       "path": "auto-dev-agent/test_dot_return_port.py",
@@ -396,8 +396,8 @@
     },
     {
       "path": "auto-dev-agent/test_dot_runtime.py",
-      "bytes": 12485,
-      "sha256": "30a87b27d709b178edfba0f24afd2ce3867a8ba2c8165db8965b3c9f48b4fdc0"
+      "bytes": 12528,
+      "sha256": "20d2cdce8a59a51128a790d6a4c1fa131fa29d81a69b55904783ba6a903ab6ef"
     },
     {
       "path": "auto-dev-agent/test_dot_task_hub.py",

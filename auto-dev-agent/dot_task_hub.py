@@ -283,6 +283,8 @@ class Hub:
         hint=explicit_device(event['text'])
         if hint=='conflict':return self._wait(task_id,'서로 다른 명시 기기 충돌')
         if task['owner'] and hint and hint!=task['owner']:return self._wait(task_id,'기존 담당과 명시 기기가 달라 안전한 인계 확인 필요')
+        if profile.startswith('video_') and hint and not task['cloud_task'] and not self.broker.context_ready(hint):
+            return self._wait(task_id,'명시한 기기의 연결·인증·공통 SHA 확인 대기 · Cloud로 몰래 우회하지 않음')
         with self.transaction():
             old=self.db.execute('SELECT profile FROM dot_plans WHERE task=? AND revision=?',(task_id,revision)).fetchone()
             require(not old or old[0]==profile,'SAME_REVISION_PLAN_CONFLICT')
@@ -377,6 +379,9 @@ class Hub:
             source=json.loads(task['source_plan']) if task['source_plan'] else None
             if plan['profile'].startswith('video_'):
                 if not source:return self._wait(task_id,'원본·가이드 계획 미연결')
+                hint=explicit_device(self.db.execute('SELECT text FROM dot_events WHERE task=? AND revision=?',(task_id,revision)).fetchone()[0])
+                if hint and not task['cloud_task'] and not self.broker.context_ready(hint):
+                    return self._wait(task_id,'명시한 기기 재연결 대기 · 첫 Cloud 제출 금지')
                 if source['input'] is None:
                     require(plan['jid'],'LOCAL_DOWNLOAD_DEPENDENCY_WAIT')
                     self._adapter(worker);self.broker.drive(worker,admission_guard=self._job_guard,submit_claim=self._claim)
@@ -411,6 +416,7 @@ class Hub:
                     self.db.execute('UPDATE dot_tasks SET state=?,reason=? WHERE id=? AND revision=?',
                                     (state,'같은 Cloud 작업의 종료 상태 확인 · 새 exec 금지',task_id,revision))
                     return dict(state=state,task_id=task['cloud_task'],remote_state=snapshot['state'],execution_end_confirmed=True)
+                require(snapshot.get('state') in ('completed','queued','pending','running'),'UNKNOWN_CLOUD_STATE_OBSERVE_ONLY')
                 if snapshot.get('state')!='completed':return dict(state='running',task_id=task['cloud_task'])
                 proof=snapshot.get('worker_receipt',{});output=snapshot['output'];VideoLedger._library(output)
                 require(output.get('kind')=='private_media' and output.get('access')=='owner_private','OWNER_PRIVATE_FINAL_OUTPUT_REQUIRED')

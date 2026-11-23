@@ -1,5 +1,6 @@
 """Existing host/SDK fixtures only. No token, server, model or external write."""
 import hashlib,json,unittest,sqlite3,tempfile
+from contextlib import closing
 from unittest.mock import patch
 from types import SimpleNamespace
 from pathlib import Path
@@ -143,7 +144,7 @@ class LocalCompletionTests(unittest.TestCase):
       download_source_mime='video/mp4',download_source_sha256=hashlib.sha256(media.read_bytes()).hexdigest(),download_source_bytes=media.stat().st_size,
       download_source=dict(client_id='noncustomer',video_id='fixture',order_id='fixture',file_id='source',parent_id='folder'))
     worker=root/'worker.sqlite3'
-    with sqlite3.connect(worker) as db:
+    with closing(sqlite3.connect(worker)) as db,db:
      db.execute('CREATE TABLE operations(id TEXT PRIMARY KEY,job TEXT,state TEXT,result TEXT)');db.execute('INSERT INTO operations VALUES(?,?,?,?)',(operation,raw(job),'starting',''))
     with patch('channel_ownership.local_device',return_value=device),patch('official_media_adapters.checkout_revision',return_value=source):
      issuer=LocalCompletionIssuer(root/'completion.sqlite3',worker_database=worker,download_root=downloads,source_revision=source,source_root=root)

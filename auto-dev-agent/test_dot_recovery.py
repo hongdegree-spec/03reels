@@ -90,6 +90,20 @@ class RecoveryTests(unittest.TestCase):
   self.f.pixel(task,text='자막 한 줄 수정');self.f.plan(task,'video_cloud');captured=[];invoke=self.f.c.invoke
   self.f.c.invoke=lambda key,kind,payload:(captured.append(payload) if kind=='submit' else None) or invoke(key,kind,payload)
   self.f.tick(task);self.assertIn('원본 컷과 원음 유지',captured[0]['instruction']);self.assertIn('자막 한 줄 수정',captured[0]['instruction'])
+ def test_explicit_offline_video_device_is_not_bypassed_by_cloud_safe_input(self):
+  task=self.f.accept(channel='C0CDRTGJU1K',text='PC로 영상 준비');self.f.video(task);self.f.ready('mac')
+  self.assertEqual(self.f.plan(task,'video_cloud')['state'],'waiting');self.f.tick(task);self.assertEqual(self.f.c.calls['submit'],0)
+  self.f.ready('pc');self.assertEqual(self.f.plan(task,'video_cloud')['state'],'cloud_ready')
+  self.f.now+=61;self.f.ready('mac');self.f.tick(task);self.assertEqual(self.f.c.calls['submit'],0)
+  self.f.ready('pc');self.assertEqual(self.f.tick(task)['state'],'done');self.assertEqual(self.f.c.calls['submit'],1)
+ def test_unknown_cloud_status_is_not_reported_as_running(self):
+  task=self.f.accept(channel='C0CDRTGJU1K');self.f.video(task);self.f.plan(task,'video_cloud');invoke=self.f.c.invoke
+  def unknown(key,kind,payload):
+   result=invoke(key,kind,payload)
+   if kind=='poll':result['state']='unrecognized-provider-error'
+   return result
+  self.f.c.invoke=unknown;result=self.f.tick(task)
+  self.assertEqual(result['state'],'waiting');self.assertIn('UNKNOWN_CLOUD_STATE',result['reason']);self.assertEqual(self.f.c.calls['submit'],1)
  def test_release_audit_preserves_thread_operation_receipt_and_rejects_empty_reset(self):
   self.f.ready('mac');task=self.f.accept();plan=self.f.plan(task);self.f.tick(task)
   root=self.h.root;first=audit(root,'a'*40);second=audit(root,'a'*40)
