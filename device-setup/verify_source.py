@@ -9,7 +9,7 @@ import re
 
 from prepare_source import IGNORE, selected
 
-ATTRIBUTES = '* text=auto\n*.sh text eol=lf\n*.py text eol=lf\n'
+ATTRIBUTES = '* text=auto eol=lf\n*.sh text eol=lf\n*.py text eol=lf\n'
 
 
 def verify(root: Path, expected_manifest: str | None = None, strict: bool = False) -> dict:

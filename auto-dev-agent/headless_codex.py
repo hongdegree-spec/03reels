@@ -8,6 +8,7 @@ import time
 import uuid
 import codex_task
 import execution_metrics
+import video_cloud
 
 PROCESSES = {}
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,7 +59,7 @@ def start(store, route, row, prompt, result_path):
     job.mkdir(parents=True)
     session = store.get_meta('headless_codex_session:' + row['parent']) or ''
     cwd = route.get('native_thread_bindings', {}).get(row['parent'], {}).get('cwd', str(ROOT))
-    body = RULES.read_text() + '\n' + prompt
+    body = RULES.read_text() + '\n' + prompt + video_cloud.local_instructions(route)
     (job / 'prompt.md').write_text(body)
     with (job / 'prompt.md').open() as source, (job / 'events.jsonl').open('w') as log:
         proc = subprocess.Popen(command(cfg, session, job / 'final.txt'), stdin=source,

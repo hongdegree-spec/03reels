@@ -1,17 +1,17 @@
 {
-  "schema_version": 1,
-  "coordinator": "mac",
+  "schema_version": 2,
+  "coordinator": "dot",
   "availability_max_age_seconds": 60,
-  "required_channel_devices": {"C0C6JKKBCHH": "pc"},
-  "channel_priority": {"원고작성": 200, "개발지시": 100},
-  "paused_channels": ["영업채널"],
-  "capabilities": {
-    "mac": ["writing", "development", "other"],
-    "pc": ["writing"]
+  "aging_seconds": 30,
+  "disk_min_gib": 20,
+  "load_max_ratio": 0.95,
+  "default_background_slots": 2,
+  "default_background_weight_limit": 4,
+  "channel_priority": {
+    "원고작성": 200,
+    "개발지시": 100
   },
-  "tie_order": {
-    "writing": ["pc", "mac"],
-    "development": ["mac", "pc"],
-    "other": ["mac", "pc"]
-  }
+  "paused_channels": [
+    "영업채널"
+  ]
 }

@@ -1,0 +1,21 @@
+{
+  "target": {
+    "namespace": "official_cli",
+    "environment_id": null,
+    "discovery_source": "official_cli_environment_picker",
+    "observed_environment_ids": [],
+    "discovery_evidence": null,
+    "approved": false,
+    "remote_branch": null,
+    "remote_source_sha": null,
+    "repository_source_verified": false,
+    "source_evidence": null
+  },
+  "release": {
+    "approved": false,
+    "trial_id": null,
+    "neutral_only": false,
+    "media": false,
+    "authorization_evidence": null
+  }
+}

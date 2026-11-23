@@ -1,0 +1,30 @@
+{
+  "enabled": false,
+  "migration_verified": false,
+  "legacy_consumers_excluded": false,
+  "pixel_slack_required": true,
+  "max_continuation_steps": 5,
+  "intake_not_before": null,
+  "isolated_roots": {},
+  "canonical_queue_id": "03reels-dot-main",
+  "workspace_id": "T0C69EYP7EK",
+  "author_id": "U0C7K7F9LD6",
+  "source_repository": "hongdegree-spec/03reels",
+  "source_ref": "refs/heads/codex/dot-slack-pixel-github-integration-20261122",
+  "source_revision": null,
+  "devices": {},
+  "channels": {
+    "C0CDRTGJU1K": {"label": "영상편집", "paused": false},
+    "C0C6JKKBCHH": {"label": "원고작성", "paused": false},
+    "C0C69UN1N31": {"label": "개발지시", "paused": false},
+    "C0C7XMEUVNU": {"label": "스케줄관리", "paused": false},
+    "C0C73JAMFU2": {"label": "영업채널", "paused": true}
+  },
+  "profiles": {
+    "writing": {"workflow_id": "existing-writing-guides", "capabilities": ["writing"], "accounts": [], "files": [], "tools": [], "screen": false, "weight": 1, "stage": "task", "priority": 200},
+    "development": {"workflow_id": "existing-development-guides", "capabilities": ["development"], "accounts": [], "files": [], "tools": [], "screen": false, "weight": 1, "stage": "task", "priority": 100},
+    "scheduling": {"workflow_id": "existing-schedule-guides", "capabilities": ["scheduling"], "accounts": [], "files": [], "tools": [], "screen": false, "weight": 1, "stage": "task", "priority": 0},
+    "video_download": {"workflow_id": "existing-approved-video-download", "capabilities": ["video_download"], "accounts": [], "files": [], "tools": [], "screen": true, "weight": 1, "stage": "download", "priority": 0},
+    "video_cloud": {"workflow_id": "existing-cloud-ffmpeg-guides", "capabilities": [], "accounts": [], "files": [], "tools": [], "screen": false, "weight": 1, "stage": "cloud", "priority": 0}
+  }
+}

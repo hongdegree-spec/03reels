@@ -1,3 +1,4 @@
+from test_legacy_runner_support import tick as legacy_tick
 import json
 import os
 from pathlib import Path
@@ -34,7 +35,7 @@ class HeadlessTests(unittest.TestCase):
  def accept(self,ts='200.1',parent=None,text='읽기 검증'):
   with self.store.db:self.store.accept({'ts':ts,'user':'U0123456789','text':text,**({'thread_ts':parent} if parent else {})},'U0123456789','100.0')
   self.store.change(ts,acked=1)
- def step(self,slots=1):return ide_bridge.advance(self.store,self.slack,self.route,None,self.root,headless_slots=slots)
+ def step(self,slots=1):return ide_bridge.legacy_advance(self.store,self.slack,self.route,None,self.root,headless_slots=slots)
  def manifest(self,ts='200.1'):return json.loads(self.store.get_meta('ide_job:'+ts))
  def finish(self):
   m=self.manifest()
@@ -146,14 +147,14 @@ class HeadlessTests(unittest.TestCase):
   cfg={'enabled':True,'codex_home':str(self.root),'ipc_socket':'unused','cutover_at':'100.0','routes':routes,'codex':{**self.route['codex'],'parallel':1}}
   factory=lambda settings,path: FakeSlack([{'ts':'200.1','user':'U0123456789','text':'지시'}],members=['U0123456789'])
   with patch.object(ide_bridge,'seed_pipeline_threads',return_value=0):
-   rows=ide_bridge.tick(cfg,self.root/'tick',ipc_factory=lambda _:None,slack_factory=factory)
+   rows=legacy_tick(cfg,self.root/'tick',ipc_factory=lambda _:None,slack_factory=factory)
   self.assertEqual(sum(r.get('headless_started',0) for r in rows),1)
  def test_priority_wins_over_configuration_order_and_paused_route_never_polls(self):
   routes=[{**self.route,'label':label,'priority':priority,'paused':paused,'instruction_senders':'channel_members','slack':{'channel_id':channel,'approver_id':'U0123456789'}} for label,channel,priority,paused in [('영업채널','C0111111111',0,True),('스케줄관리','C0222222222',0,False),('원고작성','C0333333333',100,False),('개발지시','C0444444444',100,False)]]
   cfg={'enabled':True,'codex_home':str(self.root),'ipc_socket':'unused','cutover_at':'100.0','routes':routes,'codex':{**self.route['codex'],'parallel':1}}
   factory=lambda settings,path: FakeSlack([{'ts':'200.1','user':'U0123456789','text':'지시'}],members=['U0123456789'])
   with patch.object(ide_bridge,'seed_pipeline_threads',return_value=0):
-   rows=ide_bridge.tick(cfg,self.root/'priority',ipc_factory=lambda _:None,slack_factory=factory)
+   rows=legacy_tick(cfg,self.root/'priority',ipc_factory=lambda _:None,slack_factory=factory)
   self.assertEqual(rows[0]['channel'],'원고작성')
   self.assertEqual(rows[0]['headless_started'],1)
   self.assertEqual(sum(r.get('headless_started',0) for r in rows),1)
