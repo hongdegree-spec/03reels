@@ -20,6 +20,9 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 sys.dont_write_bytecode = True  # Imported protected modules remain read-only.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'content-pipeline'))
+from slack_api import verify_video_sender
+
 DELIVERIES = Path(__file__).resolve().parents[1] / '.runs/deliveries'
 MAX_BYTES = 1_000_000_000
 MISSING_SCOPE = 'Slack 앱에 files:write 추가·재설치 필요'
@@ -42,7 +45,6 @@ class Client:
 
     @classmethod
     def from_existing_modules(cls):
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'content-pipeline'))
         from slack_api import token
         from notion_api import tls_context
         from https_transport import Handler
@@ -82,8 +84,12 @@ class Client:
             raise UploadError('API_ERROR', f'Slack {method}: {code}')
         return result, headers
 
-    def check_permission(self):
+    def check_permission(self, channel=None):
         auth, headers = self.api('auth.test')
+        try:
+            verify_video_sender(channel, auth)
+        except ValueError as exc:
+            raise UploadError('WRONG_VIDEO_SENDER', str(exc), 3) from None
         scopes = set(re.split(r'[,\s]+', headers.get('x-oauth-scopes', '').strip()))
         if 'files:write' not in scopes:
             raise UploadError('MISSING_FILES_WRITE', MISSING_SCOPE, 3)
@@ -130,7 +136,7 @@ def upload(filename, channel, thread_ts, initial_comment='완성 MP4입니다.',
         if info.st_size > MAX_BYTES:
             raise UploadError('FILE_TOO_LARGE', '1GB를 넘는 파일은 전송할 수 없습니다.')
         client = client or Client.from_existing_modules()
-        team = client.check_permission()  # exactly once per invocation; before upload APIs
+        team = client.check_permission(channel)
         deliveries = Path(deliveries)
         deliveries.mkdir(parents=True, exist_ok=True)
         # Freeze the exact bytes that will be hashed and sent; no 1GB RAM allocation.
@@ -200,7 +206,7 @@ def main(argv=None, *, client=None):
     args = parser.parse_args(argv)
     try:
         if args.auth_only:
-            (client or Client.from_existing_modules()).check_permission()
+            (client or Client.from_existing_modules()).check_permission(args.channel)
             result = {'status': 'permission_granted', 'files_write': True, 'upload_attempted': False}
         else:
             if not args.file:

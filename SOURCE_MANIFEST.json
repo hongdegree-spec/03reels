@@ -506,8 +506,8 @@
     },
     {
       "path": "content-pipeline/slack_api.py",
-      "bytes": 10178,
-      "sha256": "5cf0a18b04f75d8817b773b2dfd464b1d5516d58d07ba54fe314105f99bf91f0"
+      "bytes": 11058,
+      "sha256": "19d5acf1e86bd36098945b60c41afa14a4bd37d756440a70c2e17486a78888dc"
     },
     {
       "path": "content-pipeline/slack_channel_router.py",
@@ -586,8 +586,8 @@
     },
     {
       "path": "content-pipeline/test_slack.py",
-      "bytes": 6144,
-      "sha256": "87aab8d6d41981ced72ab4d1d272a6d77fd062baa90ba0d90f0e2ab87d155f2a"
+      "bytes": 8400,
+      "sha256": "c6a71190ed1a92f41643f4e7b2be33568bbdc62d3e552a1adc60d303867abf4c"
     },
     {
       "path": "content-pipeline/test_slack_channel_router.py",
@@ -1196,8 +1196,8 @@
     },
     {
       "path": "영상편집기능/editor/slack_upload.py",
-      "bytes": 12335,
-      "sha256": "ad2ad92dd9d6f6cec2dc49579bad03d3038d3bd2b589912bba4a40e2feb2d834"
+      "bytes": 12521,
+      "sha256": "aae6e89bd88a4d49638ed55eb6dd609a69bdbd29408610b8c6adbd3940e9aed0"
     },
     {
       "path": "영상편집기능/editor/test/assembly.test.mjs",
@@ -1266,8 +1266,8 @@
     },
     {
       "path": "영상편집기능/editor/test/test_slack_upload.py",
-      "bytes": 9563,
-      "sha256": "dfc7f24114347c31c7696bf038778098b745de4cf01e0558c629ae7369269b7e"
+      "bytes": 10584,
+      "sha256": "f13b380452dcc6b634ca3a3a8c0f8f1ebeff52087d014e0fd0c2b050be985101"
     },
     {
       "path": "영상편집기능/editor/test/test_transcribe.py",
