@@ -360,12 +360,73 @@ class IdeBridgeTests(unittest.TestCase):
         self.assertEqual(self.ipc.start.call_count, 1)
         self.assertIn('중복 개발', str(self.slack.sent))
 
+    def test_lost_ipc_reply_recovers_only_the_exact_dispatched_prompt(self):
+        self.accept()
+        self.ipc.start.side_effect = TimeoutError('lost after acceptance')
+        with self.assertRaises(TimeoutError):
+            self.run_step()
+        prompt = self.ipc.start.call_args.args[1]
+        def user_turn(turn, text):
+            self.record('event_msg', {'type':'task_started', 'turn_id':turn})
+            self.record('response_item', {'type':'message', 'role':'user',
+                'content':[{'type':'input_text','text':text}]})
+        user_turn('other-turn', prompt + ' amended')
+        self.record('event_msg', {'type':'task_complete', 'turn_id':'other-turn'})
+        self.assertEqual(self.run_step()['state'], 'uncertain_submission')
+        user_turn('native-turn', prompt)
+        self.public('원래 스레드의 편집 결과', 'final_answer')
+        self.finish()
+        self.assertEqual(self.run_step()['state'], 'reported')
+        self.assertEqual(self.manifest()['turn_id'], 'native-turn')
+        self.assertEqual(self.ipc.start.call_count, 1)
+        self.assertEqual(list(self.slack.sent.values())[-1][1], '200.1')
+
+    def test_conflicting_receipts_do_not_bind_or_resend_a_dispatch(self):
+        self.accept()
+        self.ipc.start.side_effect = TimeoutError()
+        with self.assertRaises(TimeoutError):
+            self.run_step()
+        prompt = self.ipc.start.call_args.args[1]
+        for turn in ('first-turn', 'second-turn'):
+            self.record('event_msg', {'type':'task_started','turn_id':turn})
+            self.record('response_item', {'type':'message','role':'user',
+                'content':[{'type':'input_text','text':prompt}]})
+            self.record('event_msg', {'type':'task_complete','turn_id':turn})
+        self.assertEqual(self.run_step()['state'], 'uncertain_submission')
+        self.assertEqual(self.ipc.start.call_count, 1)
+
+    def test_late_result_reaches_original_thread_then_releases_next_comment(self):
+        self.start()
+        self.public('원래 실행의 편집 결과', 'final_answer')
+        self.record('event_msg', {'type':'task_complete','turn_id':'native-turn'})
+        self.assertEqual(self.run_step()['state'], 'result_missing')
+        self.accept('201.1', '다음 편집', '200.1')
+        Path(self.manifest()['result_file']).write_text(json.dumps({
+            'state':'done','summary':'편집 완료','verification':'확인','question':''}))
+        self.ipc.start.return_value = 'next-edit-turn'
+        self.run_step()
+        self.assertEqual(self.store.message('200.1')['state'], 'reported')
+        self.assertIn(('원래 실행의 편집 결과', '200.1'), self.slack.sent.values())
+        self.run_step()
+        self.assertEqual(self.store.message('201.1')['state'], 'ide_running')
+        self.assertEqual(self.ipc.start.call_count, 2)
+
     def test_missing_result_is_not_reported_as_success(self):
         self.start(); self.public('끝났습니다.', 'final_answer')
         self.record('event_msg', {'type': 'task_complete', 'turn_id': 'native-turn'})
         self.assertEqual(self.run_step()['state'], 'result_missing')
         self.assertNotEqual(self.store.message('200.1')['state'], 'reported')
         self.assertNotIn('최종 결과', str(self.slack.sent))
+
+    def test_late_continuation_after_stop_never_restarts_work(self):
+        self.start()
+        self.record('event_msg', {'type':'task_complete','turn_id':'native-turn'})
+        self.assertEqual(self.run_step()['state'], 'result_missing')
+        self.accept('201.1', '중지', '200.1')
+        self.finish('continue')
+        self.run_step()
+        self.assertEqual(self.store.message('200.1')['state'], 'cancelled')
+        self.assertEqual(self.ipc.start.call_count, 1)
 
     def test_optional_result_evidence_does_not_block_finished_job_or_reexecute(self):
         self.start(); self.finish()

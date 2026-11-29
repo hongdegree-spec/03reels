@@ -56,6 +56,21 @@ class HTTPMock:
 
 
 class UploadTests(unittest.TestCase):
+    def test_video_files_use_the_same_verified_bot_as_thread_feedback(self):
+        bot = {'ok': True, 'team_id': 'T0C69EYP7EK', 'user_id': 'U0C6UNG4ZUL', 'bot_id': 'B0C6KNXSD61'}
+        for wrong in ({'user_id': 'U0123456789'}, {'bot_id': None}):
+            http = HTTPMock([Response({**bot, **wrong}, 'files:write')])
+            with self.subTest(wrong=wrong), self.assertRaises(upload.UploadError) as caught:
+                upload.upload(self.file, 'C0CDRTGJU1K', THREAD, client=upload.Client(TOKEN, http), deliveries=self.store)
+            self.assertEqual(caught.exception.code, 'WRONG_VIDEO_SENDER')
+            self.assertEqual(len(http.requests), 1)
+            self.assertFalse(self.store.exists())
+        responses = success()
+        responses[0] = Response(bot, 'files:write')
+        result = upload.upload(self.file, 'C0CDRTGJU1K', THREAD,
+                               client=upload.Client(TOKEN, HTTPMock(responses)), deliveries=self.store)
+        self.assertEqual(result['status'], 'uploaded')
+
     def test_expected_cloud_output_hash_blocks_before_upload(self):
         mock = HTTPMock([auth()])
         client = upload.Client(TOKEN, mock)
