@@ -141,8 +141,8 @@
     },
     {
       "path": "auto-dev-agent/ide_bridge.py",
-      "bytes": 81738,
-      "sha256": "a67268b2ad709cea264dadd0078a72598d4392cfb89afdbe1444073bf22cf1a9"
+      "bytes": 85384,
+      "sha256": "00deed0d92e35eb659e0ce303b17cde9d405d4adbd17427c77717855ff453439"
     },
     {
       "path": "auto-dev-agent/ide_ipc.py",
@@ -256,8 +256,8 @@
     },
     {
       "path": "auto-dev-agent/test_ide_bridge.py",
-      "bytes": 55212,
-      "sha256": "3903633dee315cbd4e73e029f1b26050d07f6720dfdc40c953dc1f055542c31b"
+      "bytes": 58545,
+      "sha256": "755fcf41b582be801d38522e43475b88d38283a700a0fe63cded50d501fa480c"
     },
     {
       "path": "auto-dev-agent/test_ide_panels.py",
