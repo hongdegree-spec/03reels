@@ -418,6 +418,16 @@ class IdeBridgeTests(unittest.TestCase):
         self.assertNotEqual(self.store.message('200.1')['state'], 'reported')
         self.assertNotIn('최종 결과', str(self.slack.sent))
 
+    def test_late_continuation_after_stop_never_restarts_work(self):
+        self.start()
+        self.record('event_msg', {'type':'task_complete','turn_id':'native-turn'})
+        self.assertEqual(self.run_step()['state'], 'result_missing')
+        self.accept('201.1', '중지', '200.1')
+        self.finish('continue')
+        self.run_step()
+        self.assertEqual(self.store.message('200.1')['state'], 'cancelled')
+        self.assertEqual(self.ipc.start.call_count, 1)
+
     def test_optional_result_evidence_does_not_block_finished_job_or_reexecute(self):
         self.start(); self.finish()
         path = Path(self.manifest()['result_file'])
