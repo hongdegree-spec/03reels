@@ -157,6 +157,29 @@ def new_public(path, offset, turn_id, active_turn=''):
     return end, active_turn, messages, finished
 
 
+def dispatched_turn(path, offset, prompt_digest):
+    """Recover a lost start reply only from the exact user input in this chat."""
+    candidates = set()
+    turn = None
+    if not path.exists():
+        return None
+    for _, record in records(path, offset):
+        payload = record.get('payload', {})
+        if record.get('type') == 'event_msg':
+            if payload.get('type') == 'task_started':
+                turn = payload.get('turn_id')
+            elif payload.get('type') in ('task_complete', 'turn_aborted') and payload.get('turn_id') == turn:
+                turn = None
+        elif turn and record.get('type') == 'response_item' and payload.get('type') == 'message' and payload.get('role') == 'user':
+            parts = payload.get('content', [])
+            if len(parts) == 1 and parts[0].get('type') == 'input_text':
+                value = parts[0].get('text')
+                if isinstance(value, str) and hashlib.sha256(value.encode()).hexdigest() == prompt_digest:
+                    candidates.add(turn)
+            turn = None
+    return candidates.pop() if len(candidates) == 1 else None
+
+
 def seed_pipeline_threads(store, route, database=ROOT / 'content-pipeline/state/jobs.sqlite3'):
     """Recover missed bot roots from verified original task/thread links, read-only."""
     if route['label'] != '원고작성' or not Path(database).exists():
@@ -732,7 +755,69 @@ def advance_fifo_threads(store, slack, route, ipc, home, panels, claude_slots, n
             **({'thread_waits': waits} if waits else {})}
 
 
+def read_native_result(result_path):
+    result = json.loads(result_path.read_text())
+    required = {'state', 'summary', 'verification', 'question'}
+    if (not isinstance(result, dict) or not required.issubset(result)
+            or result['state'] not in ('done', 'continue', 'needs_input')
+            or any(not isinstance(result[k], str) for k in required)
+            or not result['summary'].strip() or not result['verification'].strip()
+            or (result['state'] == 'needs_input' and not result['question'].strip())):
+        raise ValueError('담당 대화의 결과 기록 형식을 확인해야 합니다.')
+    # Preserve the original result artifact, including optional evidence.
+    # Only validated control/report fields influence execution or reporting.
+    return {key: result[key] for key in required}
+
+
+def finish_native_result(store, slack, row, manifest, result):
+    terminal = manifest.get('native_terminal', '')
+    if result['state'] == 'continue':
+        if terminal in ('turn_aborted', 'turn_superseded'):
+            send_public(slack, row, 'commentary', result['summary'] + '\n담당 실행이 중단됐습니다. 남은 작업은 보존했으며 자동 재실행하지 않습니다.',
+                        'ide:interrupted-checkpoint:' + row['ts'] + ':' + manifest['turn_id'])
+            store.change(row['ts'], state='ide_interrupted', result=json.dumps(result, ensure_ascii=False))
+            return {'state': 'interrupted', 'instruction': row['ts']}
+        send_public(slack, row, 'commentary', manifest.get('final_text') or result['summary'],
+                    'ide:continue:' + row['ts'] + ':' + manifest['turn_id'])
+        previous = manifest.get('continuation_digest')
+        digest = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
+        count = manifest.get('no_progress_count', 0) + 1 if digest == previous else 0
+        if count >= 3:
+            slack.post('ide:stalled:' + row['ts'], '같은 미완료 결과가 반복돼 실행을 멈췄습니다. 완료로 표시하지 않았습니다.\n' + clean(result['summary']), row['parent'])
+            store.change(row['ts'], state='ide_stalled')
+            return {'state': 'stalled'}
+        manifest.update(continuation_digest=digest, no_progress_count=count)
+        with store.db: store.set_meta('ide_job:' + row['ts'], json.dumps(manifest))
+        store.change(row['ts'], state='queued', result=json.dumps(result, ensure_ascii=False))
+        return {'state': 'continuing'}
+    text = manifest.get('final_text') or (result['summary'] + '\n\n검증: ' + result['verification'])
+    if result['question'] and result['question'] not in text: text += '\n\n질문: ' + result['question']
+    send_public(slack, row, 'final_answer', text, 'ide:final:' + row['ts'] + ':' + manifest['turn_id'])
+    store.change(row['ts'], state='reported', result=json.dumps(result, ensure_ascii=False))
+    cleanup = desktop_app_control.finish_instruction(row['ts']) if result['state'] == 'done' else {'state':'preserved'}
+    return {'state': 'reported', 'outcome': result['state'], 'desktop_cleanup':cleanup}
+
+
+def recover_late_native_results(store, slack):
+    """Publish a terminal turn's late result without launching another turn."""
+    rows = store.db.execute("SELECT s.*,m.value AS manifest FROM messages s JOIN meta m "
+                            "ON m.key='ide_job:'||s.ts WHERE s.state='ide_result_missing'").fetchall()
+    for row in rows:
+        manifest = json.loads(row['manifest'])
+        if not (manifest.get('finished') and manifest.get('turn_id') and manifest.get('result_file')):
+            continue
+        path = Path(manifest['result_file'])
+        if path.parent != (store.directory / 'results').resolve() or path.is_symlink():
+            continue
+        try:
+            result = read_native_result(path)
+        except (FileNotFoundError, ValueError):
+            continue
+        finish_native_result(store, slack, row, manifest, result)
+
+
 def advance(store, slack, route, ipc, home, allow_start=True, panels=None, allow_claude=None, claude_slots=None, headless_slots=1, native_slots=None):
+    recover_late_native_results(store, slack)
     if route.get('label')=='영상편집' and route.get('video_execution',{}).get('mode')=='cloud_ffmpeg':
         import video_cloud_pipeline
         legacy=[];legacy_parents=set();updates=[]
@@ -795,17 +880,29 @@ def _advance(store, slack, route, ipc, home, allow_start=True, panels=None, inst
                  if manifest['thread_id'] != route['thread_id'] else None}
         path = thread_source(home, route['thread_id'], root=Path(route['cwd']))
         control = store.db.execute("SELECT ts FROM messages WHERE parent=? AND state='control' AND acked=1 AND CAST(ts AS REAL)>CAST(? AS REAL) ORDER BY ts LIMIT 1", (row['parent'], row['ts'])).fetchone()
-        if control and row['state'] == 'ide_running':
+        if row['state'] == 'ide_dispatching':
+            digest = manifest.get('prompt_sha256')
+            if not digest:
+                # Older attempts have no hash. Rebuild their original prompt with the
+                # unique result path. A changed guide or history yields no match.
+                instruction_identity(store, route, row)
+                prompt = instruction_prompt(store, route, row, Path(manifest['result_file']))
+                digest = hashlib.sha256(prompt.encode()).hexdigest()
+            turn = dispatched_turn(path, manifest['offset'], digest)
+            if not turn:
+                slack.post('ide:uncertain:' + row['ts'], 'VS Code로 전달한 지시의 접수 응답이 미확인입니다. 중복 개발을 막기 위해 다시 입력하지 않았습니다. 담당 대화에서 해당 지시의 실행 여부를 확인해야 합니다.', row['parent'])
+                return {'state': 'uncertain_submission', 'instruction': row['ts']}
+            manifest['turn_id'] = turn
+            with store.db:
+                store.set_meta('ide_job:' + row['ts'], json.dumps(manifest))
+                store.db.execute("UPDATE messages SET state='ide_running' WHERE ts=?", (row['ts'],))
+        if control:
             owner = ipc.owner(route['thread_id'])
             if not owner: return {'state': 'waiting_to_stop_ide'}
             ipc.interrupt(route['thread_id'], manifest['turn_id'], owner)
             store.change(row['ts'], state='cancelled')
             store.change(control['ts'], state='reported')
             return {'state': 'cancelled'}
-        if row['state'] == 'ide_dispatching':
-            # An uncertain submit must never be replayed automatically.
-            slack.post('ide:uncertain:' + row['ts'], 'VS Code로 전달한 지시의 접수 응답이 미확인입니다. 중복 개발을 막기 위해 다시 입력하지 않았습니다. 담당 대화에서 해당 지시의 실행 여부를 확인해야 합니다.', row['parent'])
-            return {'state': 'uncertain_submission', 'instruction': row['ts']}
         report_start(slack, route, row, manifest)
         end, active, updates, finished = new_public(path, manifest['offset'], manifest['turn_id'], manifest.get('active_turn', ''))
         # One historical repair pass: old readers advanced their cursor past aborts.
@@ -840,42 +937,7 @@ def _advance(store, slack, route, ipc, home, allow_start=True, panels=None, inst
             slack.post('ide:missing:' + row['ts'], '담당 VS Code 실행은 종료됐지만 검증 결과 기록이 없습니다. 완료로 표시하지 않았습니다. 담당 대화에서 실행 결과 확인이 필요합니다.', row['parent'])
             store.change(row['ts'], state='ide_result_missing')
             return {'state': 'result_missing'}
-        result = json.loads(result_path.read_text())
-        required = {'state', 'summary', 'verification', 'question'}
-        if (not isinstance(result, dict) or not required.issubset(result)
-                or result['state'] not in ('done', 'continue', 'needs_input')
-                or any(not isinstance(result[k], str) for k in required)
-                or not result['summary'].strip() or not result['verification'].strip()
-                or (result['state'] == 'needs_input' and not result['question'].strip())):
-            raise ValueError('담당 대화의 결과 기록 형식을 확인해야 합니다.')
-        # Preserve the original result artifact, including optional evidence.
-        # Only validated control/report fields influence execution or reporting.
-        result = {key: result[key] for key in required}
-        if result['state'] == 'continue':
-            if terminal in ('turn_aborted', 'turn_superseded'):
-                send_public(slack, row, 'commentary', result['summary'] + '\n담당 실행이 중단됐습니다. 남은 작업은 보존했으며 자동 재실행하지 않습니다.',
-                            'ide:interrupted-checkpoint:' + row['ts'] + ':' + manifest['turn_id'])
-                store.change(row['ts'], state='ide_interrupted', result=json.dumps(result, ensure_ascii=False))
-                return {'state': 'interrupted', 'instruction': row['ts']}
-            send_public(slack, row, 'commentary', manifest.get('final_text') or result['summary'],
-                        'ide:continue:' + row['ts'] + ':' + manifest['turn_id'])
-            previous = manifest.get('continuation_digest')
-            digest = hashlib.sha256(json.dumps(result, sort_keys=True).encode()).hexdigest()
-            count = manifest.get('no_progress_count', 0) + 1 if digest == previous else 0
-            if count >= 3:
-                slack.post('ide:stalled:' + row['ts'], '같은 미완료 결과가 반복돼 실행을 멈췄습니다. 완료로 표시하지 않았습니다.\n' + clean(result['summary']), row['parent'])
-                store.change(row['ts'], state='ide_stalled')
-                return {'state': 'stalled'}
-            manifest.update(continuation_digest=digest, no_progress_count=count)
-            with store.db: store.set_meta('ide_job:' + row['ts'], json.dumps(manifest))
-            store.change(row['ts'], state='queued', result=json.dumps(result, ensure_ascii=False))
-            return {'state': 'continuing'}
-        text = manifest.get('final_text') or (result['summary'] + '\n\n검증: ' + result['verification'])
-        if result['question'] and result['question'] not in text: text += '\n\n질문: ' + result['question']
-        send_public(slack, row, 'final_answer', text, 'ide:final:' + row['ts'] + ':' + manifest['turn_id'])
-        store.change(row['ts'], state='reported', result=json.dumps(result, ensure_ascii=False))
-        cleanup = desktop_app_control.finish_instruction(row['ts']) if result['state'] == 'done' else {'state':'preserved'}
-        return {'state': 'reported', 'outcome': result['state'], 'desktop_cleanup':cleanup}
+        return finish_native_result(store, slack, row, manifest, read_native_result(result_path))
     pending = eligible_queue(store, route)
     queued = next((r for r in pending if r['ts'] == instruction_ts), None) if instruction_ts else (pending[0] if pending else None)
     if not queued: return {'state': 'idle'}
@@ -931,13 +993,17 @@ def _advance(store, slack, route, ipc, home, allow_start=True, panels=None, inst
     manifest.update(offset=path.stat().st_size, active_turn='', finished=False, result_file=str(result_path),
                     client_message_id=client_message_id, thread_id=route['thread_id'],
                     conversation_mode=route.get('conversation_mode'), cwd=route.get('cwd', str(ROOT)))
-    with store.db: store.set_meta('ide_job:' + row['ts'], json.dumps(manifest))
-    store.change(row['ts'], state='ide_dispatching')
     prompt = instruction_prompt(store, route, row, result_path)
+    manifest.pop('turn_id', None)
+    manifest['prompt_sha256'] = hashlib.sha256(prompt.encode()).hexdigest()
+    with store.db:
+        store.set_meta('ide_job:' + row['ts'], json.dumps(manifest))
+        store.db.execute("UPDATE messages SET state='ide_dispatching' WHERE ts=?", (row['ts'],))
     turn = ipc.start(route['thread_id'], prompt, client_message_id, owner)
     manifest['turn_id'] = turn
-    with store.db: store.set_meta('ide_job:' + row['ts'], json.dumps(manifest))
-    store.change(row['ts'], state='ide_running')
+    with store.db:
+        store.set_meta('ide_job:' + row['ts'], json.dumps(manifest))
+        store.db.execute("UPDATE messages SET state='ide_running' WHERE ts=?", (row['ts'],))
     report_start(slack, route, row, manifest)
     return {'state': 'started', 'thread_id': route['thread_id'], 'turn_id': turn}
 
