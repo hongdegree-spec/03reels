@@ -811,7 +811,14 @@ def recover_late_native_results(store, slack):
             continue
         try:
             result = read_native_result(path)
-        except (FileNotFoundError, ValueError):
+        except (OSError, ValueError):
+            continue
+        if result['state'] == 'continue' and store.db.execute(
+                "SELECT 1 FROM messages WHERE parent=? AND ts>? AND text='중지' "
+                "AND acked=1 AND state IN ('control','reported') LIMIT 1", (row['parent'], row['ts'])).fetchone():
+            send_public(slack, row, 'commentary', result['summary'] + '\n이후 접수한 중지 지시에 따라 종료합니다.',
+                        'ide:late-stop:' + row['ts'] + ':' + manifest['turn_id'])
+            store.change(row['ts'], state='cancelled', result=json.dumps(result, ensure_ascii=False))
             continue
         finish_native_result(store, slack, row, manifest, result)
 
