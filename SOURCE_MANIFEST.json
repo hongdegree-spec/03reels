@@ -756,8 +756,8 @@
     },
     {
       "path": "device-setup/video_smoke.py",
-      "bytes": 1966,
-      "sha256": "98225828b8377b05af02843d3d9002afc89102fed0f3e287842cffec63276998"
+      "bytes": 2013,
+      "sha256": "0f147eb23d401c0645cfe2bca5e24301b26cea83986e20a3f927cf3f1af8e324"
     },
     {
       "path": "device-setup/video_trial_preflight.py",

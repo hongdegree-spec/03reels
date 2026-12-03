@@ -3,7 +3,7 @@ import argparse,json,platform,subprocess,sys,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'auto-dev-agent'),str(ROOT/'device-setup'),str(ROOT/'영상편집기능/editor/test')]
-MODULES=['test_video_cloud','test_video_cloud_pipeline','test_video_cloud_fair_queue','test_video_drive_output',
+MODULES=['test_episode_project','test_workflow_context','test_video_cloud','test_video_cloud_pipeline','test_video_cloud_fair_queue','test_video_drive_output',
  'test_cloud_ffmpeg_worker','test_video_official_cli','test_video_template_contract','test_video_release','test_video_task_port','test_video_trial_preflight',
  'test_slack_upload','test_slack_dev','test_headless_codex','test_ide_bridge']
 KNOWN={'test_ide_bridge.IdeBridgeTests.test_daily_reference_tick_hook_enqueues_once_and_rejects_wrong_channel',
