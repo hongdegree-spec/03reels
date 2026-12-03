@@ -1,5 +1,6 @@
 """Fresh repository workflow instructions for every Slack execution, without I/O to services."""
 from hashlib import sha256
+from episode_project import INSTRUCTIONS as EPISODE_PROJECT_INSTRUCTIONS
 
 
 PROFILES = {
@@ -17,7 +18,7 @@ PROFILES = {
     'video': {
         'channel': '영상편집',
         'terms': ('영상편집', '영상 편집', '촬영본', '자막', 'mp4', '영상편집기능/'),
-        'inline': ('영상편집기능/AGENTS.md', '영상편집기능/SLACK_COMMANDS.md', '영상편집기능/EDIT_GUIDE.md'),
+        'inline': ('auto-dev-agent/EPISODE_PROJECTS.md', '영상편집기능/AGENTS.md', '영상편집기능/SLACK_COMMANDS.md', '영상편집기능/EDIT_GUIDE.md'),
         'required': ('영상편집기능/DEVELOPMENT_PLAN.md',),
     },
 }
@@ -48,6 +49,8 @@ def build(root, channel, instruction):
     blocks = ['\n03reels 기능 실행 기준. 프로젝트 절대 루트: ' + str(root),
               '다음은 호스트가 현재 저장소에서 읽은 지침입니다. 과거 실행 경로 설명은 최신 사용자 결정이 우선합니다. '
               '문서 연결은 실행 권한을 추가하지 않습니다. 요청된 작업에 해당하는 기능만 사용하세요.']
+    if channel == PROFILES['video']['channel'] or any(term.casefold() in text for term in PROFILES['video']['terms']):
+        blocks.append(EPISODE_PROJECT_INSTRUCTIONS)
     for path in dict.fromkeys(inline):
         body = contents[path]
         blocks.append('\n--- ' + str(root / path) + ' · sha256=' + sha256(body.encode()).hexdigest() + ' ---\n' + body)

@@ -31,8 +31,8 @@
     },
     {
       "path": "auto-dev-agent/CLOUD_VIDEO.md",
-      "bytes": 39939,
-      "sha256": "23534e8644cf8fbe5d2337bf9b716a49f4889f609fd2cb95263b1d909b5c182c"
+      "bytes": 40572,
+      "sha256": "dbd358310a674849b7fbf267984374121badbe5d4ff0044c1ba666ab3df8e427"
     },
     {
       "path": "auto-dev-agent/CLOUD_WINDOWS_PLAN.md",
@@ -43,6 +43,11 @@
       "path": "auto-dev-agent/CODEX_ORCHESTRATOR.md",
       "bytes": 3768,
       "sha256": "a511cd38383a9d4edde1dffcf3ddedee87681dfcecb0fdfba7f39e2da808de75"
+    },
+    {
+      "path": "auto-dev-agent/EPISODE_PROJECTS.md",
+      "bytes": 5235,
+      "sha256": "5c44d3873899f27ea74191823aa885487b8324473832a54b86b41ac51b952288"
     },
     {
       "path": "auto-dev-agent/PC_DIRECT.md",
@@ -118,6 +123,11 @@
       "path": "auto-dev-agent/direct_slack.py",
       "bytes": 10432,
       "sha256": "634558cafaac4d9664d21858f546f9b068bfb08e24d071c9db268346bd23b220"
+    },
+    {
+      "path": "auto-dev-agent/episode_project.py",
+      "bytes": 10167,
+      "sha256": "f81a72f677b71b0075898392e5fcd50e5d5999142d05e408222e8fff15060036"
     },
     {
       "path": "auto-dev-agent/execution_capacity.py",
@@ -240,6 +250,11 @@
       "sha256": "27db210139071e98e0cb1ca763c60003826aad216a037809c14582d028b32a16"
     },
     {
+      "path": "auto-dev-agent/test_episode_project.py",
+      "bytes": 6587,
+      "sha256": "8b500a45e7ab0dce7fdc7d95f8bd1dc1d7c145160ab1b482d2a391f8d10d2364"
+    },
+    {
       "path": "auto-dev-agent/test_execution_metrics.py",
       "bytes": 5829,
       "sha256": "bdc8a4b6f8eeec8509a53b42bc94a2f6bb46a6a1885aabdc3b4c698fafbffea2"
@@ -336,8 +351,8 @@
     },
     {
       "path": "auto-dev-agent/test_workflow_context.py",
-      "bytes": 4563,
-      "sha256": "6525f3fc9b7f81af2b6ebaab85f1c8270d9dcebb20089029de2c080078a1162f"
+      "bytes": 5435,
+      "sha256": "5d3589eefeb12dcac057f86199cfa65140f1e80b725f6ed0caca76f978842571"
     },
     {
       "path": "auto-dev-agent/video_cloud.py",
@@ -376,8 +391,8 @@
     },
     {
       "path": "auto-dev-agent/workflow_context.py",
-      "bytes": 3252,
-      "sha256": "0bb651fb149c57d1e2fce3f524b1e610015991108e620bb95e8646df9e893f31"
+      "bytes": 3534,
+      "sha256": "824e169395c5556eeb8693b6bac10bb3c9406fa7f24906874d7a3bfde55b71f6"
     },
     {
       "path": "content-pipeline/AGENTS.md",
@@ -696,8 +711,8 @@
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 7100,
-      "sha256": "24f49c1ec2f81053ce490743acec8ea67f82c6fd608bc9d1ec16f21446d0a6fe"
+      "bytes": 7176,
+      "sha256": "6369cf94eb9ebc86897908ba0f93b84c579c65698bf1924807eabe697020acbf"
     },
     {
       "path": "device-setup/publish_source.py",
@@ -741,8 +756,8 @@
     },
     {
       "path": "device-setup/video_smoke.py",
-      "bytes": 1966,
-      "sha256": "98225828b8377b05af02843d3d9002afc89102fed0f3e287842cffec63276998"
+      "bytes": 2013,
+      "sha256": "0f147eb23d401c0645cfe2bca5e24301b26cea83986e20a3f927cf3f1af8e324"
     },
     {
       "path": "device-setup/video_trial_preflight.py",
@@ -1118,6 +1133,11 @@
       "path": "영상편집기능/editor/clients.mjs",
       "bytes": 4320,
       "sha256": "25a5d23374f8dd8643826fe722e3a78e82f622195774ec6c97e3f5aba0df05bb"
+    },
+    {
+      "path": "영상편집기능/editor/cloud_ffmpeg.py",
+      "bytes": 17265,
+      "sha256": "41f82f3c84ef2835f9930ed3842ca70b329d783b493dee0f0bec14eaa6318a64"
     },
     {
       "path": "영상편집기능/editor/compare.mjs",

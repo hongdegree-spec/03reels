@@ -81,5 +81,21 @@ class WorkflowContextTests(unittest.TestCase):
             workflows.build(self.root, '개발지시', '계속')
 
 
+class EpisodeStoragePromptTests(unittest.TestCase):
+    def test_episode_policy_is_attached_only_to_video(self):
+        import episode_project
+        from unittest.mock import patch
+        root = Path('/synthetic-workspace')
+        with patch.object(workflows, 'read_required', return_value='fixture'):
+            video = workflows.build(root, '영상편집', 'continue')
+            writing = workflows.build(root, '원고작성', 'continue')
+            self.assertIn(episode_project.INSTRUCTIONS, video)
+            self.assertNotIn(episode_project.INSTRUCTIONS, writing)
+            self.assertIn('auto-dev-agent/EPISODE_PROJECTS.md', video)
+        with patch.object(workflows, 'read_required', side_effect=ValueError('missing episode policy')):
+            with self.assertRaises(ValueError):
+                workflows.build(root, '영상편집', 'continue')
+
+
 if __name__ == '__main__':
     unittest.main()
