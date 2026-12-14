@@ -109,7 +109,7 @@ export async function auditGuide(project,{renderResult,mp4,sfxCues,review,out,si
  }
  const hardFailures=[];
  if(!automatic.sfx_checked)hardFailures.push('SFX_CUES_MISSING');
- if(!Number.isFinite(automatic.integrated_lufs)||automatic.integrated_lufs < -14||automatic.integrated_lufs > -12)hardFailures.push('LOUDNESS');
+ if(!Number.isFinite(automatic.integrated_lufs)||automatic.integrated_lufs < -13.5||automatic.integrated_lufs > -13.0)hardFailures.push('LOUDNESS');
  if(!Number.isFinite(automatic.true_peak_db)||automatic.true_peak_db > -1)hardFailures.push('TRUE_PEAK');
  if(!Number.isFinite(automatic.lead_silence)||automatic.lead_silence>.1)hardFailures.push('LEAD_SILENCE');
  if(!Array.isArray(automatic.quiet_spans)||automatic.quiet_spans.length)hardFailures.push('QUIET_SPANS');

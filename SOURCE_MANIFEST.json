@@ -11,13 +11,13 @@
     },
     {
       "path": "AGENTS.md",
-      "bytes": 31618,
-      "sha256": "8ac9e5302b90fcb4619ec4c69f263127f6809de877064ddc7a5dcc6196d16ada"
+      "bytes": 33171,
+      "sha256": "6e481ac2f83e3042ec276080475c9eb2f597861d874082159994d56c46f6a23c"
     },
     {
       "path": "WORKFLOW_INDEX.md",
-      "bytes": 4586,
-      "sha256": "5b2c65ab503f85756d9c16937baf61a8d53178f3efd8c6caf9305275cb3dcff9"
+      "bytes": 6021,
+      "sha256": "d41030351afe68b65b299069a2b74076ea00717a6b024d2e0a2d67d062162ce5"
     },
     {
       "path": "auto-dev-agent/AGENTS.md",
@@ -696,8 +696,8 @@
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 7100,
-      "sha256": "24f49c1ec2f81053ce490743acec8ea67f82c6fd608bc9d1ec16f21446d0a6fe"
+      "bytes": 7346,
+      "sha256": "4a5b2f0e229d723fd02b615c299b6ed3ef11909114c7abf183fdb304b9a3044d"
     },
     {
       "path": "device-setup/publish_source.py",
@@ -1100,9 +1100,19 @@
       "sha256": "e0902ae59b084bdf9cc14ea5320452598d1e4fc20c9d67bccc5e4b680b933508"
     },
     {
+      "path": "영상편집기능/AUDIO_RESTORATION_GUIDE.md",
+      "bytes": 9698,
+      "sha256": "dd51b5794fa33288d817f4c50e94f26366af1c5fdad00348cc97b6bdd056fdf1"
+    },
+    {
+      "path": "영상편집기능/CUT_EDITING_GUIDE.md",
+      "bytes": 8870,
+      "sha256": "0acc5e5d73f328317f1e0ff2fcc0e165a0bffdabdb76bd4b58d122c7026c0e5a"
+    },
+    {
       "path": "영상편집기능/editor/README.txt",
-      "bytes": 17517,
-      "sha256": "815c7947b804e0ed2c8bf913f8dbf4da9b2dbc18ff5a503b0a4fe357aee6e3fb"
+      "bytes": 18178,
+      "sha256": "6029c7a0c44c72d6cc45bee540535db3bfe0e35e7a8f634958c647c5e2f80e6e"
     },
     {
       "path": "영상편집기능/editor/assembly.mjs",
@@ -1146,13 +1156,13 @@
     },
     {
       "path": "영상편집기능/editor/edit-guide.mjs",
-      "bytes": 12156,
-      "sha256": "dc66a741e13653506fd8362542201d8b70d714bed211cd0bd56b0832522a9d83"
+      "bytes": 12160,
+      "sha256": "aa2d2abf2475c0d36ffb482872d696dff1d9ecc90fe09ab5fd2d5fa014aec35b"
     },
     {
       "path": "영상편집기능/editor/guide_check.py",
-      "bytes": 7722,
-      "sha256": "92763188b17dd51153244e5e60433a3f86ba8e6bffab4036db665ec9aa849b83"
+      "bytes": 8020,
+      "sha256": "a7097f4ff662056fdaf825b5fccf97c879407bbf9dadfda7424236630018c169"
     },
     {
       "path": "영상편집기능/editor/native-scene.mjs",
@@ -1226,8 +1236,8 @@
     },
     {
       "path": "영상편집기능/editor/test/edit-guide.test.mjs",
-      "bytes": 9687,
-      "sha256": "67655d8cc12eb7675e991ea2185f9fb364319ae61c2420aad583dbafa8084db2"
+      "bytes": 10002,
+      "sha256": "470a73ff063955a9c0142199926e6ce3acdb1ef8975c7a657278368ea0672146"
     },
     {
       "path": "영상편집기능/editor/test/media-probe-timeout.test.mjs",
@@ -1261,8 +1271,8 @@
     },
     {
       "path": "영상편집기능/editor/test/test_guide_check.py",
-      "bytes": 2117,
-      "sha256": "1c7104b07821b12edd87b41dd5c3240f136ecd4c2922744a7deb630e8ed2fcfc"
+      "bytes": 2622,
+      "sha256": "88925aafeca0c189f26cd7c5cdf8aa41ec75c211a4529dae4d7d279992f5fed6"
     },
     {
       "path": "영상편집기능/editor/test/test_slack_upload.py",

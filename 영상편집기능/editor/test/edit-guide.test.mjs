@@ -45,6 +45,7 @@ test('silence exception is interval-specific with evidence; hard failures cannot
  assert.ok(initial.hardFailures.includes('SILENCE_REVIEW'));r.template.silence_exceptions=[{interval:[1,1.3],reason:'wrong interval',evidence:r.template.checks.framing.evidence}];await fs.writeFile(r.review,JSON.stringify(r.template));assert.ok((await auditGuide(f.project,{...opts,review:r.review},f.deps)).hardFailures.includes('SILENCE_REVIEW'));
  r.template.silence_exceptions[0].interval=[1,1.2];await fs.writeFile(r.review,JSON.stringify(r.template));const accepted=await auditGuide(f.project,{...opts,review:r.review},f.deps);assert.equal(accepted.acceptedSilences.length,1);assert.equal(accepted.automatic.pass,false);assert.equal(accepted.hardFailures.length,0);
  f.deps.automaticCheck=async()=>({...initial.automatic,true_peak_db:0,issues:['-32dB 무음1곳','최대0dB']});assert.ok((await auditGuide(f.project,{...opts,review:r.review},f.deps)).hardFailures.includes('TRUE_PEAK'));
+ f.deps.automaticCheck=async()=>({...initial.automatic,integrated_lufs:-14,issues:['-32dB 무음1곳','통합 음량 -14 LUFS']});const quietTarget=await auditGuide(f.project,{...opts,review:r.review},f.deps);assert.ok(quietTarget.hardFailures.includes('LOUDNESS'));assert.equal(quietTarget.hardFailures.length,1);
 });
 test('actual assembly, owner render, audio measurement and review resume; every stale input blocks',async t=>{
  const dir=await temp(t),input=path.join(dir,'source.mp4'),project=path.join(dir,'project');

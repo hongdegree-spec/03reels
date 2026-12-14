@@ -31,5 +31,13 @@ class GuideTests(unittest.TestCase):
   import subprocess
   with patch.object(g.subprocess,'run',side_effect=subprocess.TimeoutExpired('ffmpeg',120)):
    with self.assertRaisesRegex(ValueError,'120'):g.run(['ffmpeg'])
+ def test_loudness_range_matches_regular_guide(self):
+  with patch.object(g,'has_audio',return_value=True),patch.object(g,'silences',return_value=[]):
+   with patch.object(g,'loudness',return_value=(-13.2,-1.5,[])):
+    self.assertTrue(g.check('mock',[])['pass'])
+   for value in (-14.0,-13.6,-12.9):
+    with patch.object(g,'loudness',return_value=(value,-1.5,[])):
+     result=g.check('mock',[])
+     self.assertFalse(result['pass']);self.assertTrue(any('통합 음량' in i for i in result['issues']))
 
 if __name__=='__main__':unittest.main()

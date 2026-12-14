@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""EDIT_GUIDE.md 기본 가이드의 오디오·효과음 항목을 출력 MP4에서 검사한다.
+"""영상편집기능/AUDIO_RESTORATION_GUIDE.md 의 음량·효과음 항목을 출력 MP4에서 검사한다.
 
 usage: guide_check.py <mp4> [--sfx-cues cues.json] [--json]
 cues.json: [{"t": 1.23, "file": "whoosh_a.wav"}, ...] (시간순이 아니어도 된다)
 exit 0 통과, 2 가이드 위반, 1 입력 오류.
+
+음량 기준은 2026-12-14 사용자 확정값(통합 -13.5~-13.0 LUFS, True Peak -1.0 dBTP 이하)이다.
+무음 -32dB/0.12초는 컷 판정 기준(-38~-42dB, CUT_EDITING_GUIDE.md)이 아니라
+"발음 보호 구간인지 확인" 신호로만 쓴다.
 """
 import argparse
 import json
@@ -14,7 +18,7 @@ import re
 import subprocess
 import sys
 
-LUFS_RANGE = (-14.0, -12.0)   # 가이드 4번 "조금 크다" 해석값
+LUFS_RANGE = (-13.5, -13.0)   # AUDIO_RESTORATION_GUIDE.md 목표 음량 -13.0 LUFS (2026-12-14 확정)
 TRUE_PEAK_MAX = -1.0
 QUIET_GAP_DB = 10.0           # 가이드 5번: 말소리 구간 단기 음량이 통합 음량보다 이만큼 낮으면 작은 구간
 QUIET_MIN_SECONDS = 1.0
