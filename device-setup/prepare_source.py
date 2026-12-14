@@ -71,7 +71,9 @@ device-setup/local/
 DOCS.add('CLOUD_VIDEO.md')
 EXTRA += ('device-setup/video-cloud.example.json','.github/workflows/video-cloud.yml')
 # 2026-12-14 정규 편집·음성보정 가이드(고객별 가이드·템플릿이 아닌 일반 방법론)를 공유 소스에 포함한다.
-EXTRA += ('영상편집기능/CUT_EDITING_GUIDE.md', '영상편집기능/AUDIO_RESTORATION_GUIDE.md')
+# cloud_ffmpeg.py는 video_release.py의 배포 목록에 있는 editor 코드이므로 allowlist 누락을 맞춘다.
+EXTRA += ('영상편집기능/CUT_EDITING_GUIDE.md', '영상편집기능/AUDIO_RESTORATION_GUIDE.md',
+          '영상편집기능/editor/cloud_ffmpeg.py')
 
 def selected(root: Path) -> list[Path]:
     names = set(EXTRA)

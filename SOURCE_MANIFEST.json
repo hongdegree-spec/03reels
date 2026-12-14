@@ -696,8 +696,8 @@
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 7346,
-      "sha256": "4a5b2f0e229d723fd02b615c299b6ed3ef11909114c7abf183fdb304b9a3044d"
+      "bytes": 7520,
+      "sha256": "0aea8cad0eb787f8d938be980bb5d4a0fbf68171b98c9679f950dc3583114c7c"
     },
     {
       "path": "device-setup/publish_source.py",
@@ -1128,6 +1128,11 @@
       "path": "영상편집기능/editor/clients.mjs",
       "bytes": 4320,
       "sha256": "25a5d23374f8dd8643826fe722e3a78e82f622195774ec6c97e3f5aba0df05bb"
+    },
+    {
+      "path": "영상편집기능/editor/cloud_ffmpeg.py",
+      "bytes": 17265,
+      "sha256": "41f82f3c84ef2835f9930ed3842ca70b329d783b493dee0f0bec14eaa6318a64"
     },
     {
       "path": "영상편집기능/editor/compare.mjs",
