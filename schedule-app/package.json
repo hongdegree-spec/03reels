@@ -1,0 +1,10 @@
+{
+  "name": "hongproducing-schedule-web-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "홍프로듀싱 스케줄·할일 — Vercel 무료 배포 + 노션 REST API(2022-06-28) 실연동 웹 앱",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {}
+}

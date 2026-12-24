@@ -1,0 +1,826 @@
+'use strict';
+
+/**
+ * 홍프로듀싱 스케줄·할일 — 노션 REST API 헬퍼 (외부 npm 패키지 0개, Node.js 18+ 기본 fetch 사용)
+ *
+ * - 기본 API 버전: 2022-06-28 → /v1/databases/{database_id}/query, parent: { database_id }
+ * - 선택: NOTION_API_VERSION=2025-09-03 → /v1/data_sources/{data_source_id}/query, parent: { type:'data_source_id', data_source_id }
+ * - 기존 노션 행은 절대 건드리지 않는다. 이 웹 앱이 만든 행에만 [웹앱등록] 마커를 남기고,
+ *   조회·수정·아카이브도 마커가 있는 행으로만 제한한다.
+ */
+
+const NOTION_BASE = 'https://api.notion.com/v1';
+const MARKER = '[웹앱등록]';
+const DEFAULT_API_VERSION = '2022-06-28';
+
+// 확정된 실제 노션 DB ID (환경변수로 덮어쓸 수 있음 — 값을 추측하지 않는다)
+const DEFAULT_CLIENT_DB_ID = '82f20f4a-1e7b-4e1f-aaaa-10ff4999daf5';
+const DEFAULT_CLIENT_DS_ID = 'b22637f2-3b81-4d27-b870-c09e1c6caf6c';
+const DEFAULT_TASK_DB_ID = '8d7c8437-4a4c-46eb-9c50-226332a1909f';
+const DEFAULT_TASK_DS_ID = '4df6c23c-12cb-4894-80c3-72fc4b448a95';
+
+// 실제 노션 속성명 (스키마에서 확인된 이름 그대로)
+const P = {
+  // 클라이언트 DB
+  clientName: '클라이언트명', // title
+  clientMonthly: '월 진행 수량', // number
+  clientFirstUpload: '첫 업로드 가능일', // date
+  clientScriptDate: '원고작성일', // date
+  clientShootDate: '촬영일', // date
+  clientContractStart: '계약 시작일', // date
+  clientCheckStatus: '확인 상태', // select
+  clientPeriod: '이번 제작기간', // rich_text
+  clientSummary: '진행 요약', // rich_text  ← [웹앱등록] 마커
+  clientTaskLink: '업무 연결', // relation
+  // 업무DB
+  taskTitle: '작업명', // title
+  taskClientLink: '클라이언트 연결', // relation
+  taskStatus: '작업 상태', // select
+  taskDue: '마감일', // date
+  taskGenKey: '일정 생성 키', // rich_text
+  taskRule: '일정 규칙', // rich_text  ← [웹앱등록] 마커
+  taskGoal: '기간 목표 수량', // number
+};
+
+const STEPS = [
+  { key: 'script', stage: '원고작성', short: '원고', assignee: '한별작가' },
+  { key: 'shoot', stage: '촬영', short: '촬영', assignee: '경은PD' },
+  { key: 'edit', stage: '편집디렉팅', short: '편집', assignee: '경은PD' },
+  { key: 'upload', stage: '업로드', short: '업로드', assignee: 'sonsuu' },
+];
+const STEP_BY_KEY = {};
+const STEP_BY_LABEL = {};
+STEPS.forEach(function (s) {
+  STEP_BY_KEY[s.key] = s;
+  STEP_BY_LABEL[s.stage] = s.key;
+});
+STEP_BY_LABEL['원고'] = 'script';
+STEP_BY_LABEL['편집'] = 'edit';
+STEP_BY_LABEL['기타'] = 'etc';
+STEP_BY_LABEL['단건'] = 'etc';
+
+const CADENCES = { weekly: '주 1회', twice_weekly: '주 2회', biweekly: '격주' };
+const STATUSES = ['대기', '진행 중', '검토 요청', '수정 중', '완료'];
+const NOT_CONFIGURED_MSG =
+  '노션 토큰(NOTION_TOKEN)이 아직 설정되지 않았어요. Vercel 프로젝트의 환경변수에 NOTION_TOKEN을 넣고 다시 배포해 주세요.';
+
+/* ------------------------------------------------------------------ */
+/* 설정                                                                */
+/* ------------------------------------------------------------------ */
+
+function notionConfig() {
+  const env = (typeof process !== 'undefined' && process.env) || {};
+  const version = String(env.NOTION_API_VERSION || DEFAULT_API_VERSION).trim() || DEFAULT_API_VERSION;
+  const usesDataSources = version >= '2025-09-03';
+  return {
+    token: String(env.NOTION_TOKEN || '').trim(),
+    version: version,
+    usesDataSources: usesDataSources,
+    clientDbId: String(env.NOTION_CLIENT_DB_ID || DEFAULT_CLIENT_DB_ID).trim(),
+    clientDsId: String(env.NOTION_CLIENT_DATA_SOURCE_ID || DEFAULT_CLIENT_DS_ID).trim(),
+    taskDbId: String(env.NOTION_TASK_DB_ID || DEFAULT_TASK_DB_ID).trim(),
+    taskDsId: String(env.NOTION_TASK_DATA_SOURCE_ID || DEFAULT_TASK_DS_ID).trim(),
+  };
+}
+
+function targetInfo(kind) {
+  const cfg = notionConfig();
+  if (kind === 'client') {
+    if (cfg.usesDataSources) {
+      return {
+        endpoint: '/data_sources/' + cfg.clientDsId + '/query',
+        parent: { type: 'data_source_id', data_source_id: cfg.clientDsId },
+      };
+    }
+    return {
+      endpoint: '/databases/' + cfg.clientDbId + '/query',
+      parent: { database_id: cfg.clientDbId },
+    };
+  }
+  if (cfg.usesDataSources) {
+    return {
+      endpoint: '/data_sources/' + cfg.taskDsId + '/query',
+      parent: { type: 'data_source_id', data_source_id: cfg.taskDsId },
+    };
+  }
+  return {
+    endpoint: '/databases/' + cfg.taskDbId + '/query',
+    parent: { database_id: cfg.taskDbId },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* HTTP / 에러                                                          */
+/* ------------------------------------------------------------------ */
+
+function sleep(ms) {
+  return new Promise(function (resolve) {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function toNotionError(resp) {
+  let body = null;
+  try {
+    body = await resp.json();
+  } catch (e) {
+    body = null;
+  }
+  const code = (body && body.code) || '';
+  const message = (body && body.message) || '';
+  const status = resp.status;
+  let ko;
+  if (status === 401 || code === 'unauthorized') {
+    ko = '노션 토큰(NOTION_TOKEN)이 올바르지 않거나 만료됐어요. Vercel 환경변수의 토큰을 다시 확인해 주세요.';
+  } else if (status === 403 || code === 'restricted_resource') {
+    ko = '이 노션 DB에 통합(Integration) 접근 권한이 없어요. 노션에서 클라이언트 DB·업무DB 페이지에 통합을 연결해 주세요.';
+  } else if (status === 404 || code === 'object_not_found') {
+    ko = '노션 DB를 찾지 못했어요. DB ID와 통합 연결 상태를 확인해 주세요.';
+  } else if (status === 429 || code === 'rate_limited') {
+    ko = '노션 요청이 잠시 제한됐어요. 잠시 후 다시 시도해 주세요.';
+  } else if (status === 400 || code === 'validation_error') {
+    ko = '노션에 보낸 값이 올바르지 않아요' + (message ? ' (' + message + ')' : '') + '.';
+  } else {
+    ko = '노션 API 오류가 발생했어요 (HTTP ' + status + (code ? ', ' + code : '') + ').';
+  }
+  const err = new Error(ko);
+  err.status = status;
+  err.code = code || 'notion_error';
+  err.notionMessage = message;
+  return err;
+}
+
+async function notionRequest(path, options) {
+  const opts = options || {};
+  const cfg = notionConfig();
+  if (!cfg.token) {
+    const err = new Error(NOT_CONFIGURED_MSG);
+    err.code = 'not_configured';
+    err.status = 503;
+    throw err;
+  }
+  const url = NOTION_BASE + path;
+  const headers = {
+    Authorization: 'Bearer ' + cfg.token,
+    'Notion-Version': cfg.version,
+    Accept: 'application/json',
+  };
+  const init = { method: opts.method || 'GET', headers: headers };
+  if (opts.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(opts.body);
+  }
+
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    let resp;
+    try {
+      resp = await fetch(url, init);
+    } catch (e) {
+      lastErr = new Error('노션 서버에 연결하지 못했어요. 네트워크 상태를 확인하고 다시 시도해 주세요.');
+      lastErr.status = 502;
+      lastErr.code = 'network_error';
+      if (attempt < 2) {
+        await sleep(500 * (attempt + 1));
+        continue;
+      }
+      throw lastErr;
+    }
+
+    if (resp.status === 429 || resp.status === 502 || resp.status === 503 || resp.status === 504) {
+      lastErr = await toNotionError(resp);
+      if (attempt < 2) {
+        let retryAfter = 0;
+        try {
+          retryAfter = Number(resp.headers && resp.headers.get ? resp.headers.get('retry-after') : 0) || 0;
+        } catch (e) {
+          retryAfter = 0;
+        }
+        const waitMs = Math.min(4000, retryAfter > 0 ? retryAfter * 1000 : 600 * (attempt + 1));
+        await sleep(waitMs);
+        continue;
+      }
+      throw lastErr;
+    }
+
+    if (!resp.ok) {
+      throw await toNotionError(resp);
+    }
+    if (resp.status === 204) return null;
+    const text = await resp.text();
+    if (!text) return null;
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      return null;
+    }
+  }
+  throw lastErr || new Error('노션 요청에 실패했어요.');
+}
+
+/* ------------------------------------------------------------------ */
+/* 날짜 · 영업일 계산 (UTC 기준 순수 날짜 연산)                          */
+/* ------------------------------------------------------------------ */
+
+function parseYmd(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value == null ? '' : value).trim());
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return dt;
+}
+
+function toYmd(dt) {
+  if (!dt) return '';
+  const y = dt.getUTCFullYear();
+  const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(dt.getUTCDate()).padStart(2, '0');
+  return y + '-' + m + '-' + d;
+}
+
+function addDays(dt, n) {
+  const d = new Date(dt.getTime());
+  d.setUTCDate(d.getUTCDate() + n);
+  return d;
+}
+
+function isWeekend(dt) {
+  const wd = dt.getUTCDay();
+  return wd === 0 || wd === 6;
+}
+
+function nextBizDay(dt) {
+  let cur = new Date(dt.getTime());
+  while (isWeekend(cur)) cur = addDays(cur, 1);
+  return cur;
+}
+
+function prevBizDay(dt) {
+  let cur = new Date(dt.getTime());
+  while (isWeekend(cur)) cur = addDays(cur, -1);
+  return cur;
+}
+
+/** 영업일 이동: delta가 음수면 이전 영업일, 양수면 다음 영업일 */
+function bizDayShift(dt, delta) {
+  let cur = new Date(dt.getTime());
+  let left = Math.abs(delta);
+  const step = delta < 0 ? -1 : 1;
+  while (left > 0) {
+    cur = addDays(cur, step);
+    if (!isWeekend(cur)) left -= 1;
+  }
+  return cur;
+}
+
+/** 업로드일 목록: 주기별 간격, 주말이면 다음 월요일로 이동 */
+function buildUploadDates(firstDt, count, cadence) {
+  const out = [];
+  let cur = nextBizDay(firstDt);
+  for (let i = 0; i < count; i += 1) {
+    out.push(new Date(cur.getTime()));
+    let next;
+    if (cadence === 'twice_weekly') {
+      const wd = cur.getUTCDay(); // 1(월)~5(금)
+      next = addDays(cur, wd >= 1 && wd <= 3 ? 3 : 4);
+    } else if (cadence === 'biweekly') {
+      next = addDays(cur, 14);
+    } else {
+      next = addDays(cur, 7);
+    }
+    cur = nextBizDay(next);
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* 일정 생성 규칙                                                        */
+/* ------------------------------------------------------------------ */
+
+/**
+ * 한 달 사이클 계산
+ * - 원고 = 촬영 -4영업일
+ * - 촬영 = 첫 업로드 -5영업일 (직접 입력한 촬영일이 있으면 그 날짜)
+ * - 편집 = 업로드 -2영업일 (촬영보다 앞서면 촬영 +2영업일)
+ * - 업로드 = 주기별(주 1회 7일, 주 2회 3~4일, 격주 14일), 주말이면 다음 월요일
+ * - 키 = cycle:{name}:{YYYY-MM}:{NN}:{step}
+ */
+function buildCycle(input) {
+  const name = String(input && input.name ? input.name : '').trim();
+  const firstParsed = parseYmd(input && input.first_upload) || parseYmd('2027-01-19');
+  let monthly = Number(input && input.monthly_count);
+  if (!isFinite(monthly) || !monthly) monthly = 4;
+  monthly = Math.min(6, Math.max(2, Math.round(monthly)));
+  const cadence = input && CADENCES[input.cadence] ? input.cadence : 'weekly';
+
+  const uploads = buildUploadDates(firstParsed, monthly, cadence);
+  const shootParsed = parseYmd(input && input.shoot_date);
+  const shoot = shootParsed || bizDayShift(firstParsed, -5);
+  const script = bizDayShift(shoot, -4);
+  const monthTag = toYmd(uploads[0]).slice(0, 7);
+
+  const reels = uploads.map(function (up, i) {
+    let edit = bizDayShift(up, -2);
+    if (edit.getTime() < shoot.getTime()) edit = bizDayShift(shoot, 2);
+    const idx = String(i + 1).padStart(2, '0');
+    const tasks = STEPS.map(function (st) {
+      let due;
+      if (st.key === 'script') due = script;
+      else if (st.key === 'shoot') due = shoot;
+      else if (st.key === 'edit') due = edit;
+      else due = up;
+      return {
+        key: 'cycle:' + name + ':' + monthTag + ':' + idx + ':' + st.key,
+        step: st.key,
+        stage: st.stage,
+        short: st.short,
+        assignee: st.assignee,
+        due: toYmd(due),
+        no: idx,
+        index: i + 1,
+      };
+    });
+    return { index: i + 1, no: idx, upload: toYmd(up), tasks: tasks };
+  });
+
+  return {
+    name: name,
+    monthlyCount: monthly,
+    cadence: cadence,
+    cadenceLabel: CADENCES[cadence],
+    firstUpload: toYmd(uploads[0]),
+    requestedFirstUpload: toYmd(firstParsed),
+    shoot: toYmd(shoot),
+    script: toYmd(script),
+    monthTag: monthTag,
+    contractStart: toYmd(script),
+    contractEnd: toYmd(uploads[uploads.length - 1]),
+    reels: reels,
+  };
+}
+
+function buildCycleRuleText(cycle) {
+  return (
+    MARKER +
+    ' 규칙=원고=촬영-4영업일/촬영=업로드-5영업일/편집=업로드-2영업일/업로드=' +
+    cycle.cadenceLabel +
+    '(주말→다음 월요일)'
+  );
+}
+
+function buildCycleTaskRuleText(cycle, task) {
+  return (
+    MARKER +
+    ' 단계=' +
+    task.stage +
+    ' · 담당자=' +
+    task.assignee +
+    ' · 규칙=원고=촬영-4영업일/촬영=업로드-5영업일/편집=업로드-2영업일/업로드=' +
+    cycle.cadenceLabel +
+    '(주말→다음 월요일)'
+  );
+}
+
+function clientSummaryText(cycle) {
+  return (
+    MARKER +
+    ' 월 ' +
+    cycle.monthlyCount +
+    '편 · ' +
+    cycle.cadenceLabel +
+    ' · 첫 업로드 ' +
+    cycle.firstUpload +
+    ' · 촬영 ' +
+    cycle.shoot +
+    ' · 기간 ' +
+    cycle.contractStart +
+    '~' +
+    cycle.contractEnd
+  );
+}
+
+function parseRuleText(text) {
+  const s = String(text || '');
+  const stepM = /단계\s*=\s*([^·\n]+)/.exec(s);
+  const whoM = /담당자\s*=\s*([^·\n]+)/.exec(s);
+  const ruleM = /규칙\s*=\s*([^\n]+)/.exec(s);
+  return {
+    stepLabel: stepM ? stepM[1].trim() : '',
+    assignee: whoM ? whoM[1].trim() : '',
+    rule: ruleM ? ruleM[1].trim() : '',
+  };
+}
+
+function parseClientSummary(text) {
+  const s = String(text || '');
+  const cadenceM = /(주 1회|주 2회|격주)/.exec(s);
+  return { cadenceLabel: cadenceM ? cadenceM[1] : '' };
+}
+
+function inferStageFromTitle(title) {
+  const t = String(title || '');
+  if (/(업로드|게시|예약\s*발행|발행)/.test(t)) return { step: 'upload', stage: '업로드' };
+  if (/(촬영)/.test(t)) return { step: 'shoot', stage: '촬영' };
+  if (/(원고|대본|스크립트|작성)/.test(t)) return { step: 'script', stage: '원고작성' };
+  if (/(편집|자막|썸네일|컷|디렉팅|영상)/.test(t)) return { step: 'edit', stage: '편집디렉팅' };
+  return { step: 'etc', stage: '기타' };
+}
+
+/* ------------------------------------------------------------------ */
+/* 속성 값 읽기 / 쓰기                                                   */
+/* ------------------------------------------------------------------ */
+
+function plainRichText(prop) {
+  if (!prop) return '';
+  const arr = Array.isArray(prop.rich_text) ? prop.rich_text : (prop.type === 'title' && Array.isArray(prop.title) ? prop.title : []);
+  return arr
+    .map(function (t) {
+      if (!t) return '';
+      if (typeof t.plain_text === 'string') return t.plain_text;
+      if (t.text && typeof t.text.content === 'string') return t.text.content;
+      return '';
+    })
+    .join('');
+}
+
+function pageTitle(page) {
+  const props = (page && page.properties) || {};
+  const keys = Object.keys(props);
+  for (let i = 0; i < keys.length; i += 1) {
+    const p = props[keys[i]];
+    if (p && Array.isArray(p.title)) {
+      return p.title
+        .map(function (t) {
+          return (t && (t.plain_text || (t.text && t.text.content))) || '';
+        })
+        .join('');
+    }
+  }
+  return '';
+}
+
+function dateStart(prop) {
+  return prop && prop.date && prop.date.start ? String(prop.date.start) : '';
+}
+
+function selectName(prop) {
+  return prop && prop.select && prop.select.name ? String(prop.select.name) : '';
+}
+
+function relationIds(prop) {
+  if (!prop || !Array.isArray(prop.relation)) return [];
+  return prop.relation.map(function (r) {
+    return r && r.id ? String(r.id) : '';
+  }).filter(Boolean);
+}
+
+function pageUrl(page) {
+  if (page && page.url) return page.url;
+  const id = page && page.id ? String(page.id).replace(/-/g, '') : '';
+  return id ? 'https://www.notion.so/' + id : '';
+}
+
+function richText(content) {
+  const s = String(content == null ? '' : content).slice(0, 1900);
+  return { rich_text: s ? [{ type: 'text', text: { content: s } }] : [] };
+}
+
+function titleProp(content) {
+  return { title: [{ type: 'text', text: { content: String(content == null ? '' : content).slice(0, 1900) } }] };
+}
+
+function selectProp(name) {
+  return { select: name ? { name: name } : null };
+}
+
+function dateProp(ymd) {
+  return { date: ymd ? { start: ymd } : null };
+}
+
+function numberProp(n) {
+  return { number: typeof n === 'number' && isFinite(n) ? n : null };
+}
+
+function relationProp(ids) {
+  return { relation: (ids || []).filter(Boolean).map(function (id) { return { id: id }; }) };
+}
+
+function clientProperties(cycle) {
+  const props = {};
+  props[P.clientName] = titleProp(cycle.name);
+  props[P.clientMonthly] = numberProp(cycle.monthlyCount);
+  props[P.clientFirstUpload] = dateProp(cycle.firstUpload);
+  props[P.clientScriptDate] = dateProp(cycle.script);
+  props[P.clientShootDate] = dateProp(cycle.shoot);
+  props[P.clientContractStart] = dateProp(cycle.contractStart);
+  props[P.clientCheckStatus] = selectProp('진행 중');
+  props[P.clientPeriod] = richText(cycle.contractStart + ' ~ ' + cycle.contractEnd);
+  props[P.clientSummary] = richText(clientSummaryText(cycle));
+  return props;
+}
+
+function cycleTaskProperties(cycle, task, clientPageId) {
+  const props = {};
+  props[P.taskTitle] = titleProp('릴스' + task.no + ' · ' + task.stage);
+  props[P.taskClientLink] = relationProp(clientPageId ? [clientPageId] : []);
+  props[P.taskStatus] = selectProp('대기');
+  props[P.taskDue] = dateProp(task.due);
+  props[P.taskGenKey] = richText(task.key);
+  props[P.taskRule] = richText(buildCycleTaskRuleText(cycle, task));
+  props[P.taskGoal] = numberProp(cycle.monthlyCount);
+  return props;
+}
+
+function manualTaskProperties(input) {
+  const stage = input.stage || { stage: '기타' };
+  const who = String(input.assignee || '미배정').trim() || '미배정';
+  const props = {};
+  props[P.taskTitle] = titleProp(input.title);
+  props[P.taskClientLink] = relationProp(input.clientPageId ? [input.clientPageId] : []);
+  props[P.taskStatus] = selectProp('대기');
+  props[P.taskDue] = dateProp(input.due);
+  props[P.taskGenKey] = richText(input.genKey);
+  props[P.taskRule] = richText(MARKER + ' 단계=' + stage.stage + ' · 담당자=' + who + ' · 규칙=단건추가');
+  return props;
+}
+
+/* ------------------------------------------------------------------ */
+/* 페이지 조회 / 생성 / 수정 / 아카이브                                   */
+/* ------------------------------------------------------------------ */
+
+function sameId(a, b) {
+  return String(a || '').replace(/-/g, '').toLowerCase() === String(b || '').replace(/-/g, '').toLowerCase();
+}
+
+/**
+ * 마커가 들어간 행만 조회한다.
+ * - 1차: 노션 query filter(rich_text contains '[웹앱등록]')
+ * - 2차: 응답을 JS에서 한 번 더 확인(마커 없는 행·휴지통 행 제외)
+ */
+async function queryMarkedPages(kind, markerProp) {
+  const info = targetInfo(kind);
+  const filter = { property: markerProp, rich_text: { contains: MARKER } };
+  const all = [];
+  let cursor = null;
+  for (let page = 0; page < 20; page += 1) {
+    const body = { page_size: 100, filter: filter };
+    if (cursor) body.start_cursor = cursor;
+    const res = await notionRequest(info.endpoint, { method: 'POST', body: body });
+    const results = res && Array.isArray(res.results) ? res.results : [];
+    for (let i = 0; i < results.length; i += 1) all.push(results[i]);
+    if (res && res.has_more && res.next_cursor) {
+      cursor = res.next_cursor;
+    } else {
+      break;
+    }
+  }
+  return all.filter(function (p) {
+    if (!p) return false;
+    if (p.archived === true || p.in_trash === true) return false;
+    const props = p.properties || {};
+    return plainRichText(props[markerProp]).indexOf(MARKER) !== -1;
+  });
+}
+
+async function createPage(kind, properties) {
+  const info = targetInfo(kind);
+  return notionRequest('/pages', { method: 'POST', body: { parent: info.parent, properties: properties } });
+}
+
+async function getPage(pageId) {
+  return notionRequest('/pages/' + encodeURIComponent(pageId), { method: 'GET' });
+}
+
+async function updatePage(pageId, properties) {
+  return notionRequest('/pages/' + encodeURIComponent(pageId), { method: 'PATCH', body: { properties: properties } });
+}
+
+async function archivePage(pageId) {
+  const cfg = notionConfig();
+  const body = cfg.usesDataSources ? { in_trash: true } : { archived: true };
+  return notionRequest('/pages/' + encodeURIComponent(pageId), { method: 'PATCH', body: body });
+}
+
+/* ------------------------------------------------------------------ */
+/* 상태(State) 변환                                                      */
+/* ------------------------------------------------------------------ */
+
+function mapClientPage(p) {
+  const props = p.properties || {};
+  const summaryText = plainRichText(props[P.clientSummary]);
+  const parsed = parseClientSummary(summaryText);
+  const monthlyProp = props[P.clientMonthly];
+  return {
+    id: p.id,
+    name: pageTitle(p) || '이름 없음',
+    monthly_count: monthlyProp && typeof monthlyProp.number === 'number' ? monthlyProp.number : null,
+    first_upload: dateStart(props[P.clientFirstUpload]),
+    script_date: dateStart(props[P.clientScriptDate]),
+    shoot_date: dateStart(props[P.clientShootDate]),
+    contract_start: dateStart(props[P.clientContractStart]),
+    period: plainRichText(props[P.clientPeriod]),
+    check_status: selectName(props[P.clientCheckStatus]),
+    summary: summaryText,
+    cadence_label: parsed.cadenceLabel,
+    notion_url: pageUrl(p),
+    created_time: p.created_time || '',
+  };
+}
+
+function mapTaskPage(p, nameById) {
+  const props = p.properties || {};
+  const ruleText = plainRichText(props[P.taskRule]);
+  const genKey = plainRichText(props[P.taskGenKey]);
+  const rel = relationIds(props[P.taskClientLink]);
+  const clientId = rel.length ? rel[0] : '';
+  const meta = parseRuleText(ruleText);
+  const parts = genKey.split(':');
+  const suffix = parts.length >= 5 ? parts[parts.length - 1] : '';
+  let step = '';
+  if (STEP_BY_KEY[suffix]) step = suffix;
+  else if (STEP_BY_LABEL[meta.stepLabel]) step = STEP_BY_LABEL[meta.stepLabel];
+  else step = 'etc';
+  const stepDef = STEP_BY_KEY[step] || null;
+  const nameFromKey = genKey.indexOf('cycle:') === 0 && parts.length >= 3 ? parts[1] : '';
+  const clientName = (nameById && nameById[clientId]) || nameFromKey || '공통';
+  const status = selectName(props[P.taskStatus]) || '대기';
+  return {
+    id: p.id,
+    title: pageTitle(p) || '제목 없음',
+    client_id: clientId,
+    client_name: clientName,
+    status: status,
+    due: dateStart(props[P.taskDue]),
+    gen_key: genKey,
+    step: step,
+    stage: stepDef ? stepDef.short : '기타',
+    stage_label: stepDef ? stepDef.stage : '기타',
+    assignee: meta.assignee || (stepDef ? stepDef.assignee : '미배정'),
+    is_cycle: genKey.indexOf('cycle:') === 0,
+    notion_url: pageUrl(p),
+    created_time: p.created_time || '',
+  };
+}
+
+async function buildState() {
+  const cfg = notionConfig();
+  if (!cfg.token) {
+    return { ok: true, configured: false, clients: [], tasks: [], fetched_at: new Date().toISOString() };
+  }
+  const both = await Promise.all([
+    queryMarkedPages('client', P.clientSummary),
+    queryMarkedPages('task', P.taskRule),
+  ]);
+  const clientPages = both[0];
+  const taskPages = both[1];
+  const clients = clientPages.map(mapClientPage).sort(function (a, b) {
+    return String(a.name).localeCompare(String(b.name), 'ko');
+  });
+  const nameById = {};
+  clients.forEach(function (c) { nameById[c.id] = c.name; });
+  const tasks = taskPages.map(function (p) { return mapTaskPage(p, nameById); });
+  tasks.sort(function (a, b) {
+    const da = a.due || '9999-12-31';
+    const db = b.due || '9999-12-31';
+    if (da !== db) return da < db ? -1 : 1;
+    return String(a.title).localeCompare(String(b.title), 'ko');
+  });
+  return { ok: true, configured: true, clients: clients, tasks: tasks, fetched_at: new Date().toISOString() };
+}
+
+/* ------------------------------------------------------------------ */
+/* 유틸                                                                */
+/* ------------------------------------------------------------------ */
+
+function stampKst(date) {
+  const d = new Date(date.getTime() + 9 * 60 * 60 * 1000);
+  const p2 = function (n) { return String(n).padStart(2, '0'); };
+  return (
+    d.getUTCFullYear() +
+    p2(d.getUTCMonth() + 1) +
+    p2(d.getUTCDate()) +
+    p2(d.getUTCHours()) +
+    p2(d.getUTCMinutes()) +
+    p2(d.getUTCSeconds())
+  );
+}
+
+function rand4() {
+  return Math.random().toString(36).slice(2, 6).padEnd(4, '0');
+}
+
+function send(res, status, payload) {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  res.end(JSON.stringify(payload));
+}
+
+function readJson(req) {
+  let b = req && req.body;
+  if (b == null) return {};
+  if (typeof b === 'string') {
+    try {
+      b = JSON.parse(b);
+    } catch (e) {
+      return {};
+    }
+  }
+  return b && typeof b === 'object' ? b : {};
+}
+
+function errorPayload(err) {
+  const e = err || {};
+  let status = 502;
+  if (e.code === 'not_configured') status = 503;
+  else if (e.status === 400) status = 400;
+  else if (e.status === 429) status = 429;
+  return {
+    status: status,
+    payload: {
+      ok: false,
+      configured: e.code !== 'not_configured',
+      error: e.message || '알 수 없는 오류가 발생했어요.',
+    },
+  };
+}
+
+/** 제한된 동시성으로 비동기 작업 실행 (노션 레이트 리밋 3req/s 대비) */
+async function runWithConcurrency(items, limit, worker) {
+  let cursor = 0;
+  const size = Math.max(1, Math.min(limit || 1, items.length));
+  const runners = [];
+  for (let k = 0; k < size; k += 1) {
+    runners.push(
+      (async function () {
+        while (cursor < items.length) {
+          const idx = cursor;
+          cursor += 1;
+          await worker(items[idx], idx);
+        }
+      })()
+    );
+  }
+  await Promise.all(runners);
+}
+
+module.exports = {
+  MARKER: MARKER,
+  P: P,
+  STEPS: STEPS,
+  STEP_BY_KEY: STEP_BY_KEY,
+  STEP_BY_LABEL: STEP_BY_LABEL,
+  CADENCES: CADENCES,
+  STATUSES: STATUSES,
+  NOT_CONFIGURED_MSG: NOT_CONFIGURED_MSG,
+  notionConfig: notionConfig,
+  targetInfo: targetInfo,
+  notionRequest: notionRequest,
+  parseYmd: parseYmd,
+  toYmd: toYmd,
+  addDays: addDays,
+  nextBizDay: nextBizDay,
+  prevBizDay: prevBizDay,
+  bizDayShift: bizDayShift,
+  buildUploadDates: buildUploadDates,
+  buildCycle: buildCycle,
+  buildCycleRuleText: buildCycleRuleText,
+  buildCycleTaskRuleText: buildCycleTaskRuleText,
+  clientSummaryText: clientSummaryText,
+  parseRuleText: parseRuleText,
+  parseClientSummary: parseClientSummary,
+  inferStageFromTitle: inferStageFromTitle,
+  plainRichText: plainRichText,
+  pageTitle: pageTitle,
+  dateStart: dateStart,
+  selectName: selectName,
+  relationIds: relationIds,
+  pageUrl: pageUrl,
+  richText: richText,
+  titleProp: titleProp,
+  selectProp: selectProp,
+  dateProp: dateProp,
+  numberProp: numberProp,
+  relationProp: relationProp,
+  clientProperties: clientProperties,
+  cycleTaskProperties: cycleTaskProperties,
+  manualTaskProperties: manualTaskProperties,
+  sameId: sameId,
+  queryMarkedPages: queryMarkedPages,
+  createPage: createPage,
+  getPage: getPage,
+  updatePage: updatePage,
+  archivePage: archivePage,
+  mapClientPage: mapClientPage,
+  mapTaskPage: mapTaskPage,
+  buildState: buildState,
+  stampKst: stampKst,
+  rand4: rand4,
+  send: send,
+  readJson: readJson,
+  errorPayload: errorPayload,
+  runWithConcurrency: runWithConcurrency,
+};
