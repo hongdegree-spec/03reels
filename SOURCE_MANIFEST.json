@@ -16,8 +16,8 @@
     },
     {
       "path": "WORKFLOW_INDEX.md",
-      "bytes": 6021,
-      "sha256": "d41030351afe68b65b299069a2b74076ea00717a6b024d2e0a2d67d062162ce5"
+      "bytes": 7219,
+      "sha256": "9c6234cd23fefbe76cef05aa7d2033b24863c976a502e0d9de88b0be4f497b71"
     },
     {
       "path": "auto-dev-agent/AGENTS.md",
@@ -400,6 +400,11 @@
       "sha256": "9f3077ebf065c56fb8b364d22d4f9c53a1cda4ebe525b3a2eea45bb17cd6bb3f"
     },
     {
+      "path": "content-pipeline/REFERENCE_DEEP_ANALYSIS_GUIDE.md",
+      "bytes": 4020,
+      "sha256": "fa8691b5c464f52d57fb86ebdfbd7c291d88a5b67a7c12396e259d416fce729f"
+    },
+    {
       "path": "content-pipeline/SLACK_WRITING_RULES.md",
       "bytes": 8232,
       "sha256": "9484ab4713bd8e7bff38d761a121f67277b7bff9efb1293df2f092c836c24dcb"
@@ -696,8 +701,8 @@
     },
     {
       "path": "device-setup/prepare_source.py",
-      "bytes": 7520,
-      "sha256": "0aea8cad0eb787f8d938be980bb5d4a0fbf68171b98c9679f950dc3583114c7c"
+      "bytes": 7671,
+      "sha256": "6df71c141bd2e43f76439c9210b2813837f86789c1de55b5cc47c2fe6bb31a88"
     },
     {
       "path": "device-setup/publish_source.py",
