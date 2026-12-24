@@ -24,7 +24,9 @@
   - 최영수 3인 회차 대조 리포트: `work/chatgpt-cy/REPORT.md`
   - 아티팩트 v3.1 시안: `downloads/schedule-v3-1-main.png`
   - 아티팩트 최신 HTML 스냅샷: `work/claude-artifact-review/after-v31.html`
-  - 별도 Vercel 웹 앱 코드(미배포, `NOTION_TOKEN` 미입력): `work/schedule-web-app/`
+  - 별도 Vercel 웹 앱 코드(공개 저장소 `hongdegree-spec/03reels`의 `schedule-app/`): `https://github.com/hongdegree-spec/03reels/tree/main/schedule-app`
+  - 배포: **Vercel 무료(Hobby)**, Root Directory `schedule-app`, `main` 병합 시 자동 배포
+  - 3자 공용 수정 규칙: `schedule-app/AGENTS.md` (브랜치 `pickle/`·`claude/`·`codex/`, PR 1개=요청 1개, `api/` 수정은 사용자 확인 후 배포)
 
 ## 3. 확정된 계약서 · 회차 규칙
 
