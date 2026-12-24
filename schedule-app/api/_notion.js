@@ -657,13 +657,14 @@ function mapTaskPage(p, nameById) {
   const parentIds = relationIds(props[P.taskParent]);
   const childStep = parentIds.length ? stepFromChildTitle(pageTitle(p)) : '';
   let step = '';
+  let stepFromTitle = false;
   if (STEP_BY_KEY[suffix]) step = suffix;
   else if (STEP_BY_LABEL[meta.stepLabel]) step = STEP_BY_LABEL[meta.stepLabel];
-  else if (childStep) step = childStep;
+  else if (childStep) { step = childStep; stepFromTitle = true; }
   else step = 'etc';
   const stepDef = STEP_BY_KEY[step] || null;
   // 작업명으로만 단계를 알아낸 기존 행에는 기본 담당자를 붙이지 않는다(담당자 기본값 = 미배정)
-  const defaultAssignee = stepDef && !(childStep && !STEP_BY_KEY[suffix] && !meta.stepLabel) ? stepDef.assignee : '미배정';
+  const defaultAssignee = stepDef && !stepFromTitle ? stepDef.assignee : '미배정';
   const roundOrder = props[P.taskRoundOrder];
   const clientLabel = selectName(props[P.taskClientName]);
   const nameFromKey = genKey.indexOf('cycle:') === 0 && parts.length >= 3 ? parts[1] : '';
