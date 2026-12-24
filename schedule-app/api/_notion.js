@@ -40,6 +40,15 @@ const P = {
   taskGenKey: '일정 생성 키', // rich_text
   taskRule: '일정 규칙', // rich_text  ← [웹앱등록] 마커
   taskGoal: '기간 목표 수량', // number
+  // 업무DB — 읽기 전용(회차별 표기용, 이 앱은 값을 쓰지 않는다)
+  taskParent: '상위 항목', // relation (릴스 상위 행)
+  taskRound: '계약 회차', // select
+  taskRoundOrder: '계약 순번', // number
+  taskRoundStart: '계약 시작일', // date
+  taskRoundEnd: '계약 마감일', // date
+  taskTopic: '콘텐츠', // rich_text
+  taskClientName: '클라이언트', // select
+  taskEditor: '편집자', // rich_text
 };
 
 const STEPS = [
@@ -630,6 +639,12 @@ function mapClientPage(p) {
   };
 }
 
+/** 릴스 하위 행의 작업명(`원고작성`, `릴스19_촬영` 등)에서 단계를 읽는다. */
+function stepFromChildTitle(title) {
+  const m = /^(?:릴스\s*\d*\s*_?\s*)?(원고|촬영|편집|업로드)/.exec(String(title || '').trim());
+  return m ? STEP_BY_LABEL[m[1]] || '' : '';
+}
+
 function mapTaskPage(p, nameById) {
   const props = p.properties || {};
   const ruleText = plainRichText(props[P.taskRule]);
@@ -639,13 +654,20 @@ function mapTaskPage(p, nameById) {
   const meta = parseRuleText(ruleText);
   const parts = genKey.split(':');
   const suffix = parts.length >= 5 ? parts[parts.length - 1] : '';
+  const parentIds = relationIds(props[P.taskParent]);
+  const childStep = parentIds.length ? stepFromChildTitle(pageTitle(p)) : '';
   let step = '';
   if (STEP_BY_KEY[suffix]) step = suffix;
   else if (STEP_BY_LABEL[meta.stepLabel]) step = STEP_BY_LABEL[meta.stepLabel];
+  else if (childStep) step = childStep;
   else step = 'etc';
   const stepDef = STEP_BY_KEY[step] || null;
+  // 작업명으로만 단계를 알아낸 기존 행에는 기본 담당자를 붙이지 않는다(담당자 기본값 = 미배정)
+  const defaultAssignee = stepDef && !(childStep && !STEP_BY_KEY[suffix] && !meta.stepLabel) ? stepDef.assignee : '미배정';
+  const roundOrder = props[P.taskRoundOrder];
+  const clientLabel = selectName(props[P.taskClientName]);
   const nameFromKey = genKey.indexOf('cycle:') === 0 && parts.length >= 3 ? parts[1] : '';
-  const clientName = (nameById && nameById[clientId]) || nameFromKey || '공통';
+  const clientName = (nameById && nameById[clientId]) || nameFromKey || clientLabel || '공통';
   const status = selectName(props[P.taskStatus]) || '대기';
   return {
     id: p.id,
@@ -658,8 +680,15 @@ function mapTaskPage(p, nameById) {
     step: step,
     stage: stepDef ? stepDef.short : '기타',
     stage_label: stepDef ? stepDef.stage : '기타',
-    assignee: meta.assignee || (stepDef ? stepDef.assignee : '미배정'),
+    assignee: meta.assignee || defaultAssignee,
     is_cycle: genKey.indexOf('cycle:') === 0,
+    parent_id: parentIds.length ? parentIds[0] : '',
+    round: selectName(props[P.taskRound]),
+    round_order: roundOrder && typeof roundOrder.number === 'number' ? roundOrder.number : null,
+    round_start: dateStart(props[P.taskRoundStart]),
+    round_end: dateStart(props[P.taskRoundEnd]),
+    topic: plainRichText(props[P.taskTopic]),
+    editor: plainRichText(props[P.taskEditor]),
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
   };
