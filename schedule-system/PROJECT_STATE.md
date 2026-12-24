@@ -27,6 +27,9 @@
   - 별도 Vercel 웹 앱 코드(공개 저장소 `hongdegree-spec/03reels`의 `schedule-app/`): `https://github.com/hongdegree-spec/03reels/tree/main/schedule-app`
   - 배포: **Vercel 무료(Hobby)**, Root Directory `schedule-app`, `main` 병합 시 자동 배포
   - 3자 공용 수정 규칙: `schedule-app/AGENTS.md` (브랜치 `pickle/`·`claude/`·`codex/`, PR 1개=요청 1개, `api/` 수정은 사용자 확인 후 배포)
+  - **라이브 URL**: `https://hongproducing-schedule-app.vercel.app` (Vercel 프로젝트 `hongproducing-schedule-app`, 팀 `hongdegree-1479s-projects`, 2026-12-25 00:45 KST 배포)
+  - **Vercel 환경변수**: `NOTION_TOKEN`(Vault 저장값, Sensitive) · `NOTION_API_VERSION=2025-09-03`(데이터 소스 API — 2022-06-28은 `Databases with multiple data sources are not supported` 400 오류)
+  - 배포 확인: `GET /api/state` → `{"ok":true,"configured":true,"clients":[],"tasks":[]}` (노션 `[웹앱등록]` 마커 행 0건 = 빈 화면 정상)
 
 ## 3. 확정된 계약서 · 회차 규칙
 
@@ -75,3 +78,4 @@
 - [x] 5번 트랙 독립 패치 완료 (`work/schedule-track5-ended-rounds/`, 단위 16/16 + DOM 16/16 통과)
 - [x] 6번 트랙 독립 패치 완료 (`work/schedule-track6-contract-edit/`, 56/56 통과 — `예외 회차별 목표 편수` 행 추가/삭제 포함)
 - [x] 라이브 아티팩트 v3.2 배포 완료 (2026-12-25 00:04 KST, 1~6번 반영)
+- [x] Vercel 웹 앱 최초 배포 완료 — `https://hongproducing-schedule-app.vercel.app` (PR #9 머지, 2026-12-25 00:45 KST, 노션 연결됨 확인)
