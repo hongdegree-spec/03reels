@@ -21,6 +21,17 @@ from https_transport import Handler
 from keychain_store import SLACK_SERVICE
 from notion_api import tls_context
 
+VIDEO_CHANNEL_ID = 'C0CDRTGJU1K'
+VIDEO_BOT_USER_ID = 'U0C6UNG4ZUL'
+
+
+def verify_video_sender(channel, auth):
+    if channel == VIDEO_CHANNEL_ID and (
+        auth.get('team_id') != 'T0C69EYP7EK' or auth.get('user_id') != VIDEO_BOT_USER_ID
+        or auth.get('bot_id') != 'B0C6KNXSD61'
+    ):
+        raise ValueError('영상편집 피드백에는 03reels Script Review 봇 인증이 필요합니다.')
+
 
 def token():
     value = os.environ.get('SLACK_BOT_TOKEN', '').strip()
@@ -50,6 +61,7 @@ class Slack:
         self.channel_id = config['channel_id']
         self.approver_id = config['approver_id']
         self._token = None
+        self._video_sender_verified = False
         if not (re.fullmatch(r'T[A-Z0-9]{8,}', self.team_id)
                 and re.fullmatch(r'C[A-Z0-9]{8,}', self.channel_id)
                 and re.fullmatch(r'U[A-Z0-9]{8,}', self.approver_id)):
@@ -64,6 +76,7 @@ class Slack:
 
     def close(self):
         self._token = None
+        self._video_sender_verified = False
         self.db.close()
 
     def call(self, method, payload=None):
@@ -122,6 +135,7 @@ class Slack:
 
     def verify_connection(self):
         auth = self.call('auth.test')
+        verify_video_sender(self.channel_id, auth)
         if auth.get('team_id') != self.team_id:
             raise ValueError('다른 Slack 워크스페이스 인증입니다.')
         channel = self.call('conversations.info')['channel']
@@ -156,6 +170,9 @@ class Slack:
             raise ValueError('Slack 알림은 1~2900자로 작성하세요.')
         if parent:
             timestamp(parent)
+        if self.channel_id == VIDEO_CHANNEL_ID and not self._video_sender_verified:
+            verify_video_sender(self.channel_id, self.call('auth.test'))
+            self._video_sender_verified = True
         message_id = str(uuid.uuid5(uuid.NAMESPACE_URL, '03reels:' + self.team_id + ':' + self.channel_id + ':' + event_key))
         with self.db:
             inserted = self.db.execute('INSERT OR IGNORE INTO slack_outbox VALUES(?,?,?,?,?,?,?,?)',
@@ -167,8 +184,10 @@ class Slack:
             return {'channel': row['channel'], 'ts': row['ts'], 'reused': True}
         if not inserted:
             rows = self.replies(parent) if parent else self.pages('conversations.history', 'messages', oldest=str(int(row['created']) - 15))
-            found = [x for x in rows if x.get('client_msg_id') == message_id or any(
-                b.get('block_id') == '03reels-' + message_id for b in x.get('blocks', []))]
+            found = [x for x in rows
+                     if (self.channel_id != VIDEO_CHANNEL_ID or x.get('user') == VIDEO_BOT_USER_ID)
+                     and (x.get('client_msg_id') == message_id or any(
+                         b.get('block_id') == '03reels-' + message_id for b in x.get('blocks', [])))]
             same_content = len(found) == 1 and (found[0].get('text') == text or any(
                 b.get('block_id') == '03reels-' + message_id and b.get('text', {}).get('text') == text
                 for b in found[0].get('blocks', [])))

@@ -28,6 +28,36 @@ class SlackTests(unittest.TestCase):
                 self.slack.call('users.list')
         credentials.assert_not_called()
 
+    def test_video_feedback_waits_for_script_review_before_reserving_outbox(self):
+        self.slack.close()
+        self.slack = Slack({**CONFIG, 'channel_id': 'C0CDRTGJU1K'}, self.path)
+        bot = {'team_id': 'T0C69EYP7EK', 'user_id': 'U0C6UNG4ZUL', 'bot_id': 'B0C6KNXSD61'}
+        for wrong in ({'user_id': CONFIG['approver_id']}, {'user_id': 'U0123456790'},
+                      {'team_id': 'T0123456789'}, {'bot_id': None}):
+            with self.subTest(wrong=wrong), patch.object(self.slack, 'call', return_value={**bot, **wrong}) as api:
+                with self.assertRaisesRegex(ValueError, '03reels Script Review'):
+                    self.slack.post('video:result', '검토본', '100.1')
+                api.assert_called_once_with('auth.test')
+                self.assertEqual(self.slack.db.execute('SELECT count(*) FROM slack_outbox').fetchone()[0], 0)
+        with patch.object(self.slack, 'call', side_effect=[bot, {'channel': self.slack.channel_id, 'ts': '101.1'}]) as api:
+            self.assertEqual(self.slack.post('video:result', '검토본', '100.1')['ts'], '101.1')
+            self.assertEqual([call.args[0] for call in api.call_args_list], ['auth.test', 'chat.postMessage'])
+
+    def test_video_recovery_rejects_matching_text_from_another_sender(self):
+        self.slack.close()
+        self.slack = Slack({**CONFIG, 'channel_id': 'C0CDRTGJU1K'}, self.path)
+        auth = {'team_id': 'T0C69EYP7EK', 'user_id': 'U0C6UNG4ZUL', 'bot_id': 'B0C6KNXSD61'}
+        with patch.object(self.slack, 'call', side_effect=[auth, RuntimeError('응답 미확인')]) as api:
+            with self.assertRaises(RuntimeError):
+                self.slack.post('video:result', '검토본', '100.1')
+            remote = {'ts': '101.1', 'user': CONFIG['approver_id'], **api.call_args.args[1]}
+        with patch.object(self.slack, 'call', return_value={'messages': [remote]}) as api:
+            with self.assertRaisesRegex(RuntimeError, '중복 전송'):
+                self.slack.post('video:result', '검토본', '100.1')
+            self.assertEqual(api.call_args.args[0], 'conversations.replies')
+            remote['user'] = auth['user_id']
+            self.assertTrue(self.slack.post('video:result', '검토본', '100.1')['reused'])
+
     def test_all_pages_read_and_only_approver_replies_returned(self):
         root = '100.000001'
         rows = [
