@@ -320,14 +320,16 @@
   .urs, .reels { list-style: none; margin: 0; padding: 0; }
   .urs { display: grid; gap: 8px; }
   .ur {
-    display: grid; grid-template-columns: 86px minmax(0, 1.2fr) minmax(0, 1.4fr) 116px; gap: 0 16px;
-    align-items: center; padding: 10px 13px; background: var(--surface-2);
+    display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(0, 1.35fr) 156px; gap: 1px 16px;
+    align-items: center; padding: 11px 13px; background: var(--surface-2);
     border: 1px solid var(--line); border-radius: 13px;
   }
+  .ur > * { grid-row: 1 / 3; }
   .ur .pl { text-align: center; padding: 5px 6px; }
   .ur b { font-size: 16px; letter-spacing: -0.015em; line-height: 1.35; }
-  .ur-state { font-size: 14px; }
-  .ur .btn { width: 100%; height: 38px; color: #fff; }
+  .ur .ur-say { grid-area: 1 / 3; align-self: end; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.4; }
+  .ur .ur-state { grid-area: 2 / 3; align-self: start; font-size: 13px; line-height: 1.4; color: var(--text-2); }
+  .ur .btn { width: 100%; height: 40px; padding: 0 8px; color: #fff; text-decoration: none; }
   .ur .btn.bad, .ur .btn.bad:hover { background: var(--red); border-color: var(--red); }
   .ur .btn.mid, .ur .btn.mid:hover { background: #B4530A; border-color: #B4530A; }
   .ur .btn.blue, .ur .btn.blue:hover { background: var(--accent); border-color: var(--accent); }
@@ -502,6 +504,16 @@
   .sc-each li.wt { grid-template-columns: minmax(0, 1fr) 150px 120px; }
   .sc-each li:first-child { border-top: 0; }
   .sc-warn { margin: 9px 0 0; padding: 8px 11px; border-radius: 10px; background: var(--amber-bg); color: var(--amber); font-size: 12.5px; font-weight: 600; line-height: 1.5; white-space: pre-line; }
+  .sc-all { display: flex; gap: 6px; }
+  .sc-each li.ck { grid-template-columns: minmax(0, 1fr) auto; }
+  .sc-each li.ck .btn { height: 38px; padding: 0 14px; font-size: 13px; text-decoration: none; }
+  .sc-name .pl { padding: 1px 8px; font-size: 11.5px; }
+  .sc-name i { font-style: normal; }
+  .sc-name i.late { color: var(--red); font-weight: 600; }
+  .ck-pick button { min-width: 78px; }
+  .sc-mode.ck-pick button.yes[aria-pressed="true"] { background: var(--green); color: #fff; }
+  .sc-mode.ck-pick button.no[aria-pressed="true"] { background: #4B5563; color: #fff; }
+  .ck-date, .ck-warn { grid-column: 1 / -1; }
   .sc-err { grid-column: 1 / -1; font-size: 12.5px; font-weight: 600; color: var(--red); }
   .sc-foot { border-top: 1px solid var(--line); padding: 12px 20px calc(14px + env(safe-area-inset-bottom)); }
   .sc-foot p { margin: 0 0 10px; font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
@@ -540,11 +552,13 @@
   @media (max-width: 620px) {
     .pn { padding: 15px 13px; border-radius: 16px; }
     .pn.ug { padding: 14px 12px; }
-    .ur { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 11px 12px; }
+    .ur { grid-template-columns: auto minmax(0, 1fr); gap: 3px 9px; padding: 12px; }
+    .ur > * { grid-row: auto; }
     .ur .pl { justify-self: start; padding: 3px 10px; }
-    .ur b { grid-area: 2 / 1; font-size: 15.5px; }
-    .ur-state { grid-area: 3 / 1; font-size: 13px; color: var(--text-2); }
-    .ur .btn { grid-area: 1 / 2 / 4 / 3; width: auto; min-width: 88px; align-self: center; }
+    .ur b { font-size: 14.5px; font-weight: 600; }
+    .ur .ur-say { grid-area: 2 / 1 / 3 / 3; margin-top: 4px; font-size: 16.5px; font-weight: 700; }
+    .ur .ur-state { grid-area: 3 / 1 / 4 / 3; }
+    .ur .btn { grid-area: 4 / 1 / 5 / 3; margin-top: 7px; height: 44px; font-size: 14.5px; }
     .cy { padding: 13px 12px; }
     .cy-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 10px; }
     .cy-main { display: contents; }
@@ -557,6 +571,7 @@
     .sc-body { padding: 12px 16px 16px; }
     .sc-foot { padding: 11px 16px calc(13px + env(safe-area-inset-bottom)); }
     .sc-each li { grid-template-columns: minmax(0, 1fr) 142px; }
+    .ck-pick button { min-width: 0; }
     .sc-each li.wt { grid-template-columns: 1.25fr 1fr; }
     .sc-each li.wt .sc-name { grid-column: 1 / -1; }
     .sc .field-input { font-size: 16px; padding-left: 9px; padding-right: 7px; }
@@ -792,6 +807,7 @@
   var toastTimer = null;
   var roundOpen = {};      // 회차 id → 펼침 여부 (없으면 기본값)
   var sched = null;        // 일정 정하기 창 상태 (닫혀 있으면 null)
+  var wentOut = false;     // 긴급태스크에서 노션을 연 뒤 아직 돌아오지 않았는지
   var foldOpen = false;    // '나중에 처리할 예정 · 완료된 회차' 펼침 여부
 
   function $(id) { return document.getElementById(id); }
@@ -1244,7 +1260,7 @@
     ].filter(function (x) { return x[1]; }).sort(function (a, b) { return b[1] - a[1]; });
     var near = [
       g.next[0] && { d: g.next[0].shoot.d, s: '촬영' },
-      g.scriptDue[0] && { d: g.scriptDue[0].script.d, s: '원고 마감' },
+      g.scriptDue[0] && { d: g.scriptDue[0].script.d, s: '원고' },
       g.uploadDue[0] && { d: g.uploadDue[0].upload.d, s: '업로드' }
     ].filter(function (x) { return x && x.d >= today && x.d <= plusDays(today, SOON_DAYS); }).sort(function (a, b) {
       return (a.s !== '촬영') - (b.s !== '촬영') || (a.d < b.d ? -1 : 1);
@@ -1327,80 +1343,171 @@
   }
 
   /* ─────────────────────────────────────────────
-     렌더링 — 긴급태스크 (회차명만 표기, 1줄 = 배지 · 대상 · 상태 · 버튼 1개)
-     목적: 진행 중 회차의 일정이 늦어지지 않게 지남 → 임박 → 날짜 미정 순으로 올린다
+     긴급태스크 — 릴스마다 '지금 할 일' 1개를 정해 문장과 버튼으로 제안한다
+     규정: schedule-system/docs/02-page-todo-urgent.md 2절
+     kind: date 날짜 정하기 창 · redate 날짜 다시 정하기 창 · check 확인 창 · open 노션 행 · jump 릴스로 이동
      ───────────────────────────────────────────── */
-  function urgentRows(m) {
-    var today = m.today;
-    var main = m.rounds.filter(function (g) { return g.main; });
-    var late = [];
-    var soon = [];
-    function push(list, cls, tag, g, first, text, btn) {
-      list.push({ cls: cls, tag: tag, title: g.title, text: text, btn: btn, ids: [g.id], reel: first.r.id, at: first.d + first.t });
-    }
-    main.forEach(function (g) {
-      function at(k) { return function (r) { return { r: r, d: r[k].d, t: r[k].t }; }; }
-      [
-        { name: '원고', all: g.scriptDue.map(at('script')) },
-        { name: '촬영', all: g.past.concat(g.next).map(at('shoot')) },
-        { name: '업로드', all: g.uploadDue.map(at('upload')) }
-      ].forEach(function (s) {
-        function isPast(x) { return s.name === '촬영' ? isPastShoot(x, today) : x.d < today; }
-        var past = s.all.filter(isPast)[0];
-        var next = s.all.filter(function (x) { return !isPast(x) && x.d <= plusDays(today, SOON_DAYS); })[0];
-        if (past) {
-          var n = dayDiff(past.d, today);
-          push(late, 'bad', s.name + ' 지남', g, past, (n ? n + '일 지남' : '오늘 시간 지남') + ' · 확인 필요', '확인');
-        }
-        if (!next) return;
-        // 같은 날짜로 잡힌 릴스 전체를 분모로, 앞 단계가 끝난 편수를 센다
-        var same = s.all.filter(function (x) { return x.d === next.d; });
-        var prev = { '촬영': 'script', '업로드': 'edit' }[s.name];
-        var ready = same.filter(function (x) { return isDone(x.r.steps[prev]); }).length;
-        push(soon, 'mid', s.name + ' 임박', g, next, relDue(next.d, '') + ' · ' +
-          (prev ? STEP_SHORT[prev] + ' ' + ready + '/' + same.length : '남은 원고 ' + same.length + '편'), '준비 체크');
-      });
-    });
-    function byAt(a, b) { return a.at < b.at ? -1 : (a.at > b.at ? 1 : 0); }
+  var ACTS = {
+    scriptDate: { step: 'script', kind: 'date', say: '원고 작성일을 정해 주세요', btn: '원고 작성일 정하기' },
+    scriptRedate: { step: 'script', kind: 'redate', say: '원고 작성일을 다시 정해 주세요', btn: '원고 작성일 바꾸기' },
+    scriptWrite: { step: 'script', kind: 'open', say: '원고를 작성해 주세요', btn: '원고 작성하기' },
+    scriptReview: { step: 'script', kind: 'open', say: '원고를 검수해 주세요', btn: '원고 검수하기', tag: '원고 검수', idle: '검토 요청' },
+    scriptFix: { step: 'script', kind: 'open', say: '원고를 수정해 주세요', btn: '원고 수정하기', tag: '원고 수정', idle: '수정 중' },
+    shootDate: { step: 'shoot', kind: 'date', say: '촬영 일정을 잡아 주세요', btn: '촬영 일정 잡기' },
+    shootReady: { step: 'shoot', kind: 'jump', say: '촬영을 준비해 주세요', btn: '촬영 준비하기' },
+    shootCheck: { step: 'shoot', kind: 'check', say: '촬영을 확인해 주세요', btn: '촬영 확인하기' },
+    editSend: { step: 'edit', kind: 'open', say: '편집을 넘겨 주세요', btn: '편집 넘기기', tag: '편집 대기', idle: '촬영 끝남' },
+    editCheck: { step: 'edit', kind: 'check', say: '편집이 끝났는지 확인해 주세요', btn: '편집 확인하기', tag: '편집 확인' },
+    editReview: { step: 'edit', kind: 'open', say: '편집본을 검수해 주세요', btn: '편집본 검수하기', tag: '편집 검수', idle: '검토 요청' },
+    uploadDate: { step: 'upload', kind: 'date', say: '업로드일을 정해 주세요', btn: '업로드일 정하기' },
+    uploadRedate: { step: 'upload', kind: 'redate', say: '업로드일을 다시 정해 주세요', btn: '업로드일 바꾸기' },
+    uploadCheck: { step: 'upload', kind: 'check', say: '업로드를 확인해 주세요', btn: '업로드 확인하기' }
+  };
+  var ACT_STEPS = ['script', 'shoot', 'edit', 'upload'];
 
-    // 날짜 미정은 대표님마다 1줄. 여러 회차·여러 단계를 한 창에서 정한다
-    var seen = {};
-    var none = [];
-    main.forEach(function (g) {
-      if (!g.noScriptDue.length && !g.noShoot.length && !g.noUpload.length) return;
-      var row = seen[g.key];
-      if (!row) {
-        row = seen[g.key] = { cls: 'blue', first: g.title, btn: '날짜 정하기', ids: [], sched: true, n: { script: 0, shoot: 0, upload: 0 }, over: 0 };
-        none.push(row);
-      }
-      row.ids.push(g.id);
-      row.n.script += g.noScriptDue.length;
-      row.n.shoot += g.noShoot.length;
-      row.n.upload += g.noUpload.length;
-      if (g.end && g.end < today) row.over = Math.max(row.over, dayDiff(g.end, today));
-    });
-    none.forEach(function (row) {
-      var keys = DATE_STEPS.filter(function (k) { return row.n[k]; });
-      row.step = DATE_STEPS.indexOf(keys[0]);
-      row.tag = STEP_SHORT[keys[0]] + ' 미정';
-      row.title = row.first + (row.ids.length > 1 ? ' 외 ' + (row.ids.length - 1) + '개 회차' : '');
-      row.text = keys.map(function (k) { return STEP_SHORT[k] + ' ' + row.n[k] + '편'; }).join(' · ') + (row.over ? ' · 기간 지남' : '');
-    });
-    none.sort(function (a, b) { return b.over - a.over || a.step - b.step; });
-    return late.sort(byAt).concat(soon.sort(byAt), none);
+  /* 릴스 1편의 지금 할 일. 먼저 해야 다음이 풀리는 것 1개만 고른다 (촬영 준비만 날짜 정하기와 함께 뜰 수 있다) */
+  function nextActs(r, g, today) {
+    var out = [];
+    // by: 이 할 일을 언제까지 끝내야 하는지 판단하는 날짜들
+    function add(name, by) {
+      var due = by.map(function (k) { return { k: k, d: k === 'round' ? (g.start && g.end) || '' : r[k].d }; })
+        .filter(function (x) { return x.d; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; })[0] || { k: '', d: '' };
+      out.push({ name: name, r: r, g: g, due: due, missing: !r.steps[ACTS[name].step] });
+    }
+    function soon(k) { return !!r[k].d && r[k].d <= plusDays(today, SOON_DAYS); }
+    // 지금 단계는 여유가 있을 때, 뒤 일정이 비었거나 어긋났는지 본다
+    function plan() {
+      if (!r.shoot.d) add('shootDate', ['upload', 'round']);
+      else if (!r.upload.d) add('uploadDate', ['round']);
+      else if (r.upload.d < today || r.upload.d < r.shoot.d) add('uploadRedate', ['upload']);
+    }
+    var status = (r.steps.script || {}).status;
+    if ((r.stage === '원고' || r.stage === '촬영') && r.shoot.d && isPastShoot(r.shoot, today)) add('shootCheck', ['shoot']);
+    else if (r.stage === '원고') {
+      if (status === '검토 요청') add('scriptReview', DATE_STEPS);
+      else if (status === '수정 중') add('scriptFix', DATE_STEPS);
+      else if (soon('shoot')) add('scriptWrite', DATE_STEPS);
+      else if (!r.script.d) add('scriptDate', ['shoot', 'upload', 'round']);
+      else if (r.shoot.d && r.script.d > r.shoot.d) add('scriptRedate', ['shoot']);
+      else if (soon('script')) add('scriptWrite', DATE_STEPS);
+      else plan();
+    } else if (r.stage === '촬영') {
+      if (soon('shoot')) add('shootReady', ['shoot']);
+      plan();
+    } else if (r.stage === '넘기기') add('editSend', ['upload']);
+    else if (r.stage === '피드백') add('editReview', ['upload']);
+    else if (r.stage === '편집 중') {
+      if (!r.upload.d) add('uploadDate', ['round']);
+      else if (soon('upload')) add('editCheck', ['upload']);
+    } else if (r.stage === '업로드') {
+      if (!r.upload.d) add('uploadDate', ['round']);
+      else if (r.upload.d <= today) add('uploadCheck', ['upload']);
+    }
+    return out;
   }
 
+  /* 할 일 → 줄. 같은 회차의 같은 할 일은 1줄, 날짜 정하기는 대표님마다 1줄로 합친다 */
+  function urgentRows(m) {
+    var today = m.today;
+    var limit = plusDays(today, SOON_DAYS);
+    var rows = {};
+    var list = [];
+    m.rounds.filter(function (g) { return g.main; }).forEach(function (g) {
+      var acts = [];
+      g.reels.forEach(function (r) { if (!r.fin) acts = acts.concat(nextActs(r, g, today)); });
+      // 같은 날 찍을 원고가 남았으면 '촬영 준비'보다 '원고 작성'이 먼저다
+      var writing = {};
+      acts.forEach(function (x) { if (x.name === 'scriptWrite') writing[x.r.shoot.d] = true; });
+      acts.forEach(function (x) {
+        if (x.name === 'shootReady' && writing[x.r.shoot.d]) return;
+        var a = ACTS[x.name];
+        var key = x.missing ? 'none|' + a.step + '|' + g.id : (a.kind === 'date' ? 'date|' + g.key : x.name + '|' + g.id);
+        var row = rows[key];
+        if (!row) list.push(row = rows[key] = { name: x.name, missing: x.missing, g: g, ids: [], items: [], due: { k: '', d: '' } });
+        if (row.ids.indexOf(g.id) < 0) row.ids.push(g.id);
+        if (ACT_STEPS.indexOf(a.step) < ACT_STEPS.indexOf(ACTS[row.name].step)) row.name = x.name;
+        if (x.due.d && (!row.due.d || x.due.d < row.due.d)) row.due = x.due;
+        row.items.push(x);
+      });
+    });
+    list.forEach(function (row) {
+      var a = ACTS[row.name];
+      var d = row.due.d;
+      var own = row.due.k === a.step;
+      var past = !!d && d < today;
+      var near = !!d && d <= limit;
+      var step = STEP_SHORT[a.step];
+      row.items.sort(function (x, y) { return (x.due.d || '9999') < (y.due.d || '9999') ? -1 : ((x.due.d || '9999') > (y.due.d || '9999') ? 1 : x.r.no - y.r.no); });
+      row.reels = row.items.map(function (x) { return x.r; });
+      row.act = a;
+      row.say = a.say;
+      row.btn = a.btn;
+      row.kind = a.kind;
+      row.cls = past || row.name === 'shootCheck' ? 'bad' : (near || a.idle || a.kind === 'redate' ? 'mid' : 'blue');
+      row.tag = a.tag || (a.kind === 'date' ? step + ' 미정' : (past ? step + (own ? ' 지남' : ' 지연') : (d === today && own ? '오늘 ' + step : step + ' 임박')));
+      row.title = row.g.title + (row.ids.length > 1 ? ' 외 ' + (row.ids.length - 1) + '개 회차' : '');
+      var when = !near ? (a.idle || '')
+        : row.due.k === 'round' ? (past ? '회차 기간 ' + dayDiff(d, today) + '일 지남' : '회차 종료 ' + relDue(d, ''))
+        : (own ? '' : STEP_SHORT[row.due.k] + ' ') + relDue(d, '');
+      if (row.missing) {
+        row.kind = 'open';
+        row.cls = 'blue';
+        row.tag = step + ' 행 없음';
+        row.say = '노션에 ' + step + ' 행을 만들어 주세요';
+        row.btn = '노션에서 만들기';
+        when = '';
+      } else if (a.kind === 'redate' && !past) {
+        row.tag = '날짜 순서';
+        when = a.step === 'script' ? '촬영일보다 늦음' : '촬영일보다 빠름';
+      } else if (own && d === today && a.kind === 'check') {
+        row.say = a.step === 'shoot' ? '오늘 촬영이에요. 마치면 확인해 주세요' : '오늘 업로드하고 확인해 주세요';
+        when = '';
+      }
+      var count = row.reels.length + '편';
+      if (a.kind === 'date' && !row.missing) {
+        var n = { script: 0, shoot: 0, upload: 0 };
+        m.rounds.forEach(function (g) {
+          if (row.ids.indexOf(g.id) < 0) return;
+          n.script += g.noScriptDue.length;
+          n.shoot += g.noShoot.length;
+          n.upload += g.noUpload.length;
+        });
+        count = DATE_STEPS.filter(function (k) { return n[k]; }).map(function (k) { return STEP_SHORT[k] + ' ' + n[k] + '편'; }).join(' · ') + ' 미정';
+      }
+      row.state = (when ? when + ' · ' : '') + count;
+    });
+    var level = { bad: 0, mid: 1, blue: 2 };
+    return list.sort(function (a, b) {
+      return level[a.cls] - level[b.cls] || ((a.due.d || '9999') < (b.due.d || '9999') ? -1 : ((a.due.d || '9999') > (b.due.d || '9999') ? 1 : 0)) ||
+        ACT_STEPS.indexOf(a.act.step) - ACT_STEPS.indexOf(b.act.step) || a.g.name.localeCompare(b.g.name, 'ko');
+    });
+  }
+
+  /* 노션에서 열 행. 행이 아직 없으면 상위 릴스를 연다 */
+  function actUrl(row, r) {
+    var t = row.missing ? null : r.steps[row.act.step];
+    return (t && t.notion_url) || r.url || '';
+  }
+  function urgentButton(row) {
+    var cls = 'class="btn ' + row.cls + '" aria-label="' + esc(row.title + ' ' + row.btn) + '"';
+    var reels = esc(row.reels.map(function (r) { return r.id; }).join('\n'));
+    if (row.kind === 'open' && row.reels.length === 1 && actUrl(row, row.reels[0])) {
+      return '<a ' + cls + ' data-out href="' + esc(safeUrl(actUrl(row, row.reels[0]))) + '" target="_blank" rel="noopener noreferrer">' + row.btn + ' ↗</a>';
+    }
+    if (row.kind === 'jump') return '<button type="button" ' + cls + ' data-jump="' + esc(row.ids.join('\n')) + '" data-reel="' + esc(row.reels[0].id) + '">' + row.btn + '</button>';
+    return '<button type="button" ' + cls + ' data-sched="' + esc(row.ids.join('\n')) + '" data-act="' + row.name + '"' +
+      (row.kind === 'date' ? '' : ' data-sched-step="' + row.act.step + '" data-sched-reels="' + reels + '"') +
+      (row.missing ? ' data-missing="1"' : '') + '>' + row.btn + '</button>';
+  }
   function renderUrgent(m) {
     var rows = urgentRows(m);
     $('urgent-box').innerHTML =
       '<div class="pn-head"><h2>긴급태스크</h2><span class="pl' + (rows.length ? ' bad' : '') + '">' + rows.length + '건</span>' +
-        (rows.length ? '<span class="pn-note">지남 → 임박(5일 안) → 날짜 미정 순 · 날짜 미정은 대표님별 1줄</span>' : '') + '</div>' +
-      (rows.length ? '<ul class="urs">' + rows.map(function (r) {
-        return '<li class="ur"><span class="pl ' + r.cls + '">' + r.tag + '</span><b>' + esc(r.title) + '</b>' +
-          '<span class="ur-state">' + esc(r.text) + '</span>' +
-          '<button type="button" class="btn ' + r.cls + '" ' + (r.sched ? 'data-sched="' : 'data-reel="' + esc(r.reel) + '" data-jump="') + esc(r.ids.join('\n')) + '" ' +
-            'aria-label="' + esc(r.title + ' ' + r.tag + ' ' + r.btn) + '">' + r.btn + '</button></li>';
-      }).join('') + '</ul>' : '<p class="pn-none">긴급태스크가 없어요.</p>');
+        (rows.length ? '<span class="pn-note">지금 할 일만 급한 순서로 모았어요. 위에서부터 하시면 돼요.</span>' : '') + '</div>' +
+      (rows.length ? '<ul class="urs">' + rows.map(function (row) {
+        return '<li class="ur"><span class="pl ' + row.cls + '">' + esc(row.tag) + '</span><b>' + esc(row.title) + '</b>' +
+          '<span class="ur-say">' + esc(row.say) + '</span><span class="ur-state">' + esc(row.state) + '</span>' + urgentButton(row) + '</li>';
+      }).join('') + '</ul>' : '<p class="pn-none">지금 바로 할 일이 없어요.</p>');
   }
 
   function focusBy(attr, value) {
@@ -1469,7 +1576,7 @@
     }
     var url = r.url || (steps.script && steps.script.notion_url) || '';
     var meta = r.fin ? '' : '<p class="reel-meta">' +
-      '<span>원고 ' + dateCell('script', r.script, '원고 마감일') + '</span>' +
+      '<span>원고 ' + dateCell('script', r.script, '원고 작성일') + '</span>' +
       '<span>촬영 ' + dateCell('shoot', r.shoot, '촬영일') + '</span>' +
       '<span>업로드 ' + dateCell('upload', r.upload, '업로드일') + '</span>' +
       (steps.edit && steps.edit.editor ? '<span>편집 <i>' + esc(steps.edit.editor) + '</i></span>' : '') + '</p>';
@@ -1731,7 +1838,7 @@
      - 저장 버튼을 눌러야 노션에 쓰고, 고른 단계의 날짜만 바꾼다(다른 날짜는 다시 계산하지 않음)
      - 저장 뒤 노션을 다시 읽어 확인된 것만 성공으로 알린다
      ───────────────────────────────────────────── */
-  var DATE_NAME = { script: '원고 마감일', shoot: '촬영일', upload: '업로드일' };
+  var DATE_NAME = { script: '원고 작성일', shoot: '촬영일', upload: '업로드일' };
 
   function schedRounds() {
     var by = {};
@@ -1745,10 +1852,14 @@
       return r === base || (base && k !== 'upload' && !r.fin && r.steps[k] && !isDone(r.steps[k]) && r[k].d === base[k].d && r[k].t === base[k].t);
     });
   }
+  /* 긴급태스크 줄이 가리키는 릴스 */
+  function schedPicked(g, k) {
+    return g.reels.filter(function (r) { return sched.reels.indexOf(r.id) >= 0 && !isDone(r.steps[k]); });
+  }
   /* 이 회차에서 정할 단계와 릴스 */
   function schedSections(g) {
     return DATE_STEPS.filter(function (k) { return !sched.step || sched.step === k; }).map(function (k) {
-      var reels = sched.reel ? schedSiblings(g, k) : { script: g.noScriptDue, shoot: g.noShoot, upload: g.noUpload }[k];
+      var reels = sched.reels.length ? schedPicked(g, k) : sched.reel ? schedSiblings(g, k) : { script: g.noScriptDue, shoot: g.noShoot, upload: g.noUpload }[k];
       reels = reels.slice().sort(function (a, b) { return a.no - b.no || (a.id < b.id ? -1 : 1); });
       var key = g.id + '|' + k;
       return {
@@ -1770,7 +1881,8 @@
     return one && one.d ? one : null;
   }
   function schedItems() {
-    if (!sched) return [];
+    if (!sched || sched.view === 'pick') return [];
+    if (sched.view === 'check') return checkItems();
     var out = [];
     schedRounds().forEach(function (g) {
       schedSections(g).forEach(function (s) {
@@ -1780,7 +1892,7 @@
           var old = r[s.step];
           var time = s.step === 'shoot' ? (v.t || '') : old.t;
           if (v.d === old.d && time === old.t) return;
-          out.push({ id: r.steps[s.step].id, due: v.d, time: time, expected: r.steps[s.step].due || '', step: s.step });
+          out.push({ id: r.steps[s.step].id, due: v.d, time: time, expected: r.steps[s.step].due || '', step: s.step, reel: r.id });
         });
       });
     });
@@ -1800,11 +1912,11 @@
       else if (isWeekend(d)) add(WEEKDAY[d.getUTCDay()] + '요일이에요', r);
       if (g.end && g.end >= today && v.d > g.end) add('회차 기간(~' + slashDate(g.end) + ')을 넘겨요', r);
       var shoot = schedDate('shoot', r, all);
-      if (s.step === 'script' && shoot && v.d > shoot) add('원고 마감이 촬영일(' + slashDate(shoot) + ')보다 늦어요', r);
+      if (s.step === 'script' && shoot && v.d > shoot) add('원고 작성일이 촬영일(' + slashDate(shoot) + ')보다 늦어요', r);
       if (s.step === 'shoot') {
         var script = schedDate('script', r, all);
         var up = schedDate('upload', r, all);
-        if (script && script > v.d) add('원고 마감(' + slashDate(script) + ')이 촬영일보다 늦어요', r);
+        if (script && script > v.d) add('원고 작성일(' + slashDate(script) + ')이 촬영일보다 늦어요', r);
         if (up && up < v.d) add('업로드일(' + slashDate(up) + ')이 촬영일보다 빨라요', r);
       }
       if (s.step === 'upload' && shoot && v.d < shoot) add('촬영일(' + slashDate(shoot) + ')보다 업로드가 빨라요', r);
@@ -1819,7 +1931,12 @@
     var step = el.getAttribute('data-sched-step') || '';
     var reel = el.getAttribute('data-sched-reel') || '';
     var ids = el.getAttribute('data-sched').split('\n');
-    sched = { ids: ids, cur: ids[0], step: step, reel: reel, mode: {}, same: {}, each: {}, skip: {}, errors: {}, saving: false, msg: '', bad: false };
+    var act = el.getAttribute('data-act') || '';
+    var picked = el.getAttribute('data-sched-reels');
+    var kind = act ? ACTS[act].kind : 'date';
+    if (el.hasAttribute('data-missing')) kind = 'open';
+    sched = { ids: ids, cur: ids[0], step: step, reel: reel, reels: picked ? picked.split('\n') : [], act: act, missing: el.hasAttribute('data-missing'),
+      view: kind === 'open' ? 'pick' : (kind === 'check' ? 'check' : 'date'), pick: {}, mode: {}, same: {}, each: {}, skip: {}, errors: {}, saving: false, msg: '', bad: false };
     if (reel) {
       schedRounds().forEach(function (g) {
         schedSections(g).forEach(function (s) {
@@ -1831,6 +1948,12 @@
             if (r.id !== reel) sched.skip[r.steps[s.step].id] = true;
           });
         });
+      });
+    }
+    if (kind === 'redate') {
+      // 지금 날짜를 채워 두고 고칠 것만 바꾸게 한다
+      schedRounds().forEach(function (g) {
+        schedPicked(g, step).forEach(function (r) { if (r.steps[step]) sched.each[r.steps[step].id] = { d: r[step].d, t: r[step].t }; });
       });
     }
     $('sched-modal').hidden = false;
@@ -1877,7 +2000,7 @@
   function schedSection(g, s, all, many) {
     var name = DATE_NAME[s.step];
     var single = s.reels.length === 1;
-    var html = '<section class="sc-sec" data-sc-sec="' + esc(s.key) + '"><div class="sc-top"><h3>' + name + (sched.reel ? '' : '<span>미정 ' + s.reels.length + '편</span>') + '</h3>';
+    var html = '<section class="sc-sec" data-sc-sec="' + esc(s.key) + '"><div class="sc-top"><h3>' + name + (sched.reel ? '' : '<span>' + (sched.reels.length ? '' : '미정 ') + s.reels.length + '편</span>') + '</h3>';
     if (s.open.length > 1 && s.step !== 'upload' && !sched.reel) {
       html += '<div class="sc-mode" role="group" aria-label="' + name + ' 정하는 방법">' + [['same', '같은 날'], ['each', '편마다 다르게']].map(function (m) {
         return '<button type="button" data-sc-mode="' + m[0] + '" data-key="' + esc(s.key) + '" aria-pressed="' + (s.mode === m[0]) + '">' + m[1] + '</button>';
@@ -1920,6 +2043,105 @@
     return html + '<p class="sc-warn" data-sc-warn="' + s.step + '" hidden></p></section>';
   }
 
+  /* ── 확인하기: 했으면 완료로, 아직이면 날짜를 다시 잡는다 ── */
+  var CHECKS = {
+    shoot: { ask: '촬영하셨나요?', yes: '찍었어요', step: 'shoot', done: '촬영 완료로 저장하면 다음 할 일은 ‘편집 넘기기’예요.' },
+    edit: { ask: '편집이 끝났나요?', yes: '끝났어요', step: 'upload', done: '편집 완료로 저장하면 업로드 날에 다시 알려 드려요.' },
+    upload: { ask: '업로드하셨나요?', yes: '올렸어요', step: 'upload', done: '업로드 완료로 저장하면 이 릴스는 끝나요.' }
+  };
+  function checkItems() {
+    var out = [];
+    var to = CHECKS[sched.step].step;
+    schedRounds().forEach(function (g) {
+      schedPicked(g, sched.step).forEach(function (r) {
+        var pick = sched.pick[r.id];
+        if (pick === 'yes') out.push({ id: r.steps[sched.step].id, reel: r.id, status: '완료' });
+        var t = r.steps[to];
+        if (pick !== 'no' || !t || isDone(t)) return;
+        var v = to === 'shoot' ? sched.same.check : sched.each[t.id];
+        if (!v || !parseYmd(v.d)) return;
+        var time = to === 'shoot' ? (v.t || '') : r[to].t;
+        if (v.d === r[to].d && time === r[to].t) return;
+        out.push({ id: t.id, reel: r.id, due: v.d, time: time, expected: t.due || '', step: to });
+      });
+    });
+    return out;
+  }
+  function checkWarning(g, d, reels) {
+    var x = parseYmd(d);
+    if (!x) return '';
+    var out = [];
+    if (d < todayKstYmd()) out.push('오늘보다 지난 날짜예요');
+    else if (isWeekend(x)) out.push(WEEKDAY[x.getUTCDay()] + '요일이에요');
+    if (g.end && g.end >= todayKstYmd() && d > g.end) out.push('회차 기간(~' + slashDate(g.end) + ')을 넘겨요');
+    if (sched.step === 'shoot' && reels.some(function (r) { return r.upload.d && r.upload.d < d; })) {
+      out.push('업로드일보다 늦어요. 저장하면 긴급태스크에서 업로드일도 다시 정하게 알려 드려요');
+    }
+    return out.join('\n');
+  }
+  function checkBody(g) {
+    var c = CHECKS[sched.step];
+    var reels = schedPicked(g, sched.step);
+    var html = '<section class="sc-sec"><div class="sc-top"><h3>' + c.ask + '</h3>';
+    if (reels.length > 1) {
+      html += '<div class="sc-all"><button type="button" class="btn small" data-ck-all="yes">모두 ' + c.yes + '</button><button type="button" class="btn small" data-ck-all="no">모두 아직이에요</button></div>';
+    }
+    html += '</div><ul class="sc-each">' + reels.map(function (r) {
+      var pick = sched.pick[r.id];
+      var x = r[c.step];
+      var t = r.steps[c.step];
+      var row = '<li class="ck"><span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') +
+        '<small>' + DATE_NAME[c.step] + ' ' + (x.d ? dayText(x.d) + (x.t ? ' ' + x.t : '') + ' · ' + relDue(x.d, '') : '미정') + '</small></span>' +
+        '<div class="sc-mode ck-pick" role="group" aria-label="릴스' + pad2(r.no) + ' ' + c.ask + '">' + [['yes', c.yes], ['no', '아직이에요']].map(function (o) {
+          return '<button type="button" class="' + o[0] + '" data-ck="' + o[0] + '" data-key="' + esc(r.id) + '" aria-pressed="' + (pick === o[0]) + '">' + o[1] + '</button>';
+        }).join('') + '</div>';
+      if (pick === 'no' && c.step === 'upload') {
+        row += t ? '<div class="sc-row ck-date"><label>새 업로드일' + (x.d >= todayKstYmd() ? ' (바꿀 때만)' : '') + dateField('each-d', t.id, sched.each[t.id], '릴스' + pad2(r.no) + ' 새 업로드일') + '</label></div>' +
+          '<p class="sc-warn ck-warn" data-ck-warn="' + esc(t.id) + '" hidden></p>'
+          : '<span class="sc-err">노션에 업로드 행이 없어 여기서 날짜를 바꿀 수 없어요.</span>';
+      }
+      return row + schedRowError(r.steps[sched.step]) + (t !== r.steps[sched.step] ? schedRowError(t) : '') + '</li>';
+    }).join('') + '</ul></section>';
+    var left = reels.filter(function (r) { return sched.pick[r.id] === 'no'; });
+    if (c.step === 'shoot' && left.length) {
+      html += '<section class="sc-sec"><div class="sc-top"><h3>새 촬영일<span>릴스' + left.map(function (r) { return pad2(r.no); }).join('·') + '</span></h3></div>' +
+        '<div class="sc-row"><label>촬영일' + dateField('same-d', 'check', sched.same.check, '새 촬영일') + '</label>' + timeField('same-t', 'check', sched.same.check) + '</div>' +
+        '<p class="sc-warn" data-ck-warn="check" hidden></p></section>';
+    }
+    if (reels.some(function (r) { return sched.pick[r.id] === 'yes'; })) html += '<p class="sc-note">' + c.done + '</p>';
+    return html;
+  }
+
+  /* ── 여러 편일 때 먼저 할 릴스를 골라 노션에서 연다 ── */
+  function pickBody(g) {
+    var row = { act: ACTS[sched.act], missing: sched.missing };
+    var today = todayKstYmd();
+    var reels = sched.reels.map(function (id) { return g.reels.filter(function (r) { return r.id === id; })[0]; }).filter(Boolean);
+    return '<section class="sc-sec"><ul class="sc-each">' + reels.map(function (r, i) {
+      var near = DATE_STEPS.filter(function (k) { return r[k].d && !isDone(r.steps[k]); }).map(function (k) {
+        return '<i' + (r[k].d < today ? ' class="late"' : '') + '>' + STEP_SHORT[k] + ' ' + dayText(r[k].d) + ' ' + relDue(r[k].d, '') + '</i>';
+      }).join(' · ') || '정한 날짜 없음';
+      var url = actUrl(row, r);
+      return '<li class="ck"><span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + (i ? '' : ' <span class="pl blue">먼저</span>') + '<small>' + near + '</small></span>' +
+        (url ? '<a class="btn' + (i ? '' : ' primary') + '" data-out href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">열기 ↗</a>' : '<span class="sc-err">노션 링크가 없어요.</span>') + '</li>';
+    }).join('') + '</ul></section><p class="sc-note">노션에서 상태를 바꾸고 돌아오면 긴급태스크가 자동으로 바뀌어요.</p>';
+  }
+
+  /* 확인 창과 고르기 창. 날짜 정하기 창은 renderSched가 그린다 */
+  function renderAct(g) {
+    var row = ACTS[sched.act];
+    var body = $('sched-form').querySelector('.sc-body');
+    var top = body ? body.scrollTop : 0;
+    var check = sched.view === 'check';
+    $('sched-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="sched-title" tabindex="-1" style="outline:0">' + (sched.missing ? '노션에서 ' + STEP_SHORT[row.step] + ' 행 만들기' : row.btn) + '</h2>' +
+      '<p class="sheet-sub">' + esc(g.title) + '</p></div><button class="icon-btn" type="button" data-sc-close aria-label="닫기">✕</button></div>' +
+      '<div class="sc-body">' + (check ? checkBody(g) : pickBody(g)) + '</div>' +
+      '<div class="sc-foot"><p id="sched-msg" role="status"' + (check ? '' : ' hidden') + '></p><div class="sheet-actions"><button class="btn' + (check ? '' : ' wide') + '" type="button" data-sc-close>' + (check ? '취소' : '닫기') + '</button>' +
+      '<button class="btn primary wide" type="submit" id="sched-save"' + (check ? '' : ' hidden') + '></button></div></div>';
+    $('sched-form').querySelector('.sc-body').scrollTop = top;
+    refreshSched();
+  }
+
   function renderSched() {
     if (!sched) return;
     var today = todayKstYmd();
@@ -1927,6 +2149,7 @@
     var g = rounds.filter(function (x) { return x.id === sched.cur; })[0] || rounds[0];
     if (!g) { sched.saving = false; closeSched(); return; }
     sched.cur = g.id;
+    if (sched.view !== 'date') { renderAct(g); return; }
     var body = $('sched-form').querySelector('.sc-body');
     var top = body ? body.scrollTop : 0;
     var all = schedSections(g);
@@ -1935,7 +2158,8 @@
     var had = reel && reel[sched.step].d;
     var title = reel ? '릴스' + pad2(reel.no) + ' ' + DATE_NAME[sched.step] + (had ? ' 바꾸기' : ' 정하기')
       : g.name + ' ' + (sched.step ? DATE_NAME[sched.step] : '일정') + ' 정하기';
-    var sub = reel ? g.title + (had ? ' · 지금 ' + dayText(had) + (reel[sched.step].t ? ' ' + reel[sched.step].t : '') : '')
+    if (sched.act) title = g.name + ' ' + ACTS[sched.act].btn;
+    var sub = sched.reels.length ? g.title + ' · 바꿀 날짜만 고쳐 주세요.' : reel ? g.title + (had ? ' · 지금 ' + dayText(had) + (reel[sched.step].t ? ' ' + reel[sched.step].t : '') : '')
       : (many ? '' : g.label + ' · ') + '날짜가 없는 일정만 모았어요. 고른 날짜만 저장돼요.';
     var html = '<div class="sheet-head"><div><h2 class="sheet-title" id="sched-title" tabindex="-1" style="outline:0">' + esc(title) + '</h2><p class="sheet-sub">' + esc(sub) + '</p></div>' +
       '<button class="icon-btn" type="button" data-sc-close aria-label="닫기">✕</button></div><div class="sc-body">';
@@ -1971,13 +2195,29 @@
       var r = g && g.reels.filter(function (x) { return x.id === el.getAttribute('data-sc-near'); })[0];
       if (r) el.textContent = schedNear(el.getAttribute('data-step'), r, all);
     });
-    var n = schedItems().length;
+    $('sched-form').querySelectorAll('[data-ck-warn]').forEach(function (el) {
+      var key = el.getAttribute('data-ck-warn');
+      var v = key === 'check' ? sched.same.check : sched.each[key];
+      var text = g && v ? checkWarning(g, v.d, schedPicked(g, sched.step).filter(function (r) { return sched.pick[r.id] === 'no'; })) : '';
+      el.textContent = text;
+      el.hidden = !text;
+    });
+    var items = schedItems();
+    var n = items.length;
     var btn = $('sched-save');
+    var idle = '날짜를 골라 주세요';
+    if (sched.view === 'check') idle = Object.keys(sched.pick).length ? '새 날짜를 골라 주세요' : '했는지 골라 주세요';
     btn.disabled = !n || sched.saving;
-    btn.textContent = sched.saving ? '저장 중 ' + sched.saved + '/' + sched.total : (n ? n + '건 노션에 저장' : '날짜를 골라 주세요');
+    btn.textContent = sched.saving ? '저장 중 ' + sched.saved + '/' + sched.total : (n ? saveLabel(items) + ' 노션에 저장' : idle);
     $('sched-form').querySelectorAll('input, select, button').forEach(function (x) { if (x !== btn) x.disabled = sched.saving; });
     $('sched-msg').textContent = sched.msg || '노션에만 저장돼요. 구글 캘린더에는 따로 넣어 주세요.';
     $('sched-msg').className = sched.bad ? 'bad' : '';
+  }
+
+  function saveLabel(items) {
+    var done = items.filter(function (x) { return x.status; }).length;
+    if (!done) return (sched.view === 'check' ? '새 날짜 ' : '') + items.length + '건';
+    return '완료 ' + done + '건' + (items.length > done ? ' · 새 날짜 ' + (items.length - done) + '건' : '');
   }
 
   function onSchedInput(e) {
@@ -2002,7 +2242,11 @@
     if (el.hasAttribute('data-sc-close')) { closeSched(); return; }
     var g = schedRounds().filter(function (x) { return x.id === sched.cur; })[0];
     if (!g) return;
-    if (el.hasAttribute('data-sc-round')) {
+    if (el.hasAttribute('data-ck')) {
+      sched.pick[el.getAttribute('data-key')] = el.getAttribute('data-ck');
+    } else if (el.hasAttribute('data-ck-all')) {
+      schedPicked(g, sched.step).forEach(function (r) { sched.pick[r.id] = el.getAttribute('data-ck-all'); });
+    } else if (el.hasAttribute('data-sc-round')) {
       sched.cur = el.getAttribute('data-sc-round');
     } else if (el.hasAttribute('data-sc-mode')) {
       var key = el.getAttribute('data-key');
@@ -2050,6 +2294,7 @@
     var items = schedItems();
     if (!items.length) return;
     var name = (schedRounds()[0] || {}).name || '';
+    var label = sched.view === 'check' ? STEP_SHORT[sched.step] + ' ' + saveLabel(items) : '일정 ' + items.length + '건';
     var queue = items.slice();
     sched.saving = true;
     sched.errors = {};
@@ -2065,7 +2310,7 @@
           var res = await fetch('/api/tasks', {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: it.id, due: it.due, time: it.time, expected: it.expected })
+            body: JSON.stringify(it.status ? { id: it.id, status: it.status } : { id: it.id, due: it.due, time: it.time, expected: it.expected })
           });
           var j = await safeJson(res);
           if (!res.ok || !j || j.ok === false) throw new Error((j && j.error) || '저장하지 못했어요 (HTTP ' + res.status + ').');
@@ -2083,16 +2328,26 @@
     refreshSched();
     var read = await loadState({ silent: true });
     var now = {};
-    state.tasks.forEach(function (t) { now[t.id] = splitDue(t.due); });
+    state.tasks.forEach(function (t) { now[t.id] = { x: splitDue(t.due), status: t.status }; });
+    function saved(it) {
+      var v = now[it.id];
+      return !!v && (it.status ? v.status === it.status : v.x.d === it.due && v.x.t === it.time);
+    }
     var failed = items.filter(function (it) { return sched.errors[it.id]; });
     var unsure = items.filter(function (it) {
-      return !sched.errors[it.id] && !(read && now[it.id] && now[it.id].d === it.due && now[it.id].t === it.time);
+      return !sched.errors[it.id] && !(read && saved(it));
     });
+    // 저장된 릴스는 목록에서 빼고 남은 것만 보여 준다
+    if (sched.view === 'check' || sched.reels.length) {
+      sched.reels = sched.reels.filter(function (id) {
+        return !items.some(function (it) { return it.reel === id && failed.indexOf(it) < 0 && unsure.indexOf(it) < 0; });
+      });
+    }
     var ok = items.length - failed.length - unsure.length;
     sched.saving = false;
     if (!failed.length && !unsure.length) {
       closeSched();
-      toast(name + ' 일정 ' + ok + '건을 노션에 저장했어요.');
+      toast(name + ' ' + label + '을 노션에 저장했어요.');
       return;
     }
     sched.bad = true;
@@ -2413,6 +2668,14 @@
       if (go) jumpTo(go.getAttribute('data-jump').split('\n'), go.getAttribute('data-reel'));
       var pick = e.target.closest('[data-sched]');
       if (pick) openSched(pick);
+    });
+    // 긴급태스크에서 노션을 열었다가 돌아오면 바뀐 상태를 다시 읽는다
+    document.addEventListener('click', function (e) { if (e.target.closest('[data-out]')) wentOut = true; });
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible' || !wentOut || loading || (sched && sched.view !== 'pick')) return;
+      wentOut = false;
+      closeSched();
+      loadState({ silent: true });
     });
 
     // 일정 정하기 모달
