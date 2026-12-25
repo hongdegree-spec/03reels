@@ -32,6 +32,7 @@ const P = {
   clientPeriod: '이번 제작기간', // rich_text
   clientSummary: '진행 요약', // rich_text  ← [웹앱등록] 마커
   clientTaskLink: '업무 연결', // relation
+  clientFolder: '드라이브 폴더', // url (읽기 전용)
   // 업무DB
   taskTitle: '작업명', // title
   taskClientLink: '클라이언트 연결', // relation
@@ -49,6 +50,7 @@ const P = {
   taskTopic: '콘텐츠', // rich_text
   taskClientName: '클라이언트', // select
   taskEditor: '편집자', // rich_text
+  taskResult: '결과 링크', // url (폴더 주소일 때만 쓴다)
 };
 
 const STEPS = [
@@ -475,6 +477,12 @@ function dateStart(prop) {
   return prop && prop.date && prop.date.start ? String(prop.date.start) : '';
 }
 
+/* 드라이브 폴더 주소만 통과시킨다. 문서·영상 주소나 다른 사이트면 빈 값 */
+function folderUrl(prop) {
+  const url = String((prop && prop.url) || '').trim();
+  return /^https:\/\/drive\.google\.com\/drive\/(u\/\d+\/)?folders\/[\w-]+/.test(url) ? url : '';
+}
+
 function selectName(prop) {
   return prop && prop.select && prop.select.name ? String(prop.select.name) : '';
 }
@@ -634,6 +642,7 @@ function mapClientPage(p) {
     check_status: selectName(props[P.clientCheckStatus]),
     summary: summaryText,
     cadence_label: parsed.cadenceLabel,
+    folder_url: folderUrl(props[P.clientFolder]),
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
   };
@@ -690,6 +699,7 @@ function mapTaskPage(p, nameById) {
     round_end: dateStart(props[P.taskRoundEnd]),
     topic: plainRichText(props[P.taskTopic]),
     editor: plainRichText(props[P.taskEditor]),
+    folder_url: folderUrl(props[P.taskResult]),
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
   };

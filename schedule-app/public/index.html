@@ -1256,7 +1256,7 @@
         var steps = {};
         (kids[id] || []).forEach(function (k) { if (k.step !== 'etc' && !steps[k.step]) steps[k.step] = k; });
         finish({
-          id: id, app: '', no: no ? Number(no[1]) : 0, topic: t.topic || '', steps: steps, due: t.due, url: t.notion_url,
+          id: id, app: '', no: no ? Number(no[1]) : 0, topic: t.topic || '', steps: steps, due: t.due, url: t.notion_url, folderUrl: t.folder_url,
           round: t.round || '', start: splitDue(t.round_start).d, end: splitDue(t.round_end).d, closed: isDone(t)
         }, t.client_id, t.client_name);
         return;
@@ -1691,6 +1691,14 @@
     return url ? '<a class="notion-link" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + text + ' ↗</a>' : '';
   }
 
+  /* 릴스 폴더를 정확히 알 때만 '드라이브 폴더'라고 적는다. 모르면 대표님 폴더를 연다 */
+  function folderLink(r) {
+    var x = r.drv && r.drv.folder && r.drv.folder.url ? r.drv : null;
+    if (r.folderUrl) return notionLink(r.folderUrl, '드라이브 폴더');
+    if (x) return notionLink(x.folder.url, x.maybe ? '드라이브 폴더 후보' : '드라이브 폴더');
+    return notionLink(r.client && r.client.folder_url, '드라이브 대표님 폴더');
+  }
+
   function reelHead(r, today) {
     function tone(d) { return d < today ? 'bad' : ''; }
     if (r.fin) return ['완료', 'ok'];
@@ -1745,7 +1753,7 @@
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       '<div class="reel-top"><b><em>' + no + '</em>' + esc(r.topic || '주제 미정') + '</b>' +
         '<span class="pl ' + head[1] + '">' + esc(head[0]) + '</span>' +
-        notionLink(url, '노션 열기') + '</div>' +
+        notionLink(url, '노션 열기') + folderLink(r) + '</div>' +
       meta + foundBox(r, gid) + (buttons ? '<div class="reel-steps">' + buttons + '</div>' : '') +
     '</li>';
   }
@@ -1932,6 +1940,9 @@
       var notionHtml = cl.notion_url
         ? '<a class="btn small ghost" href="' + esc(safeUrl(cl.notion_url)) + '" target="_blank" rel="noopener noreferrer">노션에서 열기 ↗</a>'
         : '';
+      var folderHtml = cl.folder_url
+        ? '<a class="btn small ghost" href="' + esc(safeUrl(cl.folder_url)) + '" target="_blank" rel="noopener noreferrer">드라이브 폴더 ↗</a>'
+        : '';
 
       return '<article class="client-card" data-client-card="' + esc(cl.name) + '" data-client-id="' + esc(cl.id) + '">' +
         '<div class="client-head">' +
@@ -1941,7 +1952,7 @@
             periodHtml +
           '</div>' +
           '<div class="client-actions">' +
-            notionHtml +
+            notionHtml + folderHtml +
             '<button type="button" class="btn small danger" data-archive="' + esc(cl.id) + '" data-name="' + esc(cl.name) + '">아카이브(삭제)</button>' +
           '</div>' +
         '</div>' +

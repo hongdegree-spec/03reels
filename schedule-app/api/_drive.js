@@ -255,7 +255,7 @@ async function findForClient(token, folders, name, reels, treeOf) {
   let out = own ? matchReels(await treeOf(own.id), reels) : [];
   const got = {};
   out.forEach(function (o) { got[o.ids[0]] = true; });
-  const rest = reels.filter(function (r) { return !got[r.ids[0]]; });
+  const rest = reels.filter(function (r) { return !got[r.ids[0]] && !r.done; });
   if (shared && rest.length) {
     out = out.concat(matchReels(await treeOf(shared.id), rest, sharedNames(shared.name).filter(function (n) { return n !== name; })));
   }
