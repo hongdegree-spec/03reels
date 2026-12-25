@@ -333,7 +333,10 @@
   .ur .btn.bad, .ur .btn.bad:hover { background: var(--red); border-color: var(--red); }
   .ur .btn.mid, .ur .btn.mid:hover { background: #B4530A; border-color: #B4530A; }
   .ur .btn.blue, .ur .btn.blue:hover { background: var(--accent); border-color: var(--accent); }
+  .ur .btn.ok, .ur .btn.ok:hover { background: #0B7A53; border-color: #0B7A53; }
   .ur .btn:hover { filter: brightness(1.08); }
+  .ur b small { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+  .ur b small.late { color: var(--red); font-weight: 600; }
   .cy {
     background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
     padding: 14px 16px; margin-bottom: 9px; scroll-margin-top: 110px;
@@ -366,6 +369,16 @@
   .reel.fin .reel-top b { color: var(--muted); font-weight: 500; }
   .reel-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
   .reel-meta i { font-style: normal; font-weight: 600; color: var(--text-2); }
+  .found { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 9px; padding: 9px 12px; border-radius: 11px; background: var(--surface-2); border: 1px dashed var(--line-strong); font-size: 13px; }
+  .found.sure { background: var(--green-bg); border: 1px solid transparent; }
+  .found > div { min-width: 0; }
+  .found b { font-weight: 700; }
+  .found .btn { flex-shrink: 0; }
+  .files { list-style: none; margin: 2px 0 0; padding: 0; line-height: 1.5; }
+  .files li, .sc-each .files li { display: block; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .files a { color: var(--accent-ink); }
+  .files span { margin-left: 6px; color: var(--muted); }
+  .sc-each .found { grid-column: 1 / -1; margin-top: 2px; }
   .reel-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .reel-steps .status-btn { height: 32px; padding: 0 11px; font-size: 12px; }
   .reel-steps .status-btn.s-wait { background: #F0F2F5; color: var(--text-2); }
@@ -808,6 +821,7 @@
   var roundOpen = {};      // 회차 id → 펼침 여부 (없으면 기본값)
   var sched = null;        // 일정 정하기 창 상태 (닫혀 있으면 null)
   var wentOut = false;     // 긴급태스크에서 노션을 연 뒤 아직 돌아오지 않았는지
+  var drive = { state: '', map: {} };  // 드라이브 확인 결과: 노션 행 id → 찾은 파일
   var foldOpen = false;    // '나중에 처리할 예정 · 완료된 회차' 펼침 여부
 
   function $(id) { return document.getElementById(id); }
@@ -967,6 +981,7 @@
       stateError = '';
       loading = false;
       loadedOnce = true;
+      if (!silent) loadDrive();
       render();
       return true;
     } catch (e) {
@@ -976,6 +991,23 @@
       render();
       return false;
     }
+  }
+
+  /* 구글 드라이브 확인(읽기 전용). 연결 전이거나 실패해도 노션 기준 화면은 그대로 쓴다 */
+  async function loadDrive() {
+    drive.state = 'loading';
+    try {
+      var res = await fetch('/api/drive', { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+      var j = await safeJson(res);
+      if (!res.ok || !j || j.ok === false) throw new Error('drive');
+      var map = {};
+      (j.reels || []).forEach(function (x) { x.ids.forEach(function (id) { map[id] = x; }); });
+      drive = { state: j.configured === false ? '' : 'on', map: map };
+    } catch (e) {
+      drive = { state: 'error', map: {} };
+    }
+    renderTasks();
+    if (sched && !sched.saving && !Object.keys(sched.pick).length && !schedItems().length) renderSched();
   }
 
   /* ─────────────────────────────────────────────
@@ -1103,7 +1135,9 @@
      회차 모델 — 대표님 × 회차 = 카드 1장
      기준: schedule-system/docs/02-page-todo-urgent.md
      ───────────────────────────────────────────── */
-  var SOON_DAYS = 5;    // 원고·촬영·업로드 임박 범위(달력 기준, 오늘 포함)
+  // 며칠 전부터 긴급으로 보는지(달력 기준). fix 촬영일 확정 마감, round 회차 종료일
+  var SOON = { script: 1, shoot: 3, upload: 4, fix: 3, round: 4 };
+  var SHOOT_FIX_DAY = 9;  // 회차 시작일을 1일차로 세어 이 날까지 촬영일을 확정한다
   var NEW_DAYS = 7;     // 시작한 지 얼마 안 된 회차로 볼 범위
   var DATE_STEPS = ['script', 'shoot', 'upload'];  // 날짜를 정하는 단계
   var STALE_DAYS = 45;  // 회차가 없는 릴스를 진행 중으로 볼 최근 일정 범위
@@ -1200,6 +1234,8 @@
       r.upload = splitDue((r.steps.upload && r.steps.upload.due) || r.due);
       r.stage = stageOf(r);
       r.fin = r.stage === '완료';
+      STEPS.forEach(function (st) { r.drv = r.drv || (r.steps[st.key] && drive.map[bareId(r.steps[st.key].id)]) || null; });
+      r.found = driveFound(r);
       reels.push(r);
     }
     state.tasks.forEach(function (t) {
@@ -1231,6 +1267,50 @@
     return { reels: reels, others: others };
   }
 
+  /* 드라이브 파일은 있는데 노션이 아직 완료가 아닌 단계 1개. 제안만 하고 완료는 사람이 누른다 */
+  var FILE_NAME = { script: '원고 파일', shoot: '촬영본', edit: '편집본', 'final': '최종 영상' };
+  function driveFound(r) {
+    var x = r.drv;
+    if (!x || r.fin) return null;
+    function open(k) { return !!r.steps[k] && !isDone(r.steps[k]); }
+    // 번호와 주제가 모두 맞은 파일을 먼저 쓰고, 없으면 후보를 쓴다
+    function best(kinds) {
+      var have = kinds.filter(function (k) { return x[k]; });
+      return have.filter(function (k) { return x[k].sure; })[0] || have[0] || '';
+    }
+    var step = '';
+    var kind = '';
+    if (x.done && open('upload')) step = 'upload';
+    else if (r.stage === '원고' || r.stage === '촬영') {
+      kind = open('shoot') ? best(['shoot', 'edit', 'final']) : '';
+      if (kind) step = 'shoot';
+      else if (r.stage === '원고' && x.script && open('script') && ['검토 요청', '수정 중'].indexOf(r.steps.script.status) < 0) { step = 'script'; kind = 'script'; }
+    } else if (r.stage === '넘기기' || r.stage === '편집 중') {
+      kind = open('edit') ? best(['final', 'edit']) : '';
+      if (kind) step = 'edit';
+    } else if (r.stage === '업로드' && x['final'] && open('upload')) { step = 'upload'; kind = 'final'; }
+    if (!step) return null;
+    var got = kind ? x[kind] : { sure: !x.maybe, why: x.maybe ? '번호가 달라 주제로 찾은 폴더예요.' : '', files: [] };
+    var key = bareId(r.steps[step].id) + ':' + (kind ? got.files[0].id : x.folder.name);
+    if (driveSkips()[key]) return null;
+    return {
+      step: step, kind: kind, sure: got.sure, why: got.why, files: got.files, folder: x.folder, key: key,
+      // 폴더 이름이 '업완'이면 남은 단계를 한 번에 맞춘다
+      ids: (kind ? [step] : STEPS.map(function (st) { return st.key; }).filter(open)).map(function (k) { return r.steps[k].id; })
+    };
+  }
+  /* '아니에요'로 뺀 제안. 이 브라우저에만 남고, 새 파일이 올라오면 다시 제안한다 */
+  function driveSkips() {
+    try { return JSON.parse(localStorage.getItem('driveSkips') || '{}') || {}; } catch (e) { return {}; }
+  }
+  function skipDrive(keys) {
+    var all = driveSkips();
+    keys.forEach(function (k) { all[k] = 1; });
+    try { localStorage.setItem('driveSkips', JSON.stringify(all)); } catch (e) { /* 저장이 막힌 브라우저에서는 다음에 다시 제안한다 */ }
+  }
+  /* 드라이브로 이미 끝난 것이 확인된 릴스는 날짜를 정하게 하지 않는다 */
+  function needsDate(r) { return !r.found; }
+
   /* 회차 카드에 필요한 값: 지남·임박·미정, 상태 배지, 정렬 등급 */
   function finishRound(g, today) {
     var left = g.reels.filter(function (r) { return !r.fin; });
@@ -1251,18 +1331,28 @@
     g.noUpload = left.filter(function (r) { return !r.upload.d; });
     g.handoff = left.filter(function (r) { return r.stage === '넘기기'; });
     g.done = !left.length;
+    // 계약 기간이 있는 회차만 기간으로 판단한다(날짜로 묶은 달은 제외)
+    var period = !!g.start && !!g.end && g.kind !== 'month';
+    g.day = period ? dayDiff(g.start, today) + 1 : 0;
+    g.total = period ? dayDiff(g.start, g.end) + 1 : 0;
+    g.over = period && g.end < today ? dayDiff(g.end, today) : 0;
+    g.fixBy = !period ? '' : [plusDays(g.start, SHOOT_FIX_DAY - 1), g.end].sort()[0];
+    g.found = left.filter(function (r) { return r.found; });
+    var fixBy = g.noShoot.some(function (r) { return !r.found || !r.found.sure; }) ? g.fixBy : '';
 
     function lateDays(d) { return d && d < today ? dayDiff(d, today) : 0; }
     var late = [
       ['원고', lateDays(g.scriptDue[0] && g.scriptDue[0].script.d)],
       ['촬영', lateDays(g.past[0] && g.past[0].shoot.d)],
+      ['촬영 확정', lateDays(fixBy)],
       ['업로드', lateDays(g.uploadDue[0] && g.uploadDue[0].upload.d)]
     ].filter(function (x) { return x[1]; }).sort(function (a, b) { return b[1] - a[1]; });
     var near = [
-      g.next[0] && { d: g.next[0].shoot.d, s: '촬영' },
-      g.scriptDue[0] && { d: g.scriptDue[0].script.d, s: '원고' },
-      g.uploadDue[0] && { d: g.uploadDue[0].upload.d, s: '업로드' }
-    ].filter(function (x) { return x && x.d >= today && x.d <= plusDays(today, SOON_DAYS); }).sort(function (a, b) {
+      g.next[0] && { d: g.next[0].shoot.d, s: '촬영', k: 'shoot' },
+      g.scriptDue[0] && { d: g.scriptDue[0].script.d, s: '원고', k: 'script' },
+      g.uploadDue[0] && { d: g.uploadDue[0].upload.d, s: '업로드', k: 'upload' },
+      fixBy && { d: fixBy, s: '촬영 확정', k: 'fix' }
+    ].filter(function (x) { return x && x.d >= today && x.d <= plusDays(today, SOON[x.k]); }).sort(function (a, b) {
       return (a.s !== '촬영') - (b.s !== '촬영') || (a.d < b.d ? -1 : 1);
     })[0];
     var started = g.reels.some(function (r) { return r.stage !== '원고'; });
@@ -1270,7 +1360,7 @@
 
     g.lateDays = late.length ? late[0][1] : 0;
     g.near = near ? near.d : '9999';
-    g.rank = late.length || g.past.length ? 0 : (near || g.handoff.length ? 1 : (fresh ? 3 : 2));
+    g.rank = late.length || g.past.length ? 0 : (near || g.handoff.length || g.found.length ? 1 : (fresh ? 3 : 2));
     if (g.done) g.badge = ['완료', 'ok'];
     else if (late.length) {
       g.badge = [late.map(function (x) {
@@ -1345,7 +1435,7 @@
   /* ─────────────────────────────────────────────
      긴급태스크 — 릴스마다 '지금 할 일' 1개를 정해 문장과 버튼으로 제안한다
      규정: schedule-system/docs/02-page-todo-urgent.md 2절
-     kind: date 날짜 정하기 창 · redate 날짜 다시 정하기 창 · check 확인 창 · open 노션 행 · jump 릴스로 이동
+     kind: date 날짜 정하기 창 · redate 날짜 다시 정하기 창 · check 확인 창 · open 노션 행 · jump 릴스로 이동 · drive 드라이브 파일 확인 창
      ───────────────────────────────────────────── */
   var ACTS = {
     scriptDate: { step: 'script', kind: 'date', say: '원고 작성일을 정해 주세요', btn: '원고 작성일 정하기' },
@@ -1361,55 +1451,95 @@
     editReview: { step: 'edit', kind: 'open', say: '편집본을 검수해 주세요', btn: '편집본 검수하기', tag: '편집 검수', idle: '검토 요청' },
     uploadDate: { step: 'upload', kind: 'date', say: '업로드일을 정해 주세요', btn: '업로드일 정하기' },
     uploadRedate: { step: 'upload', kind: 'redate', say: '업로드일을 다시 정해 주세요', btn: '업로드일 바꾸기' },
-    uploadCheck: { step: 'upload', kind: 'check', say: '업로드를 확인해 주세요', btn: '업로드 확인하기' }
+    uploadReady: { step: 'upload', kind: 'jump', say: '업로드를 준비해 주세요', btn: '업로드 준비하기' },
+    uploadCheck: { step: 'upload', kind: 'check', say: '업로드를 확인해 주세요', btn: '업로드 확인하기' },
+    // 드라이브 제안: 번호와 주제가 맞은 파일 (감지)
+    scriptFound: { step: 'script', kind: 'drive', say: '원고를 다 썼으면 완료 처리해 주세요', btn: '원고 완료 처리하기' },
+    shootFound: { step: 'shoot', kind: 'drive', say: '촬영이 끝났으면 완료 처리해 주세요', btn: '촬영 완료 처리하기' },
+    editFound: { step: 'edit', kind: 'drive', say: '편집본이 올라왔어요. 확인해 주세요', btn: '편집본 확인하기' },
+    uploadFound: { step: 'upload', kind: 'drive', say: '업로드했는지 확인해 주세요', btn: '업로드 완료 처리하기' },
+    // 드라이브 제안: 비슷하지만 사람이 먼저 열어 봐야 하는 파일 (후보)
+    scriptMaybe: { step: 'script', kind: 'drive', say: '이 릴스 원고가 맞는지 확인해 주세요', btn: '원고 파일 확인하기' },
+    shootMaybe: { step: 'shoot', kind: 'drive', say: '이 릴스 촬영본이 맞는지 확인해 주세요', btn: '촬영본 확인하기' },
+    editMaybe: { step: 'edit', kind: 'drive', say: '이 릴스 편집본이 맞는지 확인해 주세요', btn: '편집본 확인하기' },
+    uploadMaybe: { step: 'upload', kind: 'drive', say: '이미 올린 릴스인지 확인해 주세요', btn: '업로드 확인하기' }
   };
   var ACT_STEPS = ['script', 'shoot', 'edit', 'upload'];
+  var DATE_FIRST = ['shoot', 'script', 'upload'];  // 날짜는 촬영일부터 정하고 나머지를 맞춘다
 
-  /* 릴스 1편의 지금 할 일. 먼저 해야 다음이 풀리는 것 1개만 고른다 (촬영 준비만 날짜 정하기와 함께 뜰 수 있다) */
+  /* 릴스 1편의 지금 할 일. 먼저 해야 다음이 풀리는 것 1개를 고른다.
+     촬영일 확정은 회차마다 꼭 지켜야 하는 마감이라 원고 할 일과 함께 뜰 수 있다 */
   function nextActs(r, g, today) {
     var out = [];
-    // by: 이 할 일을 언제까지 끝내야 하는지 판단하는 날짜들
+    // by: 언제까지 끝내야 하는지 판단하는 날짜들. 정한 날짜가 하나도 없으면 회차 종료일로 본다
     function add(name, by) {
-      var due = by.map(function (k) { return { k: k, d: k === 'round' ? (g.start && g.end) || '' : r[k].d }; })
-        .filter(function (x) { return x.d; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; })[0] || { k: '', d: '' };
+      function at(k) { return { k: k, d: k === 'fix' ? g.fixBy : k === 'round' ? (g.day ? g.end : '') : r[k].d }; }
+      var due = by.map(at).filter(function (x) { return x.d; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; })[0] || at('round');
       out.push({ name: name, r: r, g: g, due: due, missing: !r.steps[ACTS[name].step] });
     }
-    function soon(k) { return !!r[k].d && r[k].d <= plusDays(today, SOON_DAYS); }
+    function soon(k) { return !!r[k].d && r[k].d <= plusDays(today, SOON[k]); }
     // 지금 단계는 여유가 있을 때, 뒤 일정이 비었거나 어긋났는지 본다
     function plan() {
-      if (!r.shoot.d) add('shootDate', ['upload', 'round']);
-      else if (!r.upload.d) add('uploadDate', ['round']);
+      if (!r.shoot.d) add('shootDate', ['fix', 'upload']);
+      else if (!r.upload.d) add('uploadDate', []);
       else if (r.upload.d < today || r.upload.d < r.shoot.d) add('uploadRedate', ['upload']);
     }
     var status = (r.steps.script || {}).status;
-    if ((r.stage === '원고' || r.stage === '촬영') && r.shoot.d && isPastShoot(r.shoot, today)) add('shootCheck', ['shoot']);
-    else if (r.stage === '원고') {
-      if (status === '검토 요청') add('scriptReview', DATE_STEPS);
-      else if (status === '수정 중') add('scriptFix', DATE_STEPS);
-      else if (soon('shoot')) add('scriptWrite', DATE_STEPS);
-      else if (!r.script.d) add('scriptDate', ['shoot', 'upload', 'round']);
+    // 폴더 이름이 '편집중'이면 노션에 편집자가 없어도 이미 넘긴 것으로 본다
+    var stage = r.stage === '넘기기' && r.drv && r.drv.editing ? '편집 중' : r.stage;
+    if ((stage === '원고' || stage === '촬영') && r.shoot.d && isPastShoot(r.shoot, today)) add('shootCheck', ['shoot']);
+    else if (stage === '원고') {
+      var waiting = status === '검토 요청' ? 'scriptReview' : (status === '수정 중' ? 'scriptFix' : '');
+      if (r.script.d ? soon('script') : (waiting || soon('shoot'))) add(waiting || 'scriptWrite', DATE_STEPS);
       else if (r.shoot.d && r.script.d > r.shoot.d) add('scriptRedate', ['shoot']);
-      else if (soon('script')) add('scriptWrite', DATE_STEPS);
-      else plan();
-    } else if (r.stage === '촬영') {
+      else if (soon('shoot')) add('shootReady', ['shoot']);
+      else if (r.shoot.d && !r.script.d) add('scriptDate', ['shoot', 'upload']);
+      else if (r.shoot.d) plan();
+      if (!r.shoot.d) plan();
+    } else if (stage === '촬영') {
       if (soon('shoot')) add('shootReady', ['shoot']);
       plan();
-    } else if (r.stage === '넘기기') add('editSend', ['upload']);
-    else if (r.stage === '피드백') add('editReview', ['upload']);
-    else if (r.stage === '편집 중') {
-      if (!r.upload.d) add('uploadDate', ['round']);
+    } else if (stage === '넘기기') add('editSend', ['upload']);
+    else if (stage === '피드백') add('editReview', ['upload']);
+    else if (stage === '편집 중') {
+      if (!r.upload.d) add('uploadDate', []);
       else if (soon('upload')) add('editCheck', ['upload']);
-    } else if (r.stage === '업로드') {
-      if (!r.upload.d) add('uploadDate', ['round']);
+    } else if (stage === '업로드') {
+      if (!r.upload.d) add('uploadDate', []);
       else if (r.upload.d <= today) add('uploadCheck', ['upload']);
+      else if (soon('upload')) add('uploadReady', ['upload']);
     }
-    return out;
+    return r.found ? withFound(r, g, out) : out;
   }
 
-  /* 할 일 → 줄. 같은 회차의 같은 할 일은 1줄, 날짜 정하기는 대표님마다 1줄로 합친다 */
+  /* 드라이브에서 찾은 파일이 있으면 지금 뜬 할 일을 완료 제안으로 바꾼다 */
+  function withFound(r, g, acts) {
+    var f = r.found;
+    var rest = [];
+    var from = acts;
+    if (f.step === 'script') {
+      // 원고 파일은 쓰기 전에도 만들어 두므로, 원고 할 일이 떠 있을 때만 바꾼다
+      from = acts.filter(function (x) { return ACTS[x.name].step === 'script'; });
+      rest = acts.filter(function (x) { return ACTS[x.name].step !== 'script'; });
+    } else if (f.step === 'upload' && f.kind) {
+      // 최종 영상은 업로드 날 전에도 있으므로, 업로드 날이 됐거나 날짜가 없을 때만 바꾼다
+      from = acts.filter(function (x) { return x.name !== 'uploadReady'; });
+      if (!from.length) return acts;
+    }
+    // 후보는 확실하지 않으므로 새로 띄우지 않고 급한 정도도 그대로 둔다
+    if (!from.length && (!f.sure || f.step === 'script')) return acts;
+    var due = from.length ? from[0].due : { k: '', d: '' };
+    return rest.concat([{ name: f.step + (f.sure ? 'Found' : 'Maybe'), r: r, g: g, due: due, missing: false }]);
+  }
+
+  /* 회차에서 날짜가 비어 있는 릴스 */
+  function undated(g) {
+    return { script: g.noScriptDue.filter(needsDate), shoot: g.noShoot.filter(needsDate), upload: g.noUpload.filter(needsDate) };
+  }
+
+  /* 할 일 → 줄. 회차마다 기간이 다르므로 같은 회차의 같은 할 일만 1줄로 합친다 */
   function urgentRows(m) {
     var today = m.today;
-    var limit = plusDays(today, SOON_DAYS);
     var rows = {};
     var list = [];
     m.rounds.filter(function (g) { return g.main; }).forEach(function (g) {
@@ -1421,34 +1551,40 @@
       acts.forEach(function (x) {
         if (x.name === 'shootReady' && writing[x.r.shoot.d]) return;
         var a = ACTS[x.name];
-        var key = x.missing ? 'none|' + a.step + '|' + g.id : (a.kind === 'date' ? 'date|' + g.key : x.name + '|' + g.id);
+        var key = (x.missing ? 'none|' + a.step : (a.kind === 'date' ? 'date' : x.name)) + '|' + g.id;
         var row = rows[key];
-        if (!row) list.push(row = rows[key] = { name: x.name, missing: x.missing, g: g, ids: [], items: [], due: { k: '', d: '' } });
-        if (row.ids.indexOf(g.id) < 0) row.ids.push(g.id);
-        if (ACT_STEPS.indexOf(a.step) < ACT_STEPS.indexOf(ACTS[row.name].step)) row.name = x.name;
+        if (!row) list.push(row = rows[key] = { name: x.name, missing: x.missing, g: g, ids: [g.id], items: [], due: { k: '', d: '' } });
+        if (a.kind === 'date' && DATE_FIRST.indexOf(a.step) < DATE_FIRST.indexOf(ACTS[row.name].step)) row.name = x.name;
         if (x.due.d && (!row.due.d || x.due.d < row.due.d)) row.due = x.due;
         row.items.push(x);
       });
     });
     list.forEach(function (row) {
       var a = ACTS[row.name];
+      var g = row.g;
       var d = row.due.d;
-      var own = row.due.k === a.step;
+      var k = row.due.k;
+      var own = k === a.step;
       var past = !!d && d < today;
-      var near = !!d && d <= limit;
+      var near = !!d && d <= plusDays(today, SOON[k]);
       var step = STEP_SHORT[a.step];
+      var sure = /Found$/.test(row.name);
       row.items.sort(function (x, y) { return (x.due.d || '9999') < (y.due.d || '9999') ? -1 : ((x.due.d || '9999') > (y.due.d || '9999') ? 1 : x.r.no - y.r.no); });
       row.reels = row.items.map(function (x) { return x.r; });
       row.act = a;
       row.say = a.say;
       row.btn = a.btn;
       row.kind = a.kind;
-      row.cls = past || row.name === 'shootCheck' ? 'bad' : (near || a.idle || a.kind === 'redate' ? 'mid' : 'blue');
-      row.tag = a.tag || (a.kind === 'date' ? step + ' 미정' : (past ? step + (own ? ' 지남' : ' 지연') : (d === today && own ? '오늘 ' + step : step + ' 임박')));
-      row.title = row.g.title + (row.ids.length > 1 ? ' 외 ' + (row.ids.length - 1) + '개 회차' : '');
-      var when = !near ? (a.idle || '')
-        : row.due.k === 'round' ? (past ? '회차 기간 ' + dayDiff(d, today) + '일 지남' : '회차 종료 ' + relDue(d, ''))
-        : (own ? '' : STEP_SHORT[row.due.k] + ' ') + relDue(d, '');
+      row.cls = sure ? 'ok' : (past || row.name === 'shootCheck' ? 'bad' : (near || a.idle || a.kind === 'redate' ? 'mid' : 'blue'));
+      row.tag = a.kind === 'drive' ? '드라이브 ' + (sure ? '감지' : '후보')
+        : a.tag || (a.kind === 'date' ? step + ' 미정' : (past ? step + (own ? ' 지남' : ' 지연') : (d === today && own ? '오늘 ' + step : step + ' 임박')));
+      row.title = g.title;
+      row.period = !g.day ? '' : (g.over ? '기간 ' + g.over + '일 지남' : (g.day < 1 ? '시작 D-' + (1 - g.day) : g.day + '일차 · 종료 ' + relDue(g.end, '')));
+      // 회차 종료일로 판단한 줄은 이름 아래 기간 표시가 그 이유다
+      var when = k === 'fix' ? '확정 마감 ' + relDue(d, '')
+        : !near || k === 'round' ? (a.idle || '')
+        : (own ? '' : STEP_SHORT[k] + ' ') + relDue(d, '');
+      var count = row.reels.length + '편';
       if (row.missing) {
         row.kind = 'open';
         row.cls = 'blue';
@@ -1456,27 +1592,29 @@
         row.say = '노션에 ' + step + ' 행을 만들어 주세요';
         row.btn = '노션에서 만들기';
         when = '';
+      } else if (a.kind === 'drive') {
+        var kinds = {};
+        row.reels.forEach(function (r) { var n = r.found.kind ? FILE_NAME[r.found.kind] : '‘업완’ 폴더'; kinds[n] = (kinds[n] || 0) + 1; });
+        count = Object.keys(kinds).map(function (n) { return n + ' ' + kinds[n] + '편'; }).join(' · ') + (sure ? ' 확인' : ' 후보');
+        if (sure) when = '';
       } else if (a.kind === 'redate' && !past) {
         row.tag = '날짜 순서';
         when = a.step === 'script' ? '촬영일보다 늦음' : '촬영일보다 빠름';
       } else if (own && d === today && a.kind === 'check') {
         row.say = a.step === 'shoot' ? '오늘 촬영이에요. 마치면 확인해 주세요' : '오늘 업로드하고 확인해 주세요';
         when = '';
-      }
-      var count = row.reels.length + '편';
-      if (a.kind === 'date' && !row.missing) {
-        var n = { script: 0, shoot: 0, upload: 0 };
-        m.rounds.forEach(function (g) {
-          if (row.ids.indexOf(g.id) < 0) return;
-          n.script += g.noScriptDue.length;
-          n.shoot += g.noShoot.length;
-          n.upload += g.noUpload.length;
-        });
-        count = DATE_STEPS.filter(function (k) { return n[k]; }).map(function (k) { return STEP_SHORT[k] + ' ' + n[k] + '편'; }).join(' · ') + ' 미정';
+      } else if (a.kind === 'date') {
+        var n = undated(g);
+        count = DATE_STEPS.filter(function (x) { return n[x].length; }).map(function (x) { return STEP_SHORT[x] + ' ' + n[x].length + '편'; }).join(' · ') + ' 미정';
+        // 같은 대표님의 다른 회차도 같은 창에서 이어서 정할 수 있게 한다
+        list.forEach(function (o) { if (o !== row && o.g.key === g.key && !o.missing && ACTS[o.name].kind === 'date') row.ids.push(o.g.id); });
+      } else if (row.name === 'shootReady') {
+        var left = row.reels.filter(function (r) { return !isDone(r.steps.script); }).length;
+        if (left) count += ' · 원고 ' + left + '편 남음';
       }
       row.state = (when ? when + ' · ' : '') + count;
     });
-    var level = { bad: 0, mid: 1, blue: 2 };
+    var level = { bad: 0, ok: 1, mid: 2, blue: 3 };
     return list.sort(function (a, b) {
       return level[a.cls] - level[b.cls] || ((a.due.d || '9999') < (b.due.d || '9999') ? -1 : ((a.due.d || '9999') > (b.due.d || '9999') ? 1 : 0)) ||
         ACT_STEPS.indexOf(a.act.step) - ACT_STEPS.indexOf(b.act.step) || a.g.name.localeCompare(b.g.name, 'ko');
@@ -1501,11 +1639,14 @@
   }
   function renderUrgent(m) {
     var rows = urgentRows(m);
+    var note = drive.state === 'loading' ? '드라이브 확인 중…' : (drive.state === 'error' ? '드라이브를 확인하지 못해 노션 기준으로만 보여 드려요.' : '');
     $('urgent-box').innerHTML =
       '<div class="pn-head"><h2>긴급태스크</h2><span class="pl' + (rows.length ? ' bad' : '') + '">' + rows.length + '건</span>' +
-        (rows.length ? '<span class="pn-note">지금 할 일만 급한 순서로 모았어요. 위에서부터 하시면 돼요.</span>' : '') + '</div>' +
+        (rows.length ? '<span class="pn-note">지금 할 일만 급한 순서로 모았어요. 위에서부터 하시면 돼요.</span>' : '') +
+        (note ? '<span class="pn-note" role="status">' + note + '</span>' : '') + '</div>' +
       (rows.length ? '<ul class="urs">' + rows.map(function (row) {
-        return '<li class="ur"><span class="pl ' + row.cls + '">' + esc(row.tag) + '</span><b>' + esc(row.title) + '</b>' +
+        return '<li class="ur"><span class="pl ' + row.cls + '">' + esc(row.tag) + '</span><b>' + esc(row.title) +
+          (row.period ? '<small' + (row.g.over ? ' class="late"' : '') + '>' + row.period + '</small>' : '') + '</b>' +
           '<span class="ur-say">' + esc(row.say) + '</span><span class="ur-state">' + esc(row.state) + '</span>' + urgentButton(row) + '</li>';
       }).join('') + '</ul>' : '<p class="pn-none">지금 바로 할 일이 없어요.</p>');
   }
@@ -1563,6 +1704,24 @@
     return [r.stage, 'mid'];
   }
 
+  /* 드라이브에서 찾은 파일 이름과 올라온 날 (최대 3개) */
+  function fileList(f) {
+    var rows = f.files.slice(0, 3).map(function (x) {
+      return '<li>' + (x.url ? '<a href="' + esc(safeUrl(x.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(x.name) + ' ↗</a>' : esc(x.name)) + '<span>' + dayText(x.at.slice(0, 10)) + '</span></li>';
+    });
+    if (f.files.length > 3) rows.push('<li><span>외 ' + (f.files.length - 3) + '개</span></li>');
+    if (!rows.length && f.folder) rows.push('<li>' + (f.folder.url ? '<a href="' + esc(safeUrl(f.folder.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(f.folder.name) + ' 폴더 ↗</a>' : esc(f.folder.name)) + '</li>');
+    return '<ul class="files">' + rows.join('') + '</ul>';
+  }
+  /* 릴스 행 안의 드라이브 완료 제안 */
+  function foundBox(r, gid) {
+    var f = r.found;
+    if (!f) return '';
+    var name = f.step + (f.sure ? 'Found' : 'Maybe');
+    return '<div class="found' + (f.sure ? ' sure' : '') + '"><div><b>드라이브 ' + (f.kind ? FILE_NAME[f.kind] : '‘업완’ 폴더') + (f.sure ? '' : ' 후보') + '</b>' + fileList(f) + '</div>' +
+      '<button type="button" class="btn small" data-sched="' + esc(gid) + '" data-act="' + name + '" data-sched-step="' + f.step + '" data-sched-reels="' + esc(r.id) + '">' + ACTS[name].btn + '</button></div>';
+  }
+
   function reelRow(r, today, gid) {
     var head = reelHead(r, today);
     var no = r.no ? '릴스' + pad2(r.no) : '릴스';
@@ -1587,7 +1746,7 @@
       '<div class="reel-top"><b><em>' + no + '</em>' + esc(r.topic || '주제 미정') + '</b>' +
         '<span class="pl ' + head[1] + '">' + esc(head[0]) + '</span>' +
         notionLink(url, '노션 열기') + '</div>' +
-      meta + (buttons ? '<div class="reel-steps">' + buttons + '</div>' : '') +
+      meta + foundBox(r, gid) + (buttons ? '<div class="reel-steps">' + buttons + '</div>' : '') +
     '</li>';
   }
 
@@ -1612,6 +1771,7 @@
       return d < today ? '<span class="late">' + dayText(d) + ' 지남</span>' : dayText(d) + (t ? ' ' + t : '') + (tail || '');
     }
     var total = g.reels.length;
+    var sure = g.found.filter(function (r) { return r.found.sure; }).length;
     var scriptLeft = g.left.some(function (r) { return !isDone(r.steps.script) && STAGE_ORDER.indexOf(r.stage) < 2; });
     var firstShoot = g.past[0] || g.next[0];
     var shootText = '';
@@ -1641,6 +1801,8 @@
           '<span class="pl">' + total + '편</span>' +
           '<span class="pl ' + g.badge[1] + '">' + esc(g.badge[0]) + '</span>' +
           (g.handoff.length ? '<span class="pl blue">편집 넘기기 ' + g.handoff.length + '편</span>' : '') +
+          (sure ? '<span class="pl ok">드라이브 감지 ' + sure + '건</span>' : '') +
+          (g.found.length > sure ? '<span class="pl">드라이브 후보 ' + (g.found.length - sure) + '건</span>' : '') +
         '</div>' + sum + bars + '</div>' +
         '<button type="button" class="btn small cy-toggle" data-round-toggle="' + esc(g.id) + '" aria-expanded="' + (on ? 'true' : 'false') + '" ' +
           'aria-label="' + esc(g.title) + (on ? ' 접기' : ' 펼치기') + '">' + (on ? '접기 −' : '펼치기 +') + '</button></div>' +
@@ -1843,7 +2005,7 @@
   function schedRounds() {
     var by = {};
     buildRounds().rounds.forEach(function (g) { by[g.id] = g; });
-    return sched.ids.map(function (id) { return by[id]; }).filter(Boolean);
+    return sched.ids.map(function (id) { return by[id]; }).filter(Boolean).sort(function (a, b) { return a.start < b.start ? -1 : (a.start > b.start ? 1 : 0); });
   }
   /* 릴스 1편을 직접 연 경우: 그 릴스와, 같은 회차에서 날짜가 같은(또는 똑같이 미정인) 릴스. 업로드는 그 릴스만 */
   function schedSiblings(g, k) {
@@ -1858,8 +2020,8 @@
   }
   /* 이 회차에서 정할 단계와 릴스 */
   function schedSections(g) {
-    return DATE_STEPS.filter(function (k) { return !sched.step || sched.step === k; }).map(function (k) {
-      var reels = sched.reels.length ? schedPicked(g, k) : sched.reel ? schedSiblings(g, k) : { script: g.noScriptDue, shoot: g.noShoot, upload: g.noUpload }[k];
+    return (sched.act ? DATE_FIRST : DATE_STEPS).filter(function (k) { return !sched.step || sched.step === k; }).map(function (k) {
+      var reels = sched.reels.length ? schedPicked(g, k) : sched.reel ? schedSiblings(g, k) : (sched.act ? undated(g) : { script: g.noScriptDue, shoot: g.noShoot, upload: g.noUpload })[k];
       reels = reels.slice().sort(function (a, b) { return a.no - b.no || (a.id < b.id ? -1 : 1); });
       var key = g.id + '|' + k;
       return {
@@ -1936,7 +2098,7 @@
     var kind = act ? ACTS[act].kind : 'date';
     if (el.hasAttribute('data-missing')) kind = 'open';
     sched = { ids: ids, cur: ids[0], step: step, reel: reel, reels: picked ? picked.split('\n') : [], act: act, missing: el.hasAttribute('data-missing'),
-      view: kind === 'open' ? 'pick' : (kind === 'check' ? 'check' : 'date'), pick: {}, mode: {}, same: {}, each: {}, skip: {}, errors: {}, saving: false, msg: '', bad: false };
+      view: kind === 'open' ? 'pick' : (kind === 'check' || kind === 'drive' ? 'check' : 'date'), found: null, pick: {}, mode: {}, same: {}, each: {}, skip: {}, errors: {}, saving: false, msg: '', bad: false };
     if (reel) {
       schedRounds().forEach(function (g) {
         schedSections(g).forEach(function (s) {
@@ -1949,6 +2111,11 @@
           });
         });
       });
+    }
+    if (kind === 'drive') {
+      // 창을 연 순간의 제안을 기억해 둔다(저장 중에 다음 제안으로 바뀌지 않게)
+      sched.found = {};
+      schedRounds().forEach(function (g) { schedPicked(g, step).forEach(function (r) { if (r.found) sched.found[r.id] = r.found; }); });
     }
     if (kind === 'redate') {
       // 지금 날짜를 채워 두고 고칠 것만 바꾸게 한다
@@ -2045,6 +2212,7 @@
 
   /* ── 확인하기: 했으면 완료로, 아직이면 날짜를 다시 잡는다 ── */
   var CHECKS = {
+    script: { ask: '원고를 다 쓰셨나요?', yes: '다 썼어요', step: 'script', done: '원고 완료로 저장하면 다음 할 일은 촬영이에요.' },
     shoot: { ask: '촬영하셨나요?', yes: '찍었어요', step: 'shoot', done: '촬영 완료로 저장하면 다음 할 일은 ‘편집 넘기기’예요.' },
     edit: { ask: '편집이 끝났나요?', yes: '끝났어요', step: 'upload', done: '편집 완료로 저장하면 업로드 날에 다시 알려 드려요.' },
     upload: { ask: '업로드하셨나요?', yes: '올렸어요', step: 'upload', done: '업로드 완료로 저장하면 이 릴스는 끝나요.' }
@@ -2052,9 +2220,16 @@
   function checkItems() {
     var out = [];
     var to = CHECKS[sched.step].step;
+    // 드라이브 제안에서 '아니에요'는 저장하지 않고 제안만 뺀다. 그러면 원래 할 일이 다시 뜬다
     schedRounds().forEach(function (g) {
       schedPicked(g, sched.step).forEach(function (r) {
         var pick = sched.pick[r.id];
+        var f = sched.found && sched.found[r.id];
+        if (f) {
+          if (pick === 'yes') f.ids.forEach(function (id) { out.push({ id: id, reel: r.id, status: '완료' }); });
+          if (pick === 'no') out.push({ skip: f.key, reel: r.id });
+          return;
+        }
         if (pick === 'yes') out.push({ id: r.steps[sched.step].id, reel: r.id, status: '완료' });
         var t = r.steps[to];
         if (pick !== 'no' || !t || isDone(t)) return;
@@ -2082,6 +2257,7 @@
   function checkBody(g) {
     var c = CHECKS[sched.step];
     var reels = schedPicked(g, sched.step);
+    if (sched.found) return foundBody(c, reels);
     var html = '<section class="sc-sec"><div class="sc-top"><h3>' + c.ask + '</h3>';
     if (reels.length > 1) {
       html += '<div class="sc-all"><button type="button" class="btn small" data-ck-all="yes">모두 ' + c.yes + '</button><button type="button" class="btn small" data-ck-all="no">모두 아직이에요</button></div>';
@@ -2110,6 +2286,27 @@
     }
     if (reels.some(function (r) { return sched.pick[r.id] === 'yes'; })) html += '<p class="sc-note">' + c.done + '</p>';
     return html;
+  }
+
+  /* 드라이브 파일을 보여 주고 맞는지 묻는다 */
+  function foundBody(c, reels) {
+    var sure = reels.every(function (r) { return sched.found[r.id].sure; });
+    return '<section class="sc-sec"><div class="sc-top"><h3>' + c.ask + '</h3>' +
+      (reels.length > 1 && sure ? '<div class="sc-all"><button type="button" class="btn small" data-ck-all="yes">모두 ' + c.yes + '</button></div>' : '') +
+      '</div><ul class="sc-each">' + reels.map(function (r) {
+        var f = sched.found[r.id];
+        var warn = f.why ? [f.why + ' 파일을 먼저 열어 확인해 주세요.'] : [];
+        if (f.step === 'edit' && f.kind === 'edit') warn.push('‘최종’ 표시가 없는 편집본이에요. 피드백이 남았으면 ‘아니에요’를 골라 주세요.');
+        if (f.step === 'upload' && f.kind) warn.push('최종 영상이 있다는 뜻이에요. 인스타에 실제로 올렸는지 확인해 주세요.');
+        if (f.ids.length > 1) warn.push('폴더 이름이 업로드 완료예요. 남은 단계 ' + f.ids.length + '개를 함께 완료로 바꿔요.');
+        return '<li class="ck"><span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + '</span>' +
+          '<div class="sc-mode ck-pick" role="group" aria-label="릴스' + pad2(r.no) + ' ' + c.ask + '">' + [['yes', c.yes], ['no', '아니에요']].map(function (o) {
+            return '<button type="button" class="' + o[0] + '" data-ck="' + o[0] + '" data-key="' + esc(r.id) + '" aria-pressed="' + (sched.pick[r.id] === o[0]) + '">' + o[1] + '</button>';
+          }).join('') + '</div>' +
+          '<div class="found' + (f.sure ? ' sure' : '') + '"><div><b>드라이브 ' + (f.kind ? FILE_NAME[f.kind] : '폴더') + (f.sure ? '' : ' 후보') + '</b>' + fileList(f) + '</div></div>' +
+          (warn.length ? '<p class="sc-warn ck-warn">' + esc(warn.join('\n')) + '</p>' : '') +
+          f.ids.map(function (id) { return schedRowError({ id: id }); }).join('') + '</li>';
+      }).join('') + '</ul></section><p class="sc-note">‘아니에요’를 고르면 이 파일은 다시 제안하지 않고, 원래 할 일을 보여 드려요.</p>';
   }
 
   /* ── 여러 편일 때 먼저 할 릴스를 골라 노션에서 연다 ── */
@@ -2172,7 +2369,8 @@
     if (g.start) {
       html += g.end < today
         ? '<p class="sc-note bad">회차 기간 ' + slashDate(g.start) + '~' + slashDate(g.end) + '이 ' + dayDiff(g.end, today) + '일 지났어요. 가능한 빠른 날로 잡아 주세요.</p>'
-        : '<p class="sc-note">회차 기간 ' + slashDate(g.start) + '~' + slashDate(g.end) + '</p>';
+        : '<p class="sc-note">회차 기간 ' + slashDate(g.start) + '~' + slashDate(g.end) +
+          (g.fixBy && all.some(function (s) { return s.step === 'shoot'; }) ? ' · 촬영일은 ' + slashDate(g.fixBy) + '(' + SHOOT_FIX_DAY + '일차)까지 확정' + (g.fixBy < today ? '했어야 해요' : '해 주세요') : '') + '</p>';
     }
     html += all.length ? all.map(function (s) { return schedSection(g, s, all, many); }).join('') : '<p class="sc-note">이 회차는 날짜를 모두 정했어요.</p>';
     html += '</div><div class="sc-foot"><p id="sched-msg" role="status"></p><div class="sheet-actions">' +
@@ -2208,9 +2406,11 @@
     var idle = '날짜를 골라 주세요';
     if (sched.view === 'check') idle = Object.keys(sched.pick).length ? '새 날짜를 골라 주세요' : '했는지 골라 주세요';
     btn.disabled = !n || sched.saving;
-    btn.textContent = sched.saving ? '저장 중 ' + sched.saved + '/' + sched.total : (n ? saveLabel(items) + ' 노션에 저장' : idle);
+    var keep = items.filter(function (x) { return !x.skip; });
+    var label = [keep.length ? saveLabel(keep) + (keep.length < n ? ' 저장' : ' 노션에 저장') : '', n > keep.length ? '제안 ' + (n - keep.length) + '건 빼기' : ''].filter(Boolean).join(' · ');
+    btn.textContent = sched.saving ? '저장 중 ' + sched.saved + '/' + sched.total : (label || idle);
     $('sched-form').querySelectorAll('input, select, button').forEach(function (x) { if (x !== btn) x.disabled = sched.saving; });
-    $('sched-msg').textContent = sched.msg || '노션에만 저장돼요. 구글 캘린더에는 따로 넣어 주세요.';
+    $('sched-msg').textContent = sched.msg || (sched.found ? '완료로 고른 것만 노션에 저장돼요. 자동으로 바뀌지 않아요.' : '노션에만 저장돼요. 구글 캘린더에는 따로 넣어 주세요.');
     $('sched-msg').className = sched.bad ? 'bad' : '';
   }
 
@@ -2295,6 +2495,16 @@
     if (!items.length) return;
     var name = (schedRounds()[0] || {}).name || '';
     var label = sched.view === 'check' ? STEP_SHORT[sched.step] + ' ' + saveLabel(items) : '일정 ' + items.length + '건';
+    var skips = items.filter(function (it) { return it.skip; });
+    items = items.filter(function (it) { return !it.skip; });
+    skipDrive(skips.map(function (it) { return it.skip; }));
+    if (!items.length) {
+      closeSched();
+      renderTasks();
+      toast('제안에서 뺐어요. 새 파일이 올라오면 다시 알려 드려요.');
+      return;
+    }
+    skips.forEach(function (it) { sched.reels.splice(sched.reels.indexOf(it.reel), 1); });
     var queue = items.slice();
     sched.saving = true;
     sched.errors = {};
