@@ -10,7 +10,7 @@
 const crypto = require('crypto');
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
-const NAMES = { script: '원고', shoot: '약속', upload: '업로드' };
+const NAMES = { script: '원고', shoot: '약속', upload: '회사업무' };
 const ENVS = { script: 'GOOGLE_CALENDAR_SCRIPT_ID', shoot: 'GOOGLE_CALENDAR_SHOOT_ID', upload: 'GOOGLE_CALENDAR_UPLOAD_ID' };
 
 function calendarId(step) { return String(process.env[ENVS[step]] || '').trim(); }

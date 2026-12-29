@@ -50,6 +50,7 @@ const P = {
   taskTopic: '콘텐츠', // rich_text
   taskClientName: '클라이언트', // select
   taskEditor: '편집자', // rich_text
+  taskPeople: '담당자', // people (노션에 초대된 멤버·게스트)
   taskResult: '결과 링크', // url (폴더 주소일 때만 쓴다)
   taskField: '분야', // multi_select (연장 등록 때 직전 회차 값을 이어 쓴다)
 };
@@ -59,11 +60,13 @@ const P = {
 const DEFAULT_LIVE_CLIENT_NAMES = '최영수대표님_약사';
 const SHOW_MARK = '화면=표시';  // 이 앱에서 새로 등록한 대표님은 노출 목록에 없어도 보인다
 
+// 담당자는 정하기 전까지 미배정이다. 특정인을 자동으로 넣지 않는다 (schedule-system/docs/02 6절)
+const NOBODY = '미배정';
 const STEPS = [
-  { key: 'script', stage: '원고작성', short: '원고', assignee: '한별작가' },
-  { key: 'shoot', stage: '촬영', short: '촬영', assignee: '경은PD' },
-  { key: 'edit', stage: '편집디렉팅', short: '편집', assignee: '경은PD' },
-  { key: 'upload', stage: '업로드', short: '업로드', assignee: 'sonsuu' },
+  { key: 'script', stage: '원고작성', short: '원고', assignee: NOBODY },
+  { key: 'shoot', stage: '촬영', short: '촬영', assignee: NOBODY },
+  { key: 'edit', stage: '편집디렉팅', short: '편집', assignee: NOBODY },
+  { key: 'upload', stage: '업로드', short: '업로드', assignee: NOBODY },
 ];
 const STEP_BY_KEY = {};
 const STEP_BY_LABEL = {};
@@ -424,13 +427,23 @@ function clientSummaryText(cycle) {
 function parseRuleText(text) {
   const s = String(text || '');
   const stepM = /단계\s*=\s*([^·\n]+)/.exec(s);
-  const whoM = /담당자\s*=\s*([^·\n]+)/.exec(s);
+  const whoM = /담당자\s*=\s*([^·|\n]+)/.exec(s);
+  const pickM = /\|\s*w\s*=\s*([^·|\n]+)/.exec(s);
   const ruleM = /규칙\s*=\s*([^\n]+)/.exec(s);
   return {
     stepLabel: stepM ? stepM[1].trim() : '',
     assignee: whoM ? whoM[1].trim() : '',
+    picked: pickM ? pickM[1].trim() : '',
     rule: ruleM ? ruleM[1].trim() : '',
   };
+}
+
+/** 앱에서 고른 담당자를 '일정 규칙'에 적는다. 다른 내용은 그대로 두고 끝에 |w=담당자만 붙이거나 바꾼다.
+ *  미배정이거나 노션 '담당자' 칸에 사람을 넣을 때(person)는 꼬리를 붙이지 않는다 */
+function withAssignee(text, name, person) {
+  const rest = String(text || '').replace(/\s*\|\s*w\s*=[^·|\n]*/g, '')
+    .replace(/(담당자\s*=\s*)[^·|\n]+?(\s*(?:[·|\n]|$))/, function (all, head, tail) { return head + name + tail; });
+  return rest + (name !== NOBODY && !person ? '|w=' + name : '');
 }
 
 function parseClientSummary(text) {
@@ -508,6 +521,44 @@ function pageUrl(page) {
   return id ? 'https://www.notion.so/' + id : '';
 }
 
+function personIds(prop) {
+  return prop && Array.isArray(prop.people) ? prop.people.map(function (u) { return u && u.id; }).filter(Boolean) : [];
+}
+/* 노션 통합에 '사용자 정보 읽기'가 없으면 이름 없이 ID만 온다 */
+function personLabel(prop) {
+  return prop && Array.isArray(prop.people) ? prop.people.map(function (u) { return (u && u.name) || '이름 확인 안 됨'; }).join(', ') : '';
+}
+function peopleProp(ids) {
+  return { people: ids.map(function (id) { return { object: 'user', id: id }; }) };
+}
+/* 화면이 보낸 노션 사용자 ID 목록 */
+function cleanIds(list) {
+  return (Array.isArray(list) ? list : []).filter(function (id) { return /^[0-9a-f]{8}-?([0-9a-f]{4}-?){3}[0-9a-f]{12}$/i.test(String(id)); }).slice(0, 10);
+}
+
+/**
+ * 담당자로 고를 수 있는 노션 사람. 노션 API의 사용자 목록에는 게스트가 나오지 않아,
+ * 업무DB '담당자' 칸에 한 번이라도 들어간 사람을 모은다. 담당자 칸의 이름과 ID만 쓰고 다른 내용은 내보내지 않는다.
+ */
+async function listPeople() {
+  const found = {};
+  const pages = await queryPages('task', { property: P.taskPeople, people: { is_not_empty: true } });
+  pages.forEach(function (p) {
+    ((p.properties && p.properties[P.taskPeople] && p.properties[P.taskPeople].people) || []).forEach(function (u) {
+      if (!u || !u.id || u.type === 'bot') return;
+      const x = found[u.id] = found[u.id] || { id: u.id, name: '', n: 0 };
+      x.name = x.name || u.name || '';
+      x.n += 1;
+    });
+  });
+  const list = Object.keys(found).map(function (id) { return found[id]; });
+  // 이름이 빠진 사람은 한 번 더 물어본다. 그래도 없으면 화면에서 안내한다
+  await runWithConcurrency(list.filter(function (x) { return !x.name; }).slice(0, 10), 3, async function (x) {
+    try { x.name = (await notionRequest('/users/' + encodeURIComponent(x.id), { method: 'GET' })).name || ''; } catch (e) { /* 이름 없이 둔다 */ }
+  });
+  return list.sort(function (a, b) { return b.n - a.n; }).map(function (x) { return { id: x.id, name: x.name }; });
+}
+
 function richText(content) {
   const s = String(content == null ? '' : content).slice(0, 1900);
   return { rich_text: s ? [{ type: 'text', text: { content: s } }] : [] };
@@ -568,6 +619,7 @@ function manualTaskProperties(input) {
   props[P.taskStatus] = selectProp('대기');
   props[P.taskDue] = dateProp(input.due);
   props[P.taskGenKey] = richText(input.genKey);
+  if (input.people && input.people.length) props[P.taskPeople] = peopleProp(input.people);
   props[P.taskRule] = richText(MARKER + ' 단계=' + stage.stage + ' · 담당자=' + who + ' · 규칙=단건추가');
   return props;
 }
@@ -678,14 +730,11 @@ function mapTaskPage(p, nameById) {
   const parentIds = relationIds(props[P.taskParent]);
   const childStep = parentIds.length ? stepFromChildTitle(pageTitle(p)) : '';
   let step = '';
-  let stepFromTitle = false;
   if (STEP_BY_KEY[suffix]) step = suffix;
   else if (STEP_BY_LABEL[meta.stepLabel]) step = STEP_BY_LABEL[meta.stepLabel];
-  else if (childStep) { step = childStep; stepFromTitle = true; }
+  else if (childStep) step = childStep;
   else step = 'etc';
   const stepDef = STEP_BY_KEY[step] || null;
-  // 작업명으로만 단계를 알아낸 기존 행에는 기본 담당자를 붙이지 않는다(담당자 기본값 = 미배정)
-  const defaultAssignee = stepDef && !stepFromTitle ? stepDef.assignee : '미배정';
   const roundOrder = props[P.taskRoundOrder];
   const clientLabel = selectName(props[P.taskClientName]);
   const nameFromKey = genKey.indexOf('cycle:') === 0 && parts.length >= 3 ? parts[1] : '';
@@ -702,7 +751,9 @@ function mapTaskPage(p, nameById) {
     step: step,
     stage: stepDef ? stepDef.short : '기타',
     stage_label: stepDef ? stepDef.stage : '기타',
-    assignee: meta.assignee || defaultAssignee,
+    // 노션 '담당자' 칸의 사람 → 앱에서 이름만 적은 담당자 → 등록할 때 적은 표기 순서로 본다
+    assignee: personLabel(props[P.taskPeople]) || meta.picked || meta.assignee || NOBODY,
+    assignee_ids: personIds(props[P.taskPeople]),
     is_cycle: genKey.indexOf('cycle:') === 0,
     parent_id: parentIds.length ? parentIds[0] : '',
     round: selectName(props[P.taskRound]),
@@ -749,6 +800,7 @@ async function buildState() {
   const both = await Promise.all([
     queryMarkedPages('client', P.clientSummary),
     queryMarkedPages('task', P.taskRule),
+    listPeople().catch(function () { return []; }),
   ]);
   const clientPages = both[0].filter(isLiveClient);
   const taskPages = both[1];
@@ -764,7 +816,7 @@ async function buildState() {
     if (da !== db) return da < db ? -1 : 1;
     return String(a.title).localeCompare(String(b.title), 'ko');
   });
-  return { ok: true, configured: true, clients: clients, tasks: tasks, fetched_at: new Date().toISOString() };
+  return { ok: true, configured: true, clients: clients, tasks: tasks, people: both[2], fetched_at: new Date().toISOString() };
 }
 
 /* ------------------------------------------------------------------ */
@@ -866,6 +918,11 @@ module.exports = {
   buildCycleTaskRuleText: buildCycleTaskRuleText,
   clientSummaryText: clientSummaryText,
   parseRuleText: parseRuleText,
+  withAssignee: withAssignee,
+  personIds: personIds,
+  peopleProp: peopleProp,
+  cleanIds: cleanIds,
+  NOBODY: NOBODY,
   parseClientSummary: parseClientSummary,
   inferStageFromTitle: inferStageFromTitle,
   plainRichText: plainRichText,

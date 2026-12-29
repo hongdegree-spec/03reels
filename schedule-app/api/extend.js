@@ -63,6 +63,7 @@ async function makeReels(client, body) {
   if (uploads.length < 1 || uploads.length > 10) throw bad('편수는 1편부터 10편까지 등록할 수 있어요.');
   if (days(start, end) < 1 || days(start, end) > 62) throw bad('회차 기간을 다시 확인해 주세요.');
   const who = body.who && typeof body.who === 'object' ? body.who : {};
+  const people = body.people && typeof body.people === 'object' ? body.people : {};
 
   const prefix = prefixOf(client, start);
   // 번호가 겹치지 않도록 이 대표님의 상위 릴스를 마커와 상관없이 읽는다(번호·기간만 보고 고치지 않는다)
@@ -130,9 +131,11 @@ async function makeReels(client, body) {
   });
   await N.runWithConcurrency(kids, 3, async function (k) {
     const st = k.st;
-    const name = String(who[st.key] || '').replace(/[·\n]/g, ' ').trim().slice(0, 30) || '미배정';
+    const name = String(who[st.key] || '').replace(/[·|\n]/g, ' ').trim().slice(0, 30) || '미배정';
     const due = { script: script, shoot: shoot, edit: '', upload: k.s.upload }[st.key];
     const props = base(k.s.slot + ':' + st.key, st.stage, name, due, st.key === 'shoot' ? time : '');
+    const ids = N.cleanIds(people[st.key]);
+    if (ids.length) props[P.taskPeople] = N.peopleProp(ids);
     props[P.taskTitle] = N.titleProp(st.stage);
     props[P.taskParent] = N.relationProp([k.s.page.id]);
     try { await N.createPage('task', props); created += 1; } catch (e) { errors.push(e.message); }

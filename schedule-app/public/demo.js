@@ -22,7 +22,7 @@
     function row(x) { tasks.push(Object.assign({}, base, x)); }
     row({ id: id, title: '릴스' + pad(no) + '_마감', step: 'etc', status: '대기', due: o.upload || '', parent_id: '', round: o.round, round_order: no, round_start: o.start, round_end: o.end, topic: o.topic || '', folder_url: o.folder || '', gen_key: o.key ? o.key + ':parent' : '', calendar_linked: !!o.cal });
     STEPS.forEach(function (s) {
-      row({ id: id + '-' + s[0], title: s[1], step: s[0], status: (o.st || {})[s[0]] || '대기', due: o[s[0]] || '', parent_id: id, assignee: s[2], editor: s[0] === 'edit' ? o.editor || '' : '', gen_key: o.key ? o.key + ':' + s[0] : '' });
+      row({ id: id + '-' + s[0], title: s[1], step: s[0], status: (o.st || {})[s[0]] || '대기', due: o[s[0]] || '', parent_id: id, assignee: ((o.st || {})[s[0]] || '대기') === '대기' ? '미배정' : s[2], editor: s[0] === 'edit' ? o.editor || '' : '', gen_key: o.key ? o.key + ':' + s[0] : '' });
     });
     if (o.files) files[id] = o.files;
     return id;
@@ -41,7 +41,7 @@
   // 대표님B: 원고·촬영 단계
   client('b', '대표님B');
   ['손님 응대 순서', '메뉴판 바꾸기', '포장 용기 고르기', '단골 만드는 말'].forEach(function (t, n) {
-    reel('b', 1 + n, { round: '1회차', start: off(-5), end: off(25), topic: t, script: n < 2 ? off(1) : off(-1), shoot: off(3), upload: off(8 + n * 4), st: { script: ['진행 중', '검토 요청', OK, OK][n] } });
+    reel('b', 1 + n, { round: '1회차', start: off(-5), end: off(25), topic: t, script: n < 2 ? off(1) : off(-1), shoot: off(3), upload: off(8 + n * 4), st: { script: ['대기', '검토 요청', OK, OK][n] } });
   });
   // 대표님C: 편집 단계 — 촬영본 있음 · 없음 · 후보 · 편집본 올라옴
   client('c', '대표님C');
@@ -114,7 +114,7 @@
     return { ok: true, created: mine.length + 2, linked: 0, moved: 0 };
   }
   function answer(path, method, b, query) {
-    if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, fetched_at: new Date().toISOString() };
+    if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, people: [{ id: 'demo-guest-1', name: '게스트1 (예시)' }, { id: 'demo-guest-2', name: '게스트2 (예시)' }], fetched_at: new Date().toISOString() };
     if (path === '/api/drive') return { ok: true, configured: true, reels: driveState(), missing: [] };
     if (path === '/api/extend') return extend(b);
     if (path === '/api/connect') {
@@ -127,7 +127,11 @@
     if (path === '/api/tasks' && method === 'PATCH') {
       var t = byId(b.id);
       if (!t) return fail('해당 할 일을 찾지 못했어요.');
-      if (b.status) t.status = b.status;
+      if (b.assignee !== undefined || b.editor !== undefined) {
+        if (b.assignee !== undefined) { t.assignee = b.assignee; t.assignee_ids = b.people || []; }
+        if (b.editor !== undefined) t.editor = b.editor;
+        if (b.start && t.status === '대기') t.status = '진행 중';
+      } else if (b.status) t.status = b.status;
       else {
         t.due = b.time ? b.due + 'T' + b.time + ':00+09:00' : b.due;
         if (t.step === 'upload' && byId(t.parent_id)) byId(t.parent_id).due = b.due;

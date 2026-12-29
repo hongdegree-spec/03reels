@@ -4,7 +4,7 @@
  * /api/tasks
  * - POST: 단건 할 일을 실제 노션 업무DB에 생성한다.
  *         일정 규칙에 [웹앱등록] 마커, 일정 생성 키에 manual:... 키를 남긴다.
- * - PATCH: 작업 상태 또는 마감일을 업데이트한다. ([웹앱등록] 마커가 있는 업무 행만)
+ * - PATCH: 작업 상태·마감일·담당자·편집자를 업데이트한다. ([웹앱등록] 마커가 있는 업무 행만)
  */
 
 const N = require('./_notion');
@@ -49,6 +49,7 @@ async function handlePost(req, res) {
     assignee: assignee,
     genKey: genKey,
     stage: stage,
+    people: N.cleanIds(body.people),
   });
   const page = await N.createPage('task', props);
   if (!page || !page.id) throw Object.assign(new Error('노션에 할 일을 만들지 못했어요.'), { status: 502 });
@@ -145,10 +146,46 @@ async function handleDue(res, id, body) {
   return N.send(res, 200, { ok: true, id: id, due: start });
 }
 
+/**
+ * 담당자·편집자 저장. 고른 행의 그 칸만 바꾼다. 담당자와 편집자는 서로 채워 주지 않는다.
+ * people: 노션 사람을 고르면 '담당자' 칸에 넣고, 이름만 적거나 미배정이면 그 칸을 비워 두 곳이 어긋나지 않게 한다.
+ * start: 배정과 동시에 시작한 일이면 '대기'인 행만 '진행 중'으로 바꾼다.
+ */
+async function handlePeople(res, id, body) {
+  const clean = function (v) { return String(v == null ? '' : v).replace(/[·|\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30); };
+  const cfg = N.notionConfig();
+  if (!cfg.token) return N.send(res, 503, { ok: false, configured: false, error: N.NOT_CONFIGURED_MSG });
+
+  const page = await N.getPage(id);
+  if (!page || page.archived === true || page.in_trash === true) {
+    return N.send(res, 404, { ok: false, error: '해당 일정을 찾지 못했어요. 이미 아카이브됐을 수 있어요.' });
+  }
+  if (!isMarked(page)) {
+    return N.send(res, 403, { ok: false, error: '웹 앱에 등록된 할 일만 담당자를 바꿀 수 있어요. 다른 노션 행은 건드리지 않아요.' });
+  }
+  const props = page.properties;
+  const task = N.mapTaskPage(page);
+  const patch = {};
+  if (body.assignee !== undefined) {
+    const ids = N.cleanIds(body.people);
+    patch[N.P.taskRule] = N.richText(N.withAssignee(N.plainRichText(props[N.P.taskRule]), clean(body.assignee) || N.NOBODY, ids.length > 0));
+    if (ids.length || N.personIds(props[N.P.taskPeople]).length) patch[N.P.taskPeople] = N.peopleProp(ids);
+  }
+  if (body.editor !== undefined) {
+    if (task.step !== 'edit') return N.send(res, 400, { ok: false, error: '편집자는 편집 단계에만 적을 수 있어요.' });
+    patch[N.P.taskEditor] = N.richText(clean(body.editor));
+  }
+  const status = body.start === true && task.status === '대기' ? '진행 중' : '';
+  if (status) patch[N.P.taskStatus] = N.selectProp(status);
+  await N.updatePage(id, patch);
+  return N.send(res, 200, { ok: true, id: id, status: status || task.status });
+}
+
 async function handlePatch(req, res) {
   const body = N.readJson(req);
   const id = String(body.id == null ? '' : body.id).trim();
   if (id && body.due !== undefined) return handleDue(res, id, body);
+  if (id && (body.assignee !== undefined || body.editor !== undefined)) return handlePeople(res, id, body);
   const status = String(body.status == null ? '' : body.status).trim();
   if (!id) return N.send(res, 400, { ok: false, error: '업데이트할 할 일 ID가 없어요.' });
   if (N.STATUSES.indexOf(status) === -1) {

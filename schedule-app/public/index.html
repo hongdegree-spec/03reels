@@ -536,6 +536,9 @@
   .sc-mode.ck-pick button.fix[aria-pressed="true"] { background: var(--red); color: #fff; }
   .sc-mode.ck-pick button.no[aria-pressed="true"] { background: #4B5563; color: #fff; }
   .ck-date, .ck-warn { grid-column: 1 / -1; }
+  .who-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 6px 10px; padding: 6px 0; font-size: 14px; font-weight: 600; }
+  .who-row .field-input { height: 42px; font-size: 14px; width: 100%; }
+  .who-row input[data-who-new] { grid-column: 2; }
   .sc-links { display: flex; flex-wrap: wrap; gap: 6px; }
   .cy-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
   .ex-ask { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.5; letter-spacing: -0.01em; }
@@ -857,6 +860,11 @@
   <form class="sheet sc" id="sched-form" role="dialog" aria-modal="true" aria-labelledby="sched-title" novalidate autocomplete="off"></form>
 </div>
 
+<!-- ═══════════ 담당자 정하기 ═══════════ -->
+<div class="backdrop" id="who-modal" hidden>
+  <form class="sheet sc" id="who-form" role="dialog" aria-modal="true" aria-labelledby="who-title" novalidate autocomplete="off"></form>
+</div>
+
 <!-- ═══════════ 연장 확인 · 다음 달 등록 ═══════════ -->
 <div class="backdrop" id="ext-modal" hidden>
   <form class="sheet sc" id="ext-form" role="dialog" aria-modal="true" aria-labelledby="ext-title" novalidate autocomplete="off"></form>
@@ -1067,6 +1075,7 @@
         return false;
       }
       state = {
+        people: Array.isArray(j.people) ? j.people : [],
         configured: j.configured !== false,
         clients: Array.isArray(j.clients) ? j.clients : [],
         tasks: Array.isArray(j.tasks) ? j.tasks : [],
@@ -1521,14 +1530,14 @@
      지금 할 일 — 릴스마다 앞 단계부터 1개를 정해 질문과 버튼으로 보여 준다
      긴급태스크(위)와 회차 카드(아래)는 같은 판정·문구·배지·버튼을 쓴다
      규정: schedule-system/docs/02-page-todo-urgent.md 2절
-     kind: date 날짜 등록 창 · redate 날짜 변경 창 · check 바로 완료(여러 편이면 고르는 창) · open 노션 행 · drive 파일을 보고 확인하는 창
+     kind: assign 담당자 창(배정과 동시에 진행 중) · date 날짜 등록 창 · redate 날짜 변경 창 · check 바로 완료(여러 편이면 고르는 창) · open 노션 행 · drive 파일을 보고 확인하는 창
      보조 버튼은 그 단계의 날짜를 등록하거나 변경한다. 이름은 dateLabel이 정한다
      ───────────────────────────────────────────── */
   var ACTS = {
     move: { step: '', kind: 'redate' },
     scriptDate: { step: 'script', kind: 'date', say: '원고는 언제까지 쓸까요?', btn: '원고 마감일 등록' },
     scriptRedate: { step: 'script', kind: 'redate', say: '원고 마감일이 촬영 전날보다 늦어요. 언제로 당길까요?', btn: '원고 마감일 변경' },
-    scriptStart: { step: 'script', kind: 'open', say: '원고 담당자를 정하고 작성을 시작하셨나요?', btn: '원고 배정하기' },
+    scriptStart: { step: 'script', kind: 'assign', say: '원고 담당자를 정하고 작성을 시작하셨나요?', btn: '원고 배정하기' },
     scriptCheck: { step: 'script', kind: 'check', say: '원고 작성을 완료하셨나요?', btn: '원고 완료' },
     scriptReview: { step: 'script', kind: 'open', say: '원고를 검수하셨나요?', btn: '원고 검수하기', tag: '원고 검수 대기', wait: true },
     scriptFix: { step: 'script', kind: 'open', say: '원고 수정을 마치셨나요?', btn: '원고 수정하기', tag: '원고 수정 중', wait: true },
@@ -1536,8 +1545,8 @@
     shootReady: { step: 'shoot', open: 'script', kind: 'open', say: '촬영 장비와 준비물을 체크하셨나요?', btn: '촬영 원고 보기' },
     shootCheck: { step: 'shoot', kind: 'check', say: '촬영하셨나요?', btn: '촬영 완료' },
     // 촬영이 끝나면 촬영본 업로드 → 편집자 전달 순서로 확인한다: 확인 못 함 · 올라옴 · 후보 · 없음
-    editSend: { step: 'edit', kind: 'open', say: '촬영본을 올리고 편집자에게 전달하셨나요?', btn: '편집 넘기기', tag: '편집 할당 대기', wait: true },
-    editReady: { step: 'edit', kind: 'open', say: '촬영본이 올라왔어요. 편집자에게 전달하셨나요?', btn: '편집 넘기기', tag: '편집 할당 대기', wait: true },
+    editSend: { step: 'edit', kind: 'assign', say: '촬영본을 올리고 편집자에게 전달하셨나요?', btn: '편집 넘기기', tag: '편집 할당 대기', wait: true },
+    editReady: { step: 'edit', kind: 'assign', say: '촬영본이 올라왔어요. 편집자에게 전달하셨나요?', btn: '편집 넘기기', tag: '편집 할당 대기', wait: true },
     footMaybe: { step: 'edit', kind: 'open', list: true, say: '이 릴스의 촬영본이 맞나요?', btn: '촬영본 확인하기', tag: '촬영본 확인 대기', wait: true },
     footNone: { step: 'edit', kind: 'open', list: true, say: '촬영본을 드라이브에 올리셨나요?', btn: '촬영본 올리기', tag: '촬영본 대기', wait: true },
     editCheck: { step: 'edit', kind: 'check', say: '편집이 끝났나요?', btn: '편집 완료' },
@@ -1781,7 +1790,9 @@
       return '<button type="button" ' + c + ' data-sched="' + esc(row.ids.join('\n')) + '" data-act="' + name + '"' +
         (ACTS[name].kind === 'date' && !row.missing ? '' : ' data-sched-step="' + step + '" data-sched-reels="' + reels + '"') + (row.missing ? ' data-missing="1"' : '') + '>' + text + '</button>';
     }
-    if (row.kind === 'open' && !row.act.list && one && actUrl(row, one)) {
+    if (row.kind === 'assign') {
+      main = '<button type="button" ' + cls + whoAttr(row.reels, row.act.step, true) + '>' + row.btn + '</button>';
+    } else if (row.kind === 'open' && !row.act.list && one && actUrl(row, one)) {
       main = '<a ' + cls + ' data-out href="' + esc(safeUrl(actUrl(row, one))) + '" target="_blank" rel="noopener noreferrer">' + row.btn + ' ↗</a>';
     } else if (row.kind === 'check' && one) {
       var t = one.steps[row.act.step];
@@ -1922,7 +1933,14 @@
       var n = due.k === k && due.d === r[k].d ? dayDiff(today, due.d) : null;
       return '<span>' + (noDate(k) ? '' : STEP_SHORT[k] + ' ') + dateCell(k, r[k], DATE_NAME[k]) +
         (n === null ? '' : ' <em class="' + rows[0].cls + '">' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>') + '</span>';
-    }).join('') + (steps.edit && !isDone(steps.edit) && steps.edit.editor ? '<span>편집 <i>' + esc(steps.edit.editor) + '</i></span>' : '');
+    }).join('') + (steps.edit && !isDone(steps.edit) && steps.edit.editor ? '<span>편집자 <i>' + esc(steps.edit.editor) + '</i></span>' : '');
+    // 담당자는 지금 단계의 사람만 적는다. 누르면 이 릴스의 네 단계를 모두 고칠 수 있다
+    var now = steps[STAGE_STEP[r.stage]];
+    if (now && !r.fin) {
+      var none = !now.assignee || now.assignee === '미배정';
+      dates += '<span>' + (none ? '' : STEP_SHORT[now.step] + ' 담당 ') + '<button type="button" class="dt' + (none ? ' none' : '') + '"' + whoAttr([r]) +
+        ' aria-label="' + esc(no + ' ' + STEP_SHORT[now.step] + ' 담당 ' + (none ? '미배정' : now.assignee) + ', 바꾸기') + '">' + (none ? STEP_SHORT[now.step] + ' 담당자 정하기 +' : esc(now.assignee)) + '</button></span>';
+    }
     var meta = r.fin || !dates ? '' : '<p class="reel-meta">' + dates + '</p>';
     // 상태를 누르면 단계별 상태를 직접 고칠 수 있다. 평소에는 접어 둔다
     var fix = !r.closed && STEPS.some(function (st) { return steps[st.key]; });
@@ -1960,7 +1978,8 @@
 
   function roundCard(g, m, hot, reels) {
     var today = m.today;
-    var on = roundOpen[g.id] === undefined ? !!clientFilter || stageFilter !== 'all' : roundOpen[g.id];
+    // 진행 중인 회차는 처음부터 펼쳐 둔다. 나중 회차와 끝난 회차만 접어 둔다
+    var on = roundOpen[g.id] === undefined ? (g.main && !g.done) || !!clientFilter || stageFilter !== 'all' : roundOpen[g.id];
     function dateText(d, t, tail) {
       return d < today ? '<span class="late">' + dayText(d) + ' 지남</span>' : dayText(d) + (t ? ' ' + t : '') + (tail || '');
     }
@@ -2006,7 +2025,7 @@
 
   /* 회차를 펼쳤을 때: 남은 일정 한꺼번에 바꾸기, 마지막 회차면 다음 달 등록 */
   function cardTools(g, m) {
-    var html = moveButton(g);
+    var html = moveButton(g) + (g.left.length ? '<button type="button" class="btn small"' + whoAttr(g.left) + ' aria-label="' + esc(g.title) + ' 담당자 정하기">담당자 정하기</button>' : '');
     var more = g.more || [];
     if (!more.some(function (row) { return row.view === 'ask'; }) && g.start <= m.today && lastRounds(m).indexOf(g) >= 0) html += '<button type="button" class="btn small" data-ext="form" data-ext-round="' + esc(g.id) + '">다음 달 등록</button>';
     return (html ? '<div class="cy-tools">' + html + '</div>' : '') + more.map(function (row) {
@@ -2170,6 +2189,7 @@
     renderBanner();
     renderTabsCount();
     renderQuickClients();
+    $('who-list').innerHTML = whoGroups().map(function (g) { return g[1].map(function (o) { return '<option value="' + esc(o[1]) + '"></option>'; }).join(''); }).join('');
     renderTasks();
     renderClients();
   }
@@ -2215,6 +2235,247 @@
     if (!task) return;
     var next = NEXT_STATUS[task.status] || '대기';
     setTaskStatus(id, next, '‘' + task.title + '’을(를) ' + next + '(으)로 저장했어요.');
+  }
+  /* ─────────────────────────────────────────────
+     담당자 창 — 단계별 담당자와 편집자를 골라 노션에 저장한다
+     담당자(책임자)와 편집자(실제 편집하는 사람)는 서로 채워 주지 않는다 (docs/02 6절)
+     start: '원고 배정하기'·'편집 넘기기'로 열면 그 단계만 보여 주고, 저장하면 '대기'가 '진행 중'으로 바뀐다
+     ───────────────────────────────────────────── */
+  var STAGE_STEP = { '원고': 'script', '촬영': 'shoot', '넘기기': 'edit', '편집 중': 'edit', '피드백': 'edit', '업로드': 'upload' };
+  var WHO_BASE = ['미배정', 'sonsuu', '한별작가', '경은PD'];
+  var who = null;
+  function whoAttr(reels, step, start) {
+    return ' data-who="' + esc(reels.map(function (r) { return r.id; }).join('\n')) + '" data-who-step="' + (step || '') + '"' + (start ? ' data-who-start="1"' : '');
+  }
+  function openWho(el) {
+    who = { ids: el.getAttribute('data-who').split('\n'), step: el.getAttribute('data-who-step'), start: el.hasAttribute('data-who-start'), off: {}, v: {}, neu: {}, busy: false, msg: '', bad: false };
+    if (!whoReels().length) { who = null; return; }
+    $('who-modal').hidden = false;
+    document.body.classList.add('modal-open');
+    renderWho();
+    $('who-title').focus();
+  }
+  function closeWho() {
+    if (who && who.busy) return;
+    who = null;
+    $('who-modal').hidden = true;
+    $('who-form').innerHTML = '';
+    document.body.classList.remove('modal-open');
+  }
+  function whoReels() {
+    var out = [];
+    buildRounds(true).rounds.forEach(function (g) {
+      g.reels.forEach(function (r) { if (who.ids.indexOf(r.id) >= 0) { r.home = g; out.push(r); } });
+    });
+    return out.sort(function (a, b) { return a.no - b.no; });
+  }
+  /* 고른 릴스에서 아직 끝나지 않은 그 단계의 노션 행 */
+  function whoTasks(step) {
+    return whoReels().filter(function (r) { return !who.off[r.id]; }).map(function (r) { return r.steps[step]; }).filter(function (t) { return t && !isDone(t); });
+  }
+  function whoSteps() {
+    return STEPS.map(function (st) { return st.key; }).filter(function (k) { return (!who.step || k === who.step) && whoTasks(k).length; });
+  }
+  /* 담당자 값: 노션 사람은 'p:ID', 이름만 적은 사람은 'n:이름' */
+  function nowOf(t, field) {
+    if (field === 'editor') return t.editor || '';
+    return t.assignee_ids && t.assignee_ids.length ? 'p:' + t.assignee_ids.join(',') : 'n:' + (t.assignee || '미배정');
+  }
+  function whoLabel(v) {
+    var hit = whoGroups().reduce(function (a, g) { return a.concat(g[1]); }, []).filter(function (o) { return o[0] === v; })[0];
+    return hit ? hit[1] : v.slice(2);
+  }
+  function whoBody(f, v) {
+    return f === 'editor' ? { editor: v } : { assignee: whoLabel(v), people: v.slice(0, 2) === 'p:' ? v.slice(2).split(',') : [] };
+  }
+  /* 여러 편의 값이 같으면 그 값, 다르면 null */
+  function shared(tasks, field) {
+    var v = nowOf(tasks[0], field);
+    return tasks.every(function (t) { return nowOf(t, field) === v; }) ? v : null;
+  }
+  /* 저장할 것: 노션 행마다 바뀐 칸만 모은다 */
+  function whoItems() {
+    if (!who) return [];
+    var out = [];
+    whoSteps().forEach(function (k) {
+      whoTasks(k).forEach(function (t) {
+        var it = { id: t.id, body: {}, old: {}, status: t.status || '대기' };
+        ['assignee', 'editor'].forEach(function (f) {
+          var v = who.v[f === 'editor' ? 'editor' : k];
+          if ((f === 'editor' && k !== 'edit') || v === undefined || v === nowOf(t, f)) return;
+          Object.assign(it.body, whoBody(f, v));
+          Object.assign(it.old, whoBody(f, nowOf(t, f)));
+        });
+        if (who.start) {
+          if (isWaiting(t)) it.body.start = true;
+          // 사람은 이미 정해져 있고 시작만 하는 경우에도 같은 칸을 그대로 보낸다
+          if (it.body.start && it.body.assignee === undefined && it.body.editor === undefined) {
+            Object.assign(it.body, whoBody('assignee', nowOf(t, 'assignee')));
+            Object.assign(it.old, whoBody('assignee', nowOf(t, 'assignee')));
+          }
+        }
+        if (Object.keys(it.body).length) out.push(it);
+      });
+    });
+    return out;
+  }
+  /* 배정하기는 담당자가, 편집 넘기기는 편집자가 있어야 저장한다 */
+  function whoNeed() {
+    if (!who.start) return '';
+    var f = who.step === 'edit' ? 'editor' : 'assignee';
+    var typed = who.v[f === 'editor' ? 'editor' : who.step];
+    var empty = whoTasks(who.step).some(function (t) { var v = typed === undefined ? nowOf(t, f) : typed; return !v || v === 'n:' || v === 'n:미배정'; });
+    return empty ? (f === 'editor' ? '편집자를 적어 주세요' : '담당자를 골라 주세요') : '';
+  }
+  /* 고를 수 있는 사람: 노션에 초대된 사람(게스트 포함) 먼저, 그다음 이름만 적어 온 사람. 같은 이름은 한 번만 */
+  function whoGroups() {
+    var people = (state.people || []).filter(function (x) { return x.name; }).map(function (x) { return ['p:' + x.id, x.name]; });
+    var seen = {};
+    people.forEach(function (o) { seen[o[0]] = seen[o[1]] = true; });
+    var names = WHO_BASE.slice(1).filter(function (n) { return !seen[n]; });
+    state.tasks.forEach(function (t) {
+      var v = nowOf(t, 'assignee');
+      if (seen[v] || !t.assignee) return;
+      seen[v] = true;
+      if (v.slice(0, 2) === 'p:') people.push([v, t.assignee]);
+      else if (t.assignee !== '미배정' && names.indexOf(t.assignee) < 0) names.push(t.assignee);
+    });
+    return [['', [['n:미배정', '미배정']]], ['노션 사람', people], ['이름만 적기', names.map(function (n) { return ['n:' + n, n]; })]];
+  }
+  function whoOptions(v) {
+    return whoGroups().map(function (g) {
+      var html = g[1].map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
+      return g[0] && html ? '<optgroup label="' + g[0] + '">' + html + '</optgroup>' : html;
+    }).join('');
+  }
+  function renderWho() {
+    var reels = whoReels();
+    if (!reels.length) { who.busy = false; closeWho(); return; }
+    var body = $('who-form').querySelector('.sc-body');
+    var top = body ? body.scrollTop : 0;
+    var title = !who.start ? '담당자 정하기' : who.step === 'edit' ? '편집 넘기기' : STEP_SHORT[who.step] + ' 배정하기';
+    var rows = whoSteps().map(function (k) {
+      var tasks = whoTasks(k);
+      var same = shared(tasks, 'assignee');
+      var v = who.v[k] !== undefined ? who.v[k] : same;
+      var html = '';
+      if (k === 'edit') {
+        var ed = who.v.editor !== undefined ? who.v.editor : shared(tasks, 'editor');
+        html += '<label class="who-row"><span>편집자</span><input class="field-input" type="text" maxlength="30" list="who-editors" data-who-set="editor" value="' + esc(ed || '') + '" placeholder="' + (ed === null ? '편마다 달라요 · 그대로 두기' : '실제로 편집하는 사람') + '"></label>';
+      }
+      html += '<label class="who-row"><span>' + STEP_SHORT[k] + ' 담당자</span><select class="field-input" data-who-set="' + k + '">' +
+        (v === null ? '<option value="" selected>편마다 달라요 · 그대로 두기</option>' : '') +
+        whoOptions(who.neu[k] ? '' : v) +
+        '<option value="__new"' + (who.neu[k] ? ' selected' : '') + '>직접 입력…</option></select>' +
+        (who.neu[k] ? '<input class="field-input" type="text" maxlength="30" data-who-new="' + k + '" aria-label="' + STEP_SHORT[k] + ' 담당자 이름" placeholder="이름을 적어 주세요" value="' + esc((who.v[k] || '').slice(2)) + '">' : '') + '</label>';
+      return html;
+    }).join('');
+    var editors = [];
+    state.tasks.forEach(function (t) { if (t.editor && editors.indexOf(t.editor) < 0) editors.push(t.editor); });
+    var many = reels.length > 1;
+    $('who-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="who-title" tabindex="-1" style="outline:0">' + title + '</h2><p class="sheet-sub">' + esc(reels[0].home.title + ' · ' + reelNames(reels)) + '</p></div>' +
+      '<button class="icon-btn" type="button" data-who-close aria-label="닫기">✕</button></div>' +
+      '<div class="sc-body"><section class="sc-sec">' + (rows || '<p class="sc-note">바꿀 단계가 없어요. 릴스를 골라 주세요.</p>') +
+      ((state.people || []).some(function (x) { return !x.name; }) ? '<p class="sc-note bad">노션 사람의 이름을 읽지 못했어요. 노션 통합 설정에서 ‘사용자 정보 읽기’를 켜 주세요.</p>' : '') + '<datalist id="who-editors">' + editors.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('') + '</datalist></section>' +
+      '<section class="sc-sec">' + (many ? '<div class="sc-top"><h3>바꿀 릴스</h3></div>' : '') + '<ul class="sc-picks" style="margin-top:0">' + reels.map(function (r) {
+        var name = '<span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + '</span>';
+        return '<li>' + (many ? '<label><input type="checkbox" data-who-reel="' + esc(r.id) + '"' + (who.off[r.id] ? '' : ' checked') + '>' + name + '</label>' : name + ' ' + notionLink((r.steps[who.step] || {}).notion_url || r.url, '노션 열기') + ' ' + folderLink(r)) + '</li>';
+      }).join('') + '</ul></section></div>' +
+      '<div class="sc-foot"><p id="who-msg" role="status"></p><div class="sheet-actions"><button class="btn" type="button" data-who-close>취소</button><button class="btn primary wide" type="submit" id="who-save"></button></div></div>';
+    $('who-form').querySelector('.sc-body').scrollTop = top;
+    refreshWho();
+  }
+  /* 입력 중에는 칸을 다시 그리지 않고 안내와 저장 버튼만 고친다 */
+  function refreshWho() {
+    var n = whoItems().length;
+    var need = whoNeed();
+    var btn = $('who-save');
+    btn.disabled = who.busy || !n || !!need;
+    btn.textContent = who.busy ? '저장 중…' : need || (n ? n + '건 노션에 저장' : '바꿀 사람을 골라 주세요');
+    $('who-form').querySelectorAll('input, select, [data-who-close]').forEach(function (x) { x.disabled = who.busy; });
+    $('who-msg').textContent = who.msg || (who.start ? '저장하면 ' + STEP_SHORT[who.step] + ' 상태가 ‘진행 중’으로 바뀌어요.' : '바꾼 단계만 저장돼요. 완료된 단계는 그대로 둬요.');
+    $('who-msg').className = who.bad ? 'bad' : '';
+  }
+  function onWhoInput(e) {
+    if (!who || who.busy) return;
+    var el = e.target;
+    var k = el.getAttribute('data-who-set') || el.getAttribute('data-who-new');
+    var reel = el.getAttribute('data-who-reel');
+    who.msg = '';
+    who.bad = false;
+    if (reel) {
+      who.off[reel] = !el.checked;
+      renderWho();
+      focusBy('data-who-reel', reel, $('who-form'));
+    } else if (k && el.tagName === 'SELECT') {
+      var was = !!who.neu[k];
+      who.neu[k] = el.value === '__new';
+      if (who.neu[k] || !el.value) delete who.v[k];
+      else who.v[k] = el.value;
+      if (was === who.neu[k]) { refreshWho(); return; }
+      renderWho();
+      focusBy(who.neu[k] ? 'data-who-new' : 'data-who-set', k, $('who-form'));
+    } else if (k) {
+      var text = el.value.trim();
+      // 편마다 다른 편집자를 두었는데 칸을 비워 두면 바꾸지 않는다
+      if (!text && (k !== 'editor' || shared(whoTasks('edit'), 'editor') === null)) delete who.v[k];
+      else who.v[k] = k === 'editor' ? text : 'n:' + text;
+      refreshWho();
+    }
+  }
+  async function patchPeople(id, body) {
+    var res = await fetch('/api/tasks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ id: id }, body)) });
+    var j = await safeJson(res);
+    if (!res.ok || !j || j.ok === false) throw new Error((j && j.error) || '저장하지 못했어요 (HTTP ' + res.status + ').');
+  }
+  async function saveWho(e) {
+    e.preventDefault();
+    if (!who || who.busy || whoNeed()) return;
+    var items = whoItems();
+    if (!items.length) return;
+    var queue = items.slice();
+    var saved = [];
+    var error = '';
+    who.busy = true;
+    who.msg = '저장하는 동안 창을 닫지 말아 주세요.';
+    refreshWho();
+    async function work() {
+      var it;
+      while ((it = queue.shift())) {
+        try {
+          await patchPeople(it.id, it.body);
+          saved.push(it);
+          var t = taskById(it.id);
+          if (t && it.body.assignee !== undefined) { t.assignee = it.body.assignee; t.assignee_ids = it.body.people; }
+          if (t && it.body.editor !== undefined) t.editor = it.body.editor;
+          if (t && it.body.start) t.status = '진행 중';
+        } catch (err) { error = err.message; }
+      }
+    }
+    await Promise.all([work(), work()]);
+    who.busy = false;
+    render();
+    if (error) {
+      who.msg = (saved.length ? saved.length + '건은 저장했어요. ' : '') + error + ' 다시 누르면 남은 것만 저장해요.';
+      who.bad = true;
+      renderWho();
+      return;
+    }
+    var text = !who.start ? '담당자 ' + saved.length + '건을 저장했어요.' : who.step === 'edit' ? '편집을 넘겼어요. 편집 ‘진행 중’으로 저장했어요.' : STEP_SHORT[who.step] + ' 담당자를 정하고 ‘진행 중’으로 저장했어요.';
+    closeWho();
+    toast(text, false, function () { undoWho(saved); });
+  }
+  async function undoWho(list) {
+    var bad = '';
+    toast('되돌리고 있어요…');
+    for (var i = 0; i < list.length; i += 1) {
+      try {
+        await patchPeople(list[i].id, list[i].old);
+        if (list[i].body.start) await patchStatus(list[i].id, list[i].status);
+      } catch (err) { bad = err.message; }
+    }
+    await loadState({ silent: true });
+    toast(bad ? '되돌리지 못한 것이 있어요: ' + bad : '되돌렸어요.', !!bad);
   }
   function finishBy(e) {
     var el = e.target.closest('[data-finish]');
@@ -2740,7 +3001,7 @@
       function link(to, text, cls) { return to ? '<a class="btn small' + cls + '" data-out href="' + esc(safeUrl(to)) + '" target="_blank" rel="noopener noreferrer">' + text + ' ↗</a>' : ''; }
       return '<li style="grid-template-columns:1fr"><span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + '</span>' +
         (x.shoot ? '<div class="found"><div><b>드라이브 촬영본 후보</b>' + fileList(x.shoot) + '</div></div>' + (x.shoot.why ? '<p class="sc-warn ck-warn" style="margin:0">' + esc(x.shoot.why) + '</p>' : '') : '') +
-        '<div class="sc-links">' + link(none && x.folder && x.folder.url, '드라이브 폴더 열기', ' primary') + link(url, '편집 넘기기', none ? '' : ' primary') + '</div></li>';
+        '<div class="sc-links">' + link(none && x.folder && x.folder.url, '드라이브 폴더 열기', ' primary') + (r.steps.edit ? '<button type="button" class="btn small' + (none ? '' : ' primary') + '"' + whoAttr([r], 'edit', true) + '>편집 넘기기</button>' : link(url, '노션 열기', '')) + '</div></li>';
     }).join('') + '</ul></section>' + (none ? '<p class="sc-note">촬영본을 다른 곳으로 전달했다면 바로 편집을 넘겨도 돼요.</p>' : '');
   }
 
@@ -2876,6 +3137,7 @@
     var el = e.target.closest('button');
     if (!el) return;
     if (el.hasAttribute('data-sc-close')) { closeSched(); return; }
+    if (el.hasAttribute('data-who')) { closeSched(); openWho(el); return; }
     var g = schedRounds().filter(function (x) { return x.id === sched.cur; })[0];
     if (!g) return;
     if (el.hasAttribute('data-day-kind')) {
@@ -3126,7 +3388,7 @@
     var g = m.rounds.filter(function (x) { return x.id === el.getAttribute('data-ext-round'); })[0];
     if (!g) return;
     var view = el.getAttribute('data-ext');
-    ext = { g: g, view: view, who: {}, count: g.reels.length, at: 'script', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null };
+    ext = { g: g, view: view, who: {}, people: {}, count: g.reels.length, at: 'script', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null };
     if (view === 'run') {
       ext.start = g.start; ext.end = g.end; ext.title = g.title;
       ext.jobs = { reels: 'ok', folders: unfinished(g).indexOf('드라이브 폴더') >= 0 ? '' : 'ok', calendar: unfinished(g).indexOf('구글 캘린더') >= 0 ? '' : 'ok' };
@@ -3138,6 +3400,7 @@
         // 담당자는 직전 회차의 마지막 릴스를 이어받는다
         var r = g.reels.slice().sort(function (a, b) { return b.no - a.no; }).filter(function (x) { return x.steps[st.key]; })[0];
         ext.who[st.key] = r ? r.steps[st.key].assignee : '';
+        ext.people[st.key] = (r && r.steps[st.key].assignee_ids) || [];
       });
       setExtStart(next.start);
     }
@@ -3325,7 +3588,7 @@
       renderExt();
       return ext.jobs[k] === 'ok';
     }
-    var made = await job('reels', { end: ext.end, script: ext.script, shoot: ext.shoot, time: ext.time, uploads: ext.uploads, who: ext.who });
+    var made = await job('reels', { end: ext.end, script: ext.script, shoot: ext.shoot, time: ext.time, uploads: ext.uploads, who: ext.who, people: ext.people });
     var both = made ? await Promise.all([job('folders'), job('calendar')]) : [false];
     await loadState({ silent: true });
     var all = made && both[0] && both[1];
@@ -3559,6 +3822,7 @@
     var due = $('qa-due').value;
     if (!parseYmd(due)) { toast('마감일을 선택해 주세요.', true); toggleQuickCal(true); return; }
     var who = ($('qa-who').value || '').trim() || '미배정';
+    var person = (state.people || []).filter(function (x) { return x.name && x.name === who; })[0];
     var cidVal = $('qa-client').value;
     var cid = cidVal === 'common' ? '' : cidVal;
     var cl = null;
@@ -3574,7 +3838,7 @@
       var res = await fetch('/api/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title, due: due, assignee: who, client_id: cid, client_name: cl ? cl.name : '' })
+        body: JSON.stringify({ title: title, due: due, assignee: who, people: person ? [person.id] : [], client_id: cid, client_name: cl ? cl.name : '' })
       });
       var j = await safeJson(res);
       if (!res.ok || !j || j.ok === false) {
@@ -3704,6 +3968,8 @@
       }
       var pick = e.target.closest('[data-sched]');
       if (pick) { openSched(pick); return; }
+      var man = e.target.closest('[data-who]');
+      if (man) { openWho(man); return; }
       var ex = e.target.closest('[data-ext]');
       if (ex) { openExt(ex); return; }
       var chip = e.target.closest('[data-reel-state]');
@@ -3750,6 +4016,8 @@
       if (ex) { openExt(ex); return; }
       var pick = e.target.closest('[data-sched]');
       if (pick) { openSched(pick); return; }
+      var man = e.target.closest('[data-who]');
+      if (man) { openWho(man); return; }
       if (finishBy(e) || e.target.closest('a')) return;
       var li = e.target.closest('[data-go]');
       if (li) goRound(li.getAttribute('data-go'), li.getAttribute('data-go-reels').split('\n'));
@@ -3774,6 +4042,13 @@
     $('sched-modal').addEventListener('click', function (e) {
       if (e.target === $('sched-modal') && !schedItems().length) closeSched();
     });
+
+    // 담당자 창
+    $('who-form').addEventListener('click', function (e) { if (e.target.closest('[data-who-close]')) closeWho(); });
+    $('who-form').addEventListener('input', onWhoInput);
+    $('who-form').addEventListener('change', onWhoInput);
+    $('who-form').addEventListener('submit', saveWho);
+    $('who-modal').addEventListener('click', function (e) { if (e.target === $('who-modal') && !whoItems().length) closeWho(); });
 
     // 연장 확인 · 다음 달 등록 창
     $('ext-form').addEventListener('click', onExtClick);
@@ -3837,6 +4112,7 @@
       if (!$('confirm-modal').hidden) { closeArchiveConfirm(); return; }
       if (!$('client-modal').hidden) { closeClientModal(); return; }
       if (link) { closeLink(); return; }
+      if (who) { if (!Object.keys(who.v).length) closeWho(); return; }
       if (ext) { if (ext.view !== 'form') closeExt(); return; }
       if (sched && !schedItems().length) closeSched();
     });
