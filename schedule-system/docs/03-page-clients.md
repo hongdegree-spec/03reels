@@ -1,5 +1,6 @@
 # 03. `대표님` 탭: 계약과 전체 회차
 
+> **드라이브·캘린더 자동 연동은 보류다([06](./06-google-on-hold.md)).** 아래에 남은 관련 설명과 버튼은 이전 아티팩트 기준이며, 현재 작동은 [00 문서 5절](./00-service-blueprint.md)을 따른다.
 > 문서 상태: **2026-12-25 기준 확정본**
 > **웹앱의 화면·버튼·연결은 [00 최종본](./00-service-blueprint.md)을 먼저 따른다.** 이 문서에는 이전 아티팩트 화면 설명이 섞여 있다.
 > 관련 문서: [README](../README.md) · [01 정보구조](./01-information-architecture.md) · [02 할 일](./02-page-todo-urgent.md) · [04 모달·플로우](./04-modals-and-flows.md) · [05 동기화·데이터](./05-sync-and-data-rules.md)

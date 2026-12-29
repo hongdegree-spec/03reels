@@ -4,6 +4,8 @@
   'use strict';
   if (!/[?&]demo=1(&|$)/.test(location.search) && !/\/preview(\.html)?$/.test(location.pathname)) return;
 
+  // 구글 연결은 보류 중이라 기본은 꺼 둔다. 주소에 google=1을 붙이면 연결한 뒤의 화면을 볼 수 있다
+  var google = /[?&]google=1(&|$)/.test(location.search);
   var STEPS = [['script', '원고작성', '한별작가'], ['shoot', '촬영', '경은PD'], ['edit', '편집디렉팅', '경은PD'], ['upload', '업로드', 'sonsuu']];
   var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function off(n, from) { return new Date(Date.parse((from || today) + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
@@ -49,7 +51,7 @@
     { topic: '여드름 관리 순서', upload: off(4), files: { name: '05여드름관리', shoot: found('s1', ['IMG_2101.MOV', 'IMG_2102.MOV']) } },
     { topic: '자외선 차단제 고르기', upload: off(6), files: { name: '06자외선차단제' } },
     { topic: '각질 관리 방법', upload: off(9), files: { name: '17각질관리', maybe: true, shoot: found('s3', ['IMG_2130.MOV'], false) } },
-    { topic: '건조한 피부 관리', upload: off(3), editor: '편집자1', edit: '진행 중', files: { name: '08건조한피부', shoot: found('s4', ['IMG_2140.MOV']), edit: found('e4', ['건조한피부_1차.mp4']) } }
+    { topic: '건조한 피부 관리', upload: off(3), editor: '편집자1', edit: google ? '진행 중' : '검토 요청', files: { name: '08건조한피부', shoot: found('s4', ['IMG_2140.MOV']), edit: found('e4', ['건조한피부_1차.mp4']) } }
   ].forEach(function (o, n) {
     reel('c', 5 + n, { round: '1회차', start: off(-12), end: off(18), topic: o.topic, script: off(-9), shoot: off(-4), upload: o.upload, editor: o.editor, files: o.files, st: { script: OK, shoot: OK, edit: o.edit } });
   });
@@ -58,6 +60,9 @@
   reel('d', 1, { round: '1회차', start: off(-9), end: off(21), topic: '스트레칭 순서', script: off(-5), shoot: off(-1), upload: off(7), st: { script: OK } });
   reel('d', 2, { round: '1회차', start: off(-9), end: off(21), topic: '바른 자세 만들기', script: off(-8), shoot: off(-7), upload: today, editor: '편집자1', st: { script: OK, shoot: OK, edit: OK } });
   reel('d', 3, { round: '1회차', start: off(-9), end: off(21), topic: '목 풀기', script: off(-2), shoot: off(1), upload: off(10), st: { script: OK } });
+  // 피드백하고 2일이 지났는데 수정본이 없는 릴스
+  reel('d', 4, { round: '1회차', start: off(-9), end: off(21), topic: '어깨 풀기', script: off(-8), shoot: off(-7), upload: off(12), editor: '편집자1', st: { script: OK, shoot: OK, edit: '수정 중' }, files: { name: '04어깨풀기', shoot: found('s5', ['IMG_2150.MOV']), edit: found('e5', ['어깨풀기_1차.mp4']) } });
+  tasks.forEach(function (t) { if (t.id === 'd-r4-edit') { t.feedback_at = off(-2); t.edit_seen = ['e5어깨풀기_1차.mp4']; } });
   // 대표님E: 날짜를 아직 정하지 않은 새 회차
   client('e', '대표님E');
   for (i = 1; i <= 4; i += 1) reel('e', i, { round: '1회차', start: off(-2), end: off(28), topic: '' });
@@ -116,6 +121,8 @@
   }
   function answer(path, method, b, query) {
     if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, people: [{ id: 'demo-guest-1', name: '게스트1 (예시)' }, { id: 'demo-guest-2', name: '게스트2 (예시)' }], fetched_at: new Date().toISOString() };
+    if (!google && path === '/api/drive') return { ok: true, configured: false, reels: [] };
+    if (!google && path === '/api/check') return { ok: true, configured: false, changed: { edit: 0, date: 0 }, errors: [], asks: [] };
     if (path === '/api/drive') return { ok: true, configured: true, reels: driveState(), missing: [] };
     if (path === '/api/check') {
       return { ok: true, configured: true, changed: { edit: 0, date: 0 }, errors: [], asks: asks.filter(function (a) { return !a.tasks.some(function (id) { return byId(id).due.slice(0, 10) === a.date; }); }) };
@@ -136,7 +143,7 @@
         if (b.assignee !== undefined) { t.assignee = b.assignee; t.assignee_ids = b.people || []; }
         if (b.editor !== undefined) t.editor = b.editor;
         if (b.start && t.status === '대기') t.status = '진행 중';
-      } else if (b.status) { t.status = b.status; if (b.seen) t.edit_seen = b.seen; }
+      } else if (b.status) { t.status = b.status; if (b.seen) t.edit_seen = b.seen; if (b.status === '수정 중') t.feedback_at = today; }
       else {
         t.due = b.time ? b.due + 'T' + b.time + ':00+09:00' : b.due;
         if (t.step === 'upload' && byId(t.parent_id)) byId(t.parent_id).due = b.due;
