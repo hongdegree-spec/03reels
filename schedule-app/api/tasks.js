@@ -2,12 +2,22 @@
 
 /**
  * /api/tasks
+ * - GET  (?candidates=1&client_id=…): '+ 기존 노션 연결' 목록 — 이 대표님에게 연결된 기존 업무DB 행 + 현재 화면 연결 여부
  * - POST: 단건 할 일을 실제 노션 업무DB에 생성한다.
  *         일정 규칙에 [웹앱등록] 마커, 일정 생성 키에 manual:... 키를 남긴다.
  * - PATCH: 작업 상태를 즉시 업데이트한다. ([웹앱등록] 마커가 있는 업무 행만)
+ *          body.connect 가 있으면 기존 노션 행의 월분·단계·기한 연결을 저장한다(기존 스키마 속성만 사용, 본문 무손상).
  */
 
 const N = require('./_notion');
+
+async function handleGet(req, res) {
+  const q = req.query || {};
+  const clientId = String(q.client_id == null ? '' : q.client_id).trim();
+  if (!clientId) return N.send(res, 400, { ok: false, error: 'client_id가 필요해요.' });
+  const out = await N.listConnectCandidates(clientId);
+  return N.send(res, 200, out);
+}
 
 async function handlePost(req, res) {
   const body = N.readJson(req);
@@ -87,8 +97,15 @@ async function handlePost(req, res) {
 async function handlePatch(req, res) {
   const body = N.readJson(req);
   const id = String(body.id == null ? '' : body.id).trim();
-  const status = String(body.status == null ? '' : body.status).trim();
   if (!id) return N.send(res, 400, { ok: false, error: '업데이트할 할 일 ID가 없어요.' });
+
+  // 기존 노션 행을 월분·단계·기한에 연결/변경하는 명시적 경로 (작업 상태는 바꾸지 않는다)
+  if (body && body.connect && typeof body.connect === 'object') {
+    const out = await N.applyTaskConnection(id, body.connect);
+    return N.send(res, 200, out);
+  }
+
+  const status = String(body.status == null ? '' : body.status).trim();
   if (N.STATUSES.indexOf(status) === -1) {
     return N.send(res, 400, { ok: false, error: '작업 상태는 대기·진행 중·검토 요청·수정 중·완료 중 하나여야 해요.' });
   }
@@ -119,10 +136,11 @@ async function handlePatch(req, res) {
 module.exports = async function handler(req, res) {
   const method = (req.method || 'GET').toUpperCase();
   try {
+    if (method === 'GET') return await handleGet(req, res);
     if (method === 'POST') return await handlePost(req, res);
     if (method === 'PATCH') return await handlePatch(req, res);
-    res.setHeader('Allow', 'POST, PATCH');
-    return N.send(res, 405, { ok: false, error: 'POST·PATCH 요청만 지원해요.' });
+    res.setHeader('Allow', 'GET, POST, PATCH');
+    return N.send(res, 405, { ok: false, error: 'GET·POST·PATCH 요청만 지원해요.' });
   } catch (err) {
     const mapped = N.errorPayload(err);
     return N.send(res, mapped.status, mapped.payload);

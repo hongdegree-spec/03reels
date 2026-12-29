@@ -567,6 +567,25 @@
   .toast-undo { border: 0; background: rgba(255, 255, 255, .18); color: #fff; font-weight: 800; font-size: 12px; border-radius: 8px; padding: 5px 9px; cursor: pointer; flex-shrink: 0; }
   .toast-undo:hover { background: rgba(255, 255, 255, .28); }
 
+  /* ── 기존 노션 연결(월분·단계·기한) ───────── */
+  .task-conn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; padding-top: 8px; border-top: 1px dashed var(--line); }
+  .conn-field { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); font-weight: 700; }
+  .conn-input { height: 30px !important; padding: 0 7px !important; font-size: 11.5px !important; border-radius: 8px; max-width: 150px; }
+  .conn-field input.conn-input { width: 122px; }
+  .conn-save { height: 30px !important; padding: 0 10px !important; font-size: 11.5px !important; border-radius: 8px; }
+  .connect-section-label { font-size: 12px; font-weight: 800; color: var(--text-2); margin: 4px 0 6px; display: flex; align-items: center; gap: 6px; }
+  .connect-cand { border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; background: var(--surface); }
+  .connect-cand + .connect-cand { margin-top: 7px; }
+  .connect-cand.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+  .connect-cand-title { font-size: 13px; font-weight: 700; line-height: 1.35; }
+  .connect-cand-meta { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.45; word-break: break-all; }
+  .connect-form { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+  .connect-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .connect-form .field-input { height: 38px; font-size: 12.5px; }
+  .connect-list { max-height: 34vh; overflow-y: auto; padding-right: 2px; }
+  .connect-note { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+  .connect-sheet { max-width: 560px; }
+
   /* ── 반응형 ──────────────────────────── */
   @media (min-width: 640px) {
     .backdrop { align-items: center; padding: 24px; }
@@ -666,7 +685,10 @@
             <h2 class="urgent-title" id="allclients-title">대표별 전체 정리</h2>
             <span class="urgent-count" id="allclients-count">0곳</span>
           </div>
-          <span class="urgent-order">대표님 · 월별 카드 분리 · 우선순위 순 · 진행률 · 바로 처리</span>
+          <div class="urgent-head-left">
+            <span class="urgent-order">대표님 · 월별 카드 분리 · 우선순위 순 · 진행률 · 바로 처리</span>
+            <button class="btn small ghost" id="btn-connect-existing" type="button">+ 기존 노션 연결</button>
+          </div>
         </div>
         <div class="allclients-list" id="allclients-list"></div>
       </section>
@@ -674,10 +696,14 @@
       <div id="tasks-rest">
       <div class="urgent-head" style="margin-top:18px">
         <div class="urgent-head-left">
-          <h2 class="urgent-title" style="font-size:15px">그 밖의 할 일 · 빠른 추가</h2>
+          <h2 class="urgent-title" style="font-size:15px">그 밖의 할 일 · 빠른 추가 <span class="urgent-count" id="tasks-rest-count">0건</span></h2>
         </div>
-        <span class="urgent-order">단건 추가 · 단계 필터 · 상태 순환</span>
+        <div class="urgent-head-left">
+          <span class="urgent-order">단건 추가 · 단계 필터 · 월분·단계 연결</span>
+          <button class="btn small ghost" id="btn-toggle-rest" type="button" aria-expanded="false" aria-controls="tasks-rest-body">펼치기 +</button>
+        </div>
       </div>
+      <div id="tasks-rest-body" hidden>
       <form class="card quick-add" id="quick-form" autocomplete="off">
         <div class="qa-row">
           <input class="field-input qa-title" id="qa-title" type="text" maxlength="120" placeholder="단건 할 일 빠르게 추가 (예: 최태영 썸네일 수정)" aria-label="할 일 제목" required>
@@ -724,6 +750,7 @@
       </div>
 
       <div class="list" id="task-list"></div>
+      </div>
       </div>
     </div>
   </section>
@@ -825,6 +852,20 @@
   </form>
 </div>
 
+<!-- ═══════════ 기존 노션 항목 연결 모달 ═══════════ -->
+<div class="backdrop" id="connect-modal" hidden>
+  <div class="sheet connect-sheet" role="dialog" aria-modal="true" aria-labelledby="connect-title">
+    <div class="sheet-head">
+      <div>
+        <h2 class="sheet-title" id="connect-title">기존 노션 항목 연결</h2>
+        <p class="sheet-sub">웹앱에서 새로 만들지 않은 기존 노션 업무DB 행을 골라 월분·단계·기한을 연결해요. 저장하면 기존 속성(일정 생성 키·계약 회차·마감일·콘텐츠)만 바뀌고 본문은 그대로예요.</p>
+      </div>
+      <button class="icon-btn" id="btn-connect-close" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div id="connect-body"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -864,6 +905,8 @@
   var detailActionCache = [];
   var detailClientId = '';
   var actionCtx = { onConfirm: null };
+  var restOpen = false;
+  var connectCtx = { clientId: '', clientName: '', candidates: [], selectedId: '', loading: false, error: '' };
 
   function $(id) { return document.getElementById(id); }
   function esc(v) {
@@ -935,6 +978,11 @@
     if (!dt) return '—';
     return (dt.getUTCMonth() + 1) + '/' + dt.getUTCDate();
   }
+  function mdPad(ymd) {
+    var dt = parseYmd(ymd);
+    if (!dt) return '—';
+    return String(dt.getUTCMonth() + 1).padStart(2, '0') + '/' + String(dt.getUTCDate()).padStart(2, '0');
+  }
   function fullDate(ymd) {
     var dt = parseYmd(ymd);
     if (!dt) return '—';
@@ -968,6 +1016,19 @@
   function ymdOffset(n) {
     var t = parseYmd(todayKstYmd());
     return t ? toYmd(addDays(t, n)) : '';
+  }
+  /* 진행 기간은 무조건 1개월 고정: 시작일 + 1개월 − 1일 (11/20 → 12/19, 12/20 → 01/19) */
+  function addOneMonthMinusDay(ymd) {
+    var d = parseYmd(ymd);
+    if (!d) return '';
+    var next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()));
+    next.setUTCDate(next.getUTCDate() - 1);
+    return toYmd(next);
+  }
+  function periodRange(start, end) {
+    var s = parseYmd(start) ? start : '';
+    var e = parseYmd(end) ? end : (s ? addOneMonthMinusDay(s) : '');
+    return { start: s, end: e };
   }
 
   /* ─────────────────────────────────────────────
@@ -1047,6 +1108,9 @@
         assignee: t.assignee || '', notion_url: t.notion_url || ''
       };
       if (t.topic) reel.topic = String(t.topic);
+      if (t.round_start && !reel.round_start) reel.round_start = String(t.round_start);
+      if (t.round_end && !reel.round_end) reel.round_end = String(t.round_end);
+      if (t.reel_round && !reel.round_label) reel.round_label = String(t.reel_round);
       if (t.insight_done === true) reel.insight_done = true;
       if (t.shoot_uploaded === true) reel.shoot_uploaded = true;
       if (t.feedback_pending === true) reel.feedback_pending = true;
@@ -1075,7 +1139,8 @@
     var start = (cl && cl.contract_start) || (m ? m[1] : '');
     var end = (m ? m[2] : '');
     if (cl && cl.contract_end && parseYmd(cl.contract_end)) end = cl.contract_end;
-    return { start: parseYmd(start) ? start : '', end: parseYmd(end) ? end : '' };
+    var rng = periodRange(start, end);
+    return { start: rng.start, end: rng.end };
   }
 
   function evaluateUrgent(stateObj, today) {
@@ -1416,7 +1481,7 @@
         if (!monthMap[k]) {
           monthMap[k] = {
             ym: ym || '', label: ym ? ymLabel(ym) : '기타', sortKey: ym || '9999-99',
-            reels: [], manual: [],
+            reels: [], manual: [], periodStart: '', periodEnd: '',
             stages: {
               script: { done: 0, total: 0 }, shoot: { done: 0, total: 0 },
               edit: { done: 0, total: 0 }, upload: { done: 0, total: 0 }
@@ -1434,7 +1499,14 @@
           }).filter(Boolean).sort();
           if (dues.length) ym = String(dues[0]).slice(0, 7);
         }
-        ensureMonth(ym).reels.push(r);
+        var rm = ensureMonth(ym);
+        if (!rm.periodStart && r.round_start) rm.periodStart = r.round_start;
+        if (!rm.periodEnd && r.round_end) rm.periodEnd = r.round_end;
+        if (!rm.periodStart && !rm.periodEnd && /^\d{4}-\d{2}$/.test(ym)) {
+          rm.periodStart = ym + '-20';
+          rm.periodEnd = addOneMonthMinusDay(rm.periodStart);
+        }
+        rm.reels.push(r);
       });
       ownManual.forEach(function (t) {
         var due = String(t.due || '');
@@ -1448,7 +1520,7 @@
       });
       if (!rounds.length) {
         rounds.push({
-          ym: '', label: '회차 없음', sortKey: '9999-99', reels: [], manual: [],
+          ym: '', label: '회차 없음', sortKey: '9999-99', reels: [], manual: [], periodStart: '', periodEnd: '',
           stages: {
             script: { done: 0, total: 0 }, shoot: { done: 0, total: 0 },
             edit: { done: 0, total: 0 }, upload: { done: 0, total: 0 }
@@ -1675,8 +1747,10 @@
       var metaParts = [];
       if (cl.monthly_count) metaParts.push('월 ' + cl.monthly_count + '편');
       if (cl.cadence_label) metaParts.push(cl.cadence_label);
-      if (contract.start || contract.end) {
-        metaParts.push('계약 ' + (contract.start ? mdDate(contract.start) : '—') + ' ~ ' + (contract.end ? mdDate(contract.end) : '진행 중'));
+      var pStart = rd.periodStart || contract.start;
+      var pEnd = rd.periodEnd || contract.end || (pStart ? addOneMonthMinusDay(pStart) : '');
+      if (pStart || pEnd) {
+        metaParts.push('계약 ' + (pStart ? mdPad(pStart) : '—') + ' ~ ' + (pEnd ? mdPad(pEnd) : '—'));
       }
 
       var roundsHtml = roundBlockHtml(rd, model.urgentByReel, allActionCache, { bare: true, stageCounts: true });
@@ -1996,12 +2070,77 @@
     box.innerHTML = html;
   }
 
+  function connectMonthList() {
+    var set = {};
+    var out = [];
+    function add(ym) {
+      if (/^\d{4}-\d{2}$/.test(String(ym || '')) && !set[ym]) { set[ym] = true; out.push(ym); }
+    }
+    var mdl = buildAllClientsModel(todayKstYmd(), false);
+    mdl.models.forEach(function (m) {
+      m.rounds.forEach(function (rd) { add(rd.ym || ''); });
+    });
+    var t = parseYmd(todayKstYmd());
+    if (t) {
+      for (var i = -1; i <= 3; i += 1) {
+        add(toYmd(new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + i, 1))).slice(0, 7));
+      }
+    }
+    out.sort();
+    return out;
+  }
+  function connectMonthLabel(ym) {
+    return Number(String(ym).slice(5, 7)) + '월분 (' + ym + ')';
+  }
+  function connectMonthOptions(selected, list) {
+    var arr = list || connectMonthList();
+    var html = '<option value="">미정</option>';
+    arr.forEach(function (ym) {
+      html += '<option value="' + esc(ym) + '"' + (ym === selected ? ' selected' : '') + '>' + esc(connectMonthLabel(ym)) + '</option>';
+    });
+    if (selected && arr.indexOf(selected) === -1 && /^\d{4}-\d{2}$/.test(selected)) {
+      html += '<option value="' + esc(selected) + '" selected>' + esc(connectMonthLabel(selected)) + '</option>';
+    }
+    return html;
+  }
+  function connectStepOptions(selected) {
+    var opts = [['script', '원고'], ['shoot', '촬영'], ['edit', '편집'], ['upload', '업로드'], ['', '기타']];
+    return opts.map(function (o) {
+      return '<option value="' + o[0] + '"' + (o[0] === selected ? ' selected' : '') + '>' + o[1] + '</option>';
+    }).join('');
+  }
+  function parseCyclePartsLocal(key) {
+    var p = String(key || '').split(':');
+    if (p.length < 5 || p[0] !== 'cycle') return null;
+    var st = p[p.length - 1];
+    if (st === 'writing') st = 'script';
+    else if (st === 'filming') st = 'shoot';
+    else if (st === 'editing') st = 'edit';
+    return {
+      ym: /^\d{4}-\d{2}$/.test(p[2] || '') ? p[2] : '',
+      no: p[3] || '',
+      step: (st === 'script' || st === 'shoot' || st === 'edit' || st === 'upload') ? st : ''
+    };
+  }
+
   function renderTasks() {
     var isEmpty = state.clients.length === 0 && state.tasks.length === 0;
     $('tasks-empty').hidden = !isEmpty || !loadedOnce;
     $('tasks-main').hidden = isEmpty || !loadedOnce;
     var rest = $('tasks-rest');
     if (rest) rest.hidden = false;
+    var restBody = $('tasks-rest-body');
+    if (restBody) restBody.hidden = !restOpen;
+    var tgl = $('btn-toggle-rest');
+    if (tgl) {
+      tgl.textContent = restOpen ? '접기 -' : '펼치기 +';
+      tgl.setAttribute('aria-expanded', restOpen ? 'true' : 'false');
+    }
+    var rcount = $('tasks-rest-count');
+    if (rcount) {
+      rcount.textContent = state.tasks.length + '건';
+      rcount.classList.toggle('zero', state.tasks.length === 0);
+    }
     renderUrgent();
     renderAllClients();
     if (isEmpty) return;
@@ -2026,6 +2165,7 @@
       return;
     }
 
+    var mOpts = connectMonthList();
     box.innerHTML = list.map(function (t) {
       var done = t.status === '완료';
       var stepShort = STEP_SHORT[t.step] || '기타';
@@ -2038,6 +2178,18 @@
       var linkHtml = t.notion_url
         ? '<a class="notion-link" href="' + esc(safeUrl(t.notion_url)) + '" target="_blank" rel="noopener noreferrer">노션에서 열기 ↗</a>'
         : '';
+      var connHtml = '';
+      if (!demoMode) {
+        var cp = parseCyclePartsLocal(t.gen_key);
+        var curYm = cp ? cp.ym : '';
+        var curStep = cp ? cp.step : ((t.step === 'script' || t.step === 'shoot' || t.step === 'edit' || t.step === 'upload') ? t.step : '');
+        connHtml = '<div class="task-conn" data-conn-row="' + esc(t.id) + '">' +
+          '<label class="conn-field"><span>월분</span><select class="field-input conn-input" data-conn-month aria-label="월분">' + connectMonthOptions(curYm, mOpts) + '</select></label>' +
+          '<label class="conn-field"><span>단계</span><select class="field-input conn-input" data-conn-step aria-label="단계">' + connectStepOptions(curStep) + '</select></label>' +
+          '<label class="conn-field"><span>기한</span><input class="field-input conn-input" type="date" data-conn-due value="' + esc(t.due || '') + '" aria-label="기한"></label>' +
+          '<button type="button" class="btn small ghost conn-save" data-conn-save="' + esc(t.id) + '">연결 저장</button>' +
+        '</div>';
+      }
       return '<article class="task' + (done ? ' done' : '') + '" data-task-id="' + esc(t.id) + '">' +
         '<div class="task-main">' +
           '<div class="task-tags">' +
@@ -2048,7 +2200,7 @@
           '<h3 class="task-title">' + esc(t.title) + '</h3>' +
           '<div class="task-meta">' +
             '<span>담당 ' + esc(t.assignee || '미배정') + '</span>' + linkHtml +
-          '</div>' +
+          '</div>' + connHtml +
         '</div>' +
         '<div class="task-side">' +
           '<button type="button" class="status-btn ' + statusClass(t.status) + (pending ? ' pending' : '') + '" ' +
@@ -2083,9 +2235,9 @@
     var cl = m.client;
     var c = m.contract;
     var periodTxt = (c.start || c.end)
-      ? ((c.start ? fullDate(c.start) : '—') + ' ~ ' + (c.end ? fullDate(c.end) : '진행 중'))
+      ? ((c.start ? fullDate(c.start) : '—') + ' ~ ' + (c.end ? fullDate(c.end) : '—'))
       : '계약 기간 정보 없음';
-    var endTxt = c.end ? fullDate(c.end) : (cl.check_status === '계약만료' ? '계약만료' : '진행 중');
+    var endTxt = c.end ? fullDate(c.end) : (cl.check_status === '계약만료' ? '계약만료' : '—');
     var cc = m.contractUrgent;
     if (!cc) {
       var dEnd = c.dday;
@@ -2141,7 +2293,7 @@
           '</div>' +
         '</div>' +
         '<div class="detail-grid">' +
-          '<div class="dcard"><div class="dk">계약 기간</div><div class="dv">' + esc((c.start ? mdDate(c.start) : '—') + ' ~ ' + (c.end ? mdDate(c.end) : '진행 중')) + '</div><div class="dd">' + esc(periodTxt) + '</div></div>' +
+          '<div class="dcard"><div class="dk">계약 기간</div><div class="dv">' + esc((c.start ? mdPad(c.start) : '—') + ' ~ ' + (c.end ? mdPad(c.end) : '—')) + '</div><div class="dd">' + esc(periodTxt) + '</div></div>' +
           '<div class="dcard"><div class="dk">계약 회차 진행률</div><div class="dv">' + m.stepsDone + '/' + m.stepsTotal + ' · ' + m.pct + '%</div><div class="ac-bar' + (m.pct === 100 && m.stepsTotal > 0 ? ' green' : '') + '"><i style="width:' + m.pct + '%"></i></div></div>' +
           '<div class="dcard"><div class="dk">남은 회차</div><div class="dv">' + esc(remRoundsDv) + '</div><div class="dd">' + esc(remRoundsDd) + '</div></div>' +
           '<div class="dcard"><div class="dk">만료일 · 계약 상태</div><div class="dv" style="font-size:13px">' + esc(c.badge) + '</div><div class="dd">' + esc(endTxt) + (c.dday !== null && c.dday !== undefined ? ' · ' + (c.dday < 0 ? (-c.dday) + '일 지남' : c.dday === 0 ? '오늘 만료' : 'D-' + c.dday) : '') + '</div></div>' +
@@ -2604,6 +2756,213 @@
   }
 
   /* ─────────────────────────────────────────────
+     기존 노션 항목 연결/변경 (월분·단계·기한)
+     ───────────────────────────────────────────── */
+  async function patchTaskConnect(id, connect) {
+    var res = await fetch('/api/tasks', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id, connect: connect })
+    });
+    var j = await safeJson(res);
+    if (!res.ok || !j || j.ok === false) {
+      throw new Error((j && j.error) || ('연결을 저장하지 못했어요 (HTTP ' + res.status + ').'));
+    }
+    return j;
+  }
+
+  async function saveTaskConnection(id) {
+    if (demoMode) { toast('테스트 미리보기에서는 저장되지 않아요.'); return; }
+    var row = null;
+    var rows = document.querySelectorAll('.task-conn');
+    for (var i = 0; i < rows.length; i += 1) {
+      if (rows[i].getAttribute('data-conn-row') === id) { row = rows[i]; break; }
+    }
+    if (!row) return;
+    var task = null;
+    for (var k = 0; k < state.tasks.length; k += 1) {
+      if (state.tasks[k].id === id) { task = state.tasks[k]; break; }
+    }
+    if (!task) return;
+    var month = row.querySelector('[data-conn-month]').value;
+    var step = row.querySelector('[data-conn-step]').value;
+    var due = row.querySelector('[data-conn-due]').value;
+    var cp = parseCyclePartsLocal(task.gen_key);
+    var reelNo = cp ? cp.no : (task.reel_no || '');
+    var btn = row.querySelector('[data-conn-save]');
+    if (btn) { if (btn.disabled) return; btn.disabled = true; btn.textContent = '저장 중…'; }
+    try {
+      await patchTaskConnect(id, { month: month, step: step, reel_no: reelNo, due: due });
+      await loadState({ silent: true });
+      toast('노션에 연결을 저장했어요 · ' + (month ? connectMonthLabel(month) : '월분 미정') +
+        (step ? ' · ' + (STEP_SHORT[step] || step) : '') + (due ? ' · ' + mdDate(due) : ''));
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = '연결 저장'; }
+      toast((err && err.message) || '연결을 저장하지 못했어요.', true);
+    }
+  }
+
+  function closeConnectModal() {
+    $('connect-modal').hidden = true;
+    connectCtx = { clientId: '', clientName: '', candidates: [], selectedId: '', loading: false, error: '' };
+    if ($('client-modal').hidden && $('confirm-modal').hidden && $('action-modal').hidden) document.body.classList.remove('modal-open');
+  }
+  function openConnectModal() {
+    if (demoMode) { toast('테스트 미리보기에서는 기존 노션 연결을 열 수 없어요.'); return; }
+    var cl = null;
+    for (var i = 0; i < state.clients.length; i += 1) {
+      if (state.clients[i].id) { cl = state.clients[i]; break; }
+    }
+    if (!cl) { toast('먼저 대표님 데이터를 불러와 주세요.', true); return; }
+    connectCtx = { clientId: cl.id, clientName: cl.name, candidates: [], selectedId: '', loading: true, error: '' };
+    $('connect-modal').hidden = false;
+    document.body.classList.add('modal-open');
+    renderConnectModal();
+    loadConnectCandidates();
+  }
+  async function loadConnectCandidates() {
+    connectCtx.loading = true;
+    connectCtx.error = '';
+    renderConnectModal();
+    try {
+      var res = await fetch('/api/tasks?candidates=1&client_id=' + encodeURIComponent(connectCtx.clientId), {
+        headers: { 'Accept': 'application/json' }, cache: 'no-store'
+      });
+      var j = await safeJson(res);
+      if (!res.ok || !j || j.ok === false) {
+        throw new Error((j && j.error) || ('목록을 불러오지 못했어요 (HTTP ' + res.status + ').'));
+      }
+      connectCtx.candidates = Array.isArray(j.candidates) ? j.candidates : [];
+      connectCtx.loading = false;
+      renderConnectModal();
+    } catch (e) {
+      connectCtx.loading = false;
+      connectCtx.error = (e && e.message) || '목록을 불러오지 못했어요.';
+      renderConnectModal();
+    }
+  }
+  function connectCandidateHtml(c) {
+    var parts = [];
+    if (c.parent_title) parts.push('상위: ' + c.parent_title);
+    parts.push('상태 ' + (c.status || '대기'));
+    if (c.due) parts.push('마감 ' + mdDate(c.due));
+    if (c.round) parts.push('회차 ' + c.round);
+    if (c.gen_key) parts.push('키 ' + c.gen_key);
+    var badge = c.mapped
+      ? '<span class="tag t-client">연결됨</span>'
+      : '<span class="tag t-due">미연결</span>';
+    return '<div class="connect-cand' + (connectCtx.selectedId === c.id ? ' sel' : '') + '" data-cand-id="' + esc(c.id) + '">' +
+      '<div style="min-width:0">' +
+        '<div class="connect-cand-title">' + badge + ' ' + esc(c.title) +
+          (c.has_children ? ' <span class="tag t-step st-etc">릴스 묶음</span>' : '') + '</div>' +
+        '<div class="connect-cand-meta">' + esc(parts.join(' · ')) + '</div>' +
+      '</div>' +
+      '<button type="button" class="btn small ghost" data-cand-pick="' + esc(c.id) + '">' +
+        (connectCtx.selectedId === c.id ? '선택됨' : '선택') + '</button>' +
+    '</div>';
+  }
+  function connectFormHtml(c) {
+    var cp = parseCyclePartsLocal(c.gen_key);
+    var defaultYm = cp && cp.ym ? cp.ym : '';
+    var defaultReel = cp && cp.no ? String(Number(cp.no)) : '';
+    if (!defaultReel) {
+      var m = /릴스\s*(\d+)/.exec(c.title + ' ' + (c.parent_title || ''));
+      if (m) defaultReel = m[1];
+    }
+    var defaultStep = cp && cp.step ? cp.step : '';
+    var mlist = connectMonthList();
+    var html = '<div class="connect-form" data-connect-form="' + esc(c.id) + '">' +
+      '<div class="connect-cand-title">' + esc(c.title) + '</div>' +
+      '<div class="connect-note">' +
+        (c.has_children
+          ? '릴스 묶음 행 — 월분을 바꾸면 이 릴스의 4단계가 함께 옮겨져요. (계약 회차·계약 시작일·계약 마감일을 1개월 고정으로 저장)'
+          : '단계 행 — 월분·릴스 번호·단계·기한을 저장해요. (일정 생성 키·마감일·콘텐츠만 쓰고 본문은 그대로)') +
+      '</div>' +
+      '<div class="connect-form-grid">' +
+        '<label class="field"><span class="field-label">월분</span><select class="field-input" id="conn-month" aria-label="월분">' + connectMonthOptions(defaultYm, mlist) + '</select></label>';
+    if (!c.has_children) {
+      html += '<label class="field"><span class="field-label">릴스 번호</span><input class="field-input" id="conn-reel" type="number" min="1" max="999" value="' + esc(defaultReel) + '" aria-label="릴스 번호"></label>' +
+        '<label class="field"><span class="field-label">단계</span><select class="field-input" id="conn-step" aria-label="단계">' + connectStepOptions(defaultStep) + '</select></label>' +
+        '<label class="field"><span class="field-label">기한 (마감일)</span><input class="field-input" id="conn-due" type="date" value="' + esc(c.due || '') + '" aria-label="기한"></label>' +
+        '<label class="field" style="grid-column:1/-1"><span class="field-label">콘텐츠 주제 <small>선택 · 비우면 그대로 둬요</small></span><input class="field-input" id="conn-topic" type="text" maxlength="80" value="' + esc(c.topic || '') + '" placeholder="예: 수면"></label>';
+    }
+    html += '</div>' +
+      '<div class="form-error" id="connect-error" hidden></div>' +
+      '<div class="sheet-actions">' +
+        '<button type="button" class="btn" data-cand-cancel>취소</button>' +
+        '<button type="button" class="btn primary" data-cand-submit="' + esc(c.id) + '">연결 저장</button>' +
+      '</div>' +
+    '</div>';
+    return html;
+  }
+  function renderConnectModal() {
+    var box = $('connect-body');
+    if (!box) return;
+    if (connectCtx.loading) {
+      box.innerHTML = '<div class="empty-mini"><span class="spinner" aria-hidden="true"></span><span>노션 업무DB에서 기존 항목을 불러오는 중…</span></div>';
+      return;
+    }
+    if (connectCtx.error) {
+      box.innerHTML = '<div class="form-error">' + esc(connectCtx.error) + '</div>' +
+        '<div class="sheet-actions"><button type="button" class="btn" data-connect-retry>다시 불러오기</button></div>';
+      return;
+    }
+    var cands = connectCtx.candidates || [];
+    var sel = null;
+    for (var i = 0; i < cands.length; i += 1) {
+      if (cands[i].id === connectCtx.selectedId) { sel = cands[i]; break; }
+    }
+    var unmapped = cands.filter(function (c) { return !c.mapped; });
+    var mapped = cands.filter(function (c) { return c.mapped; });
+    var html = '';
+    if (sel) html += connectFormHtml(sel);
+    html += '<div class="connect-section-label">연결 안 된 기존 노션 행 <span class="urgent-count">' + unmapped.length + '건</span></div>';
+    if (!unmapped.length) html += '<div class="connect-note">연결 안 된 기존 노션 행이 없어요.</div>';
+    else html += '<div class="connect-list">' + unmapped.map(connectCandidateHtml).join('') + '</div>';
+    html += '<div class="connect-section-label" style="margin-top:12px">현재 화면에 연결된 릴스 <span class="urgent-count">' + mapped.length + '건</span> <span class="connect-note">월분 변경 가능</span></div>';
+    html += '<div class="connect-list">' + (mapped.length ? mapped.map(connectCandidateHtml).join('') : '<div class="connect-note">연결된 릴스가 없어요.</div>') + '</div>';
+    box.innerHTML = html;
+  }
+  async function submitConnectModal(id) {
+    var cand = null;
+    for (var i = 0; i < connectCtx.candidates.length; i += 1) {
+      if (connectCtx.candidates[i].id === id) { cand = connectCtx.candidates[i]; break; }
+    }
+    if (!cand) return;
+    var errEl = $('connect-error');
+    function fail(msg) { if (errEl) { errEl.textContent = msg; errEl.hidden = false; } }
+    var month = $('conn-month') ? $('conn-month').value : '';
+    if (!month) { fail('월분을 선택해 주세요.'); return; }
+    var connect = { month: month };
+    if (!cand.has_children) {
+      var step = $('conn-step') ? $('conn-step').value : '';
+      var reelNo = $('conn-reel') ? $('conn-reel').value.trim() : '';
+      var due = $('conn-due') ? $('conn-due').value : '';
+      var topic = $('conn-topic') ? $('conn-topic').value.trim() : '';
+      if (!step) { fail('단계를 선택해 주세요.'); return; }
+      if (!reelNo) { fail('릴스 번호를 입력해 주세요.'); return; }
+      connect.step = step;
+      connect.reel_no = reelNo;
+      connect.due = due;
+      if (topic) connect.topic = topic;
+    }
+    var btn = document.querySelector('[data-cand-submit="' + id + '"]');
+    if (btn) { if (btn.disabled) return; btn.disabled = true; btn.textContent = '저장 중…'; }
+    try {
+      var j = await patchTaskConnect(id, connect);
+      closeConnectModal();
+      await loadState({ silent: true });
+      var msg = j.action === 'reel_month'
+        ? '릴스 월분을 ' + (j.round || '') + '(으)로 바꿨어요 · 계약 기간 ' + mdDate(j.round_start) + ' ~ ' + mdDate(j.round_end)
+        : '기존 노션 행을 연결했어요 · ' + (j.gen_key || '연결 해제');
+      toast(msg);
+    } catch (err) {
+      if (btn) { btn.disabled = false; btn.textContent = '연결 저장'; }
+      fail((err && err.message) || '연결을 저장하지 못했어요.');
+    }
+  }
+
+  /* ─────────────────────────────────────────────
      테스트 미리보기 (가상 데이터 · ?demo=1)
      ───────────────────────────────────────────── */
   function makeDemoState() {
@@ -3051,6 +3410,29 @@
     $('btn-add-client').addEventListener('click', openClientModal);
     $('btn-empty-register').addEventListener('click', openClientModal);
     $('btn-empty-clients-register').addEventListener('click', openClientModal);
+    var btnConnect = $('btn-connect-existing');
+    if (btnConnect) btnConnect.addEventListener('click', openConnectModal);
+    $('btn-connect-close').addEventListener('click', closeConnectModal);
+    $('connect-modal').addEventListener('click', function (e) {
+      if (e.target === $('connect-modal')) closeConnectModal();
+    });
+    $('connect-body').addEventListener('click', function (e) {
+      var pick = e.target.closest('[data-cand-pick]');
+      if (pick) {
+        connectCtx.selectedId = pick.getAttribute('data-cand-pick');
+        renderConnectModal();
+        return;
+      }
+      var cancel = e.target.closest('[data-cand-cancel]');
+      if (cancel) { connectCtx.selectedId = ''; renderConnectModal(); return; }
+      var sub = e.target.closest('[data-cand-submit]');
+      if (sub) { submitConnectModal(sub.getAttribute('data-cand-submit')); return; }
+      if (e.target.closest('[data-connect-retry]')) { loadConnectCandidates(); }
+    });
+    $('btn-toggle-rest').addEventListener('click', function () {
+      restOpen = !restOpen;
+      renderTasks();
+    });
     $('btn-demo').addEventListener('click', function () {
       if (demoMode) exitDemo(); else enterDemo();
     });
@@ -3114,6 +3496,7 @@
         clientFilter = flt.getAttribute('data-detail-filter');
         stageFilter = 'all';
         hideDone = false;
+        restOpen = true;
         switchTab('tasks');
         renderTasks();
         try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (err) { /* ignore */ }
@@ -3154,8 +3537,13 @@
       renderTasks();
     });
 
-    // 할 일 리스트 — 상태 순환 · 필터 초기화 (위임)
+    // 할 일 리스트 — 상태 순환 · 연결 저장 · 필터 초기화 (위임)
     $('task-list').addEventListener('click', function (e) {
+      var saveBtn = e.target.closest('[data-conn-save]');
+      if (saveBtn) {
+        saveTaskConnection(saveBtn.getAttribute('data-conn-save'));
+        return;
+      }
       var stBtn = e.target.closest('[data-status-btn]');
       if (stBtn) {
         cycleTaskStatus(stBtn.getAttribute('data-status-btn'));
@@ -3209,6 +3597,7 @@
     // ESC 닫기
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
+      if (!$('connect-modal').hidden) { closeConnectModal(); return; }
       if (!$('action-modal').hidden) { closeActionModal(); return; }
       if (!$('confirm-modal').hidden) { closeArchiveConfirm(); return; }
       if (!$('client-modal').hidden) closeClientModal();
