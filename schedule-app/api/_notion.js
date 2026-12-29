@@ -457,6 +457,10 @@ function withSeenEdit(text, sigs) {
   return String(text || '').replace(/\s*\|\s*e\s*=[^·|\n]*/g, '') + '|e=' + (all.join('.') || '0');
 }
 
+/** 편집 피드백을 마친 날. '일정 규칙' 끝에 |f=날짜로 적고, 수정본이 며칠째 없는지 셀 때 쓴다 */
+function feedbackAt(text) { return (/\|\s*f\s*=\s*(\d{4}-\d{2}-\d{2})/.exec(String(text || '')) || [])[1] || ''; }
+function withFeedback(text, date) { return String(text || '').replace(/\s*\|\s*f\s*=[^·|\n]*/g, '') + '|f=' + date; }
+
 function parseClientSummary(text) {
   const s = String(text || '');
   const cadenceM = /(주 1회|주 2회|격주)/.exec(s);
@@ -776,6 +780,7 @@ function mapTaskPage(p, nameById) {
     folder_url: folderUrl(props[P.taskResult]),
     calendar_linked: /캘린더=등록/.test(ruleText),
     edit_seen: seenEdit(ruleText),
+    feedback_at: feedbackAt(ruleText),
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
   };
@@ -933,6 +938,7 @@ module.exports = {
   withAssignee: withAssignee,
   seenEdit: seenEdit,
   withSeenEdit: withSeenEdit,
+  withFeedback: withFeedback,
   personIds: personIds,
   peopleProp: peopleProp,
   cleanIds: cleanIds,
