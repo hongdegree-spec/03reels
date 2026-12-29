@@ -55,7 +55,7 @@ async function listFiles(token, q) {
     const url = 'https://www.googleapis.com/drive/v3/files?' + new URLSearchParams(Object.assign({
       q: '(' + q + ') and trashed = false',
       pageSize: '1000',
-      fields: 'nextPageToken,files(id,name,mimeType,createdTime,webViewLink,parents)',
+      fields: 'nextPageToken,files(id,name,mimeType,createdTime,modifiedTime,md5Checksum,webViewLink,parents)',
       supportsAllDrives: 'true',
       includeItemsFromAllDrives: 'true',
     }, next ? { pageToken: next } : {})).toString();
@@ -76,8 +76,10 @@ function kst(iso) {
 function slim(f, path) {
   const url = String(f.webViewLink || '');
   return {
-    id: f.id, name: String(f.name || '이름 없음').normalize('NFC'), mime: f.mimeType || '',
-    url: /^https:\/\/(drive|docs)\.google\.com\//.test(url) ? url : '', at: kst(f.createdTime), path: path,
+    // sig: 파일 내용의 표시. 같은 이름으로 덮어써도 바뀌고, 이름만 고치거나 복사하면 그대로다
+    id: f.id, sig: String(f.md5Checksum || f.id || '').slice(0, f.md5Checksum ? 10 : 60), name: String(f.name || '이름 없음').normalize('NFC'), mime: f.mimeType || '',
+    url: /^https:\/\/(drive|docs)\.google\.com\//.test(url) ? url : '', // 덮어쓴 영상은 만든 날이 그대로라 고친 날까지 본다
+    at: [kst(f.createdTime), /^video\//.test(f.mimeType || '') ? kst(f.modifiedTime) : ''].sort()[1], path: path,
   };
 }
 
@@ -199,7 +201,7 @@ function matchReels(tree, reels, others) {
     const out = { ids: r.ids, folder: null, editing: false, done: false, script: null, shoot: null, edit: null, final: null };
     function put(k, files, sure, why) {
       if (!files.length) return;
-      out[k] = { sure: sure, why: why || '', files: files.map(function (f) { return { id: f.id, name: f.name, url: f.url, at: f.at }; }) };
+      out[k] = { sure: sure, why: why || '', files: files.map(function (f) { return { id: f.id, sig: f.sig, name: f.name, url: f.url, at: f.at }; }) };
     }
     if (p) {
       const inside = tree.files.filter(function (f) { return f.path[0] && f.path[0].id === p.dir.id && mine(f); });

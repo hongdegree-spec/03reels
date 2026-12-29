@@ -446,9 +446,16 @@ function withAssignee(text, name, person) {
   return rest + (name !== NOBODY && !person ? '|w=' + name : '');
 }
 
-/** 자동 확인이 이미 처리한 편집본. 같은 파일로 상태를 두 번 바꾸지 않게 '일정 규칙' 끝에 |e=파일ID로 적는다 */
-function seenEdit(text) { return (/\|\s*e\s*=\s*([\w-]+)/.exec(String(text || '')) || [])[1] || ''; }
-function withSeenEdit(text, id) { return String(text || '').replace(/\s*\|\s*e\s*=[^·|\n]*/g, '') + '|e=' + id; }
+/** 이미 본 편집본의 표시(sig) 목록. 새로 올라온 것과 구분하려고 '일정 규칙' 끝에 |e=표시.표시 로 적는다.
+ *  0은 '그때는 편집본이 하나도 없었다'는 뜻이다. 기록이 없으면 null */
+function seenEdit(text) {
+  const m = /\|\s*e\s*=\s*([\w.-]+)/.exec(String(text || ''));
+  return m ? m[1].split('.') : null;
+}
+function withSeenEdit(text, sigs) {
+  const all = Array.from(new Set(sigs.concat(seenEdit(text) || []))).filter(function (s) { return s !== '0'; }).slice(0, 30);
+  return String(text || '').replace(/\s*\|\s*e\s*=[^·|\n]*/g, '') + '|e=' + (all.join('.') || '0');
+}
 
 function parseClientSummary(text) {
   const s = String(text || '');
@@ -768,6 +775,7 @@ function mapTaskPage(p, nameById) {
     editor: plainRichText(props[P.taskEditor]),
     folder_url: folderUrl(props[P.taskResult]),
     calendar_linked: /캘린더=등록/.test(ruleText),
+    edit_seen: seenEdit(ruleText),
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
   };

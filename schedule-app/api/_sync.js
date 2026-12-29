@@ -45,18 +45,19 @@ async function pullRound(token, prefix, who, reels) {
 /**
  * 새 편집본이 올라온 편집 단계를 '검토 요청'으로 바꾼다. 바꿨으면 true
  * - 진행 중: 처음 보는 편집본이면 바꾼다. 사람이 되돌렸으면 같은 파일로 다시 바꾸지 않는다.
- * - 수정 중: 전에 본 파일과 다른 새 파일이 올라왔을 때만 바꾼다. 전에 본 파일이 없으면 지금 파일을 기준으로 적어만 둔다.
+ * - 수정 중: 피드백할 때 있던 파일과 다른 새 파일이 올라왔을 때만 바꾼다. 그 기록이 없으면 지금 파일을 기준으로 적어만 둔다.
  */
-async function editArrived(id, fileId) {
+async function editArrived(id, sigs) {
   const page = await N.getPage(id);
   if (!page || page.archived || page.in_trash || !N.hasMarker(page, P.taskRule)) return false;
   const rule = N.plainRichText(page.properties[P.taskRule]);
   const seen = N.seenEdit(rule);
   const status = N.mapTaskPage(page).status;
-  if (seen === fileId || ['진행 중', '검토 요청', '수정 중'].indexOf(status) < 0) return false;
+  const fresh = sigs.some(function (s) { return !seen || seen.indexOf(s) < 0; });
+  if (!fresh || ['진행 중', '검토 요청', '수정 중'].indexOf(status) < 0) return false;
   const go = status === '진행 중' || (status === '수정 중' && !!seen);
   const patch = {};
-  patch[P.taskRule] = N.richText(N.withSeenEdit(rule, fileId));
+  patch[P.taskRule] = N.richText(N.withSeenEdit(rule, sigs));
   if (go) patch[P.taskStatus] = N.selectProp('검토 요청');
   await N.updatePage(id, patch);
   return go;

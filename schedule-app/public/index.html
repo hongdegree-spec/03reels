@@ -1404,27 +1404,41 @@
   /* 드라이브 파일로 확인을 부탁할 단계 1개. 파일은 근거일 뿐이고 완료는 사람이 누른다
      - 촬영: 촬영본이 없어도 완료할 수 있으므로 파일로 완료를 제안하지 않는다. 촬영본은 편집 단계에서 확인한다(footage)
      - 업로드: 최종 영상이 있다고 올린 것은 아니므로, 폴더 이름이 '업완'일 때만 제안한다 */
+  /* 볼 편집본. 편집 폴더와 최종 폴더를 함께 보고 새 것부터 놓는다. 수정 중이면 피드백한 뒤에 올라온 파일만 남긴다 */
+  function editFiles(r) {
+    var x = r.drv || {};
+    var t = r.steps.edit || {};
+    var lists = [x['final'], x.edit].filter(Boolean);
+    var sure = lists.filter(function (l) { return l.sure; });
+    if (sure.length) lists = sure;
+    var got = {};
+    var files = lists.reduce(function (all, l) { return all.concat(l.files); }, []).filter(function (f) {
+      if (got[f.sig] || (t.status === '수정 중' && (!t.edit_seen || t.edit_seen.indexOf(f.sig) >= 0))) return false;
+      got[f.sig] = true;
+      return true;
+    }).sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+    return { sure: !!sure.length, why: sure.length || !lists.length ? '' : lists[0].why, files: files };
+  }
+  /* 피드백할 때 있던 편집본 표시. 폴더를 모르면 null이고 자동 확인이 기준을 잡는다 */
+  function editSeen(r) {
+    if (!r.drv || !r.drv.folder) return null;
+    return [r.drv['final'], r.drv.edit].reduce(function (all, l) { return l ? all.concat(l.files.map(function (f) { return f.sig; })) : all; }, []);
+  }
   var FILE_NAME = { script: '원고 파일', shoot: '촬영본', edit: '편집본', 'final': '최종 영상' };
   function driveFound(r) {
     var x = r.drv;
     if (!x || r.fin) return null;
     function open(k) { return !!r.steps[k] && !isDone(r.steps[k]); }
-    // 번호와 주제가 모두 맞은 파일을 먼저 쓰고, 없으면 후보를 쓴다
-    function best(kinds) {
-      var have = kinds.filter(function (k) { return x[k]; });
-      return have.filter(function (k) { return x[k].sure; })[0] || have[0] || '';
-    }
     var step = '';
     var kind = '';
     if (x.done && open('upload')) step = 'upload';
     else if (r.stage === '원고' && x.script && open('script') && ['검토 요청', '수정 중'].indexOf(r.steps.script.status) < 0) { step = 'script'; kind = 'script'; }
     else if (['넘기기', '편집 중', '피드백'].indexOf(r.stage) >= 0) {
-      kind = open('edit') ? best(['final', 'edit']) : '';
-      if (kind) step = 'edit';
+      if (open('edit') && editFiles(r).files.length) { kind = 'edit'; step = 'edit'; }
     }
     if (!step) return null;
-    var got = kind ? x[kind] : { sure: !x.maybe, why: x.maybe ? '번호가 달라 주제로 찾은 폴더예요.' : '', files: [] };
-    var key = bareId(r.steps[step].id) + ':' + (kind ? got.files[0].id : x.folder.name);
+    var got = step === 'edit' ? editFiles(r) : kind ? x[kind] : { sure: !x.maybe, why: x.maybe ? '번호가 달라 주제로 찾은 폴더예요.' : '', files: [] };
+    var key = bareId(r.steps[step].id) + ':' + (kind ? got.files[0].sig || got.files[0].id : x.folder.name);
     if (driveSkips()[key]) return null;
     return {
       step: step, kind: kind, sure: got.sure, why: got.why, files: got.files, folder: x.folder, key: key,
@@ -2868,6 +2882,7 @@
       schedRounds().forEach(function (g) {
         schedPicked(g, step).forEach(function (r) {
           sched.found[r.id] = act !== 'editReview' && r.found ? r.found : { step: step, kind: '', sure: true, why: '', files: [], folder: null, key: '', ids: [r.steps[step].id] };
+          sched.found[r.id].seen = editSeen(r);
         });
       });
     }
@@ -3018,7 +3033,7 @@
   var CHECKS = {
     script: { ask: '원고 작성을 완료하셨나요?', yes: '다 썼어요', step: 'script', done: '원고 완료로 저장하면 다음 할 일은 촬영이에요.' },
     shoot: { ask: '촬영하셨나요?', yes: '찍었어요', step: 'shoot', done: '촬영본을 아직 안 올렸어도 완료로 저장해도 돼요. 촬영본은 편집을 넘길 때 확인해요.' },
-    edit: { ask: '편집이 끝났나요?', yes: '끝났어요', fix: '수정 필요', step: 'upload', done: '편집 완료로 저장하면 업로드 날에 다시 알려 드려요.' },
+    edit: { ask: '편집본을 확인하셨나요?', yes: '편집 완료', fix: '피드백 완료', step: 'upload', done: '편집 완료로 저장하면 업로드 날에 다시 알려 드려요.' },
     upload: { ask: '업로드하셨나요?', yes: '올렸어요', step: 'upload', done: '업로드 완료로 저장하면 이 릴스는 끝나요.' }
   };
   function checkItems() {
@@ -3032,8 +3047,8 @@
         if (f) {
           if (pick === 'yes') f.ids.forEach(function (id) { out.push({ id: id, reel: r.id, status: '완료' }); });
           if (pick === 'no') out.push({ skip: f.key, reel: r.id });
-          // 고칠 곳이 있으면 '수정 중'으로 바꾸고, 새 편집본이 올라올 때까지 이 파일은 다시 묻지 않는다
-          if (pick === 'fix') out.push({ id: f.ids[0], reel: r.id, status: '수정 중', seen: f.key });
+          // 피드백을 마치면 '수정 중'으로 바꾸고, 지금 있는 편집본을 함께 적어 새 파일이 올라올 때까지 다시 묻지 않는다
+          if (pick === 'fix') out.push({ id: f.ids[0], reel: r.id, status: '수정 중', seen: f.seen });
           return;
         }
         if (pick === 'yes') out.push({ id: r.steps[sched.step].id, reel: r.id, status: '완료' });
@@ -3115,7 +3130,8 @@
             : '<span class="ck-date">' + notionLink(url, '노션 열기') + '</span>') +
           (warn.length ? '<p class="sc-warn ck-warn">' + esc(warn.join('\n')) + '</p>' : '') +
           f.ids.map(function (id) { return schedRowError({ id: id }); }).join('') + '</li>';
-      }).join('') + '</ul></section>' + (reels.some(function (r) { return sched.pick[r.id] === 'no'; }) ? '<p class="sc-note">이 파일은 다시 묻지 않고 원래 할 일을 보여 드려요.</p>' : '');
+      }).join('') + '</ul></section>' + (reels.some(function (r) { return sched.pick[r.id] === 'no'; }) ? '<p class="sc-note">이 파일은 다시 묻지 않고 원래 할 일을 보여 드려요.</p>' : '') +
+      (reels.some(function (r) { return sched.pick[r.id] === 'fix'; }) ? '<p class="sc-note">피드백 완료로 저장하면 수정 중이 되고, 드라이브에 새 편집본이 올라오면 다시 알려 드려요.</p>' : '');
   }
 
   /* ── 여러 편일 때 먼저 할 릴스를 골라 노션에서 연다 ── */
@@ -3254,9 +3270,9 @@
   function saveLabel(items) {
     var fix = items.filter(function (x) { return x.status === '수정 중'; }).length;
     var done = items.filter(function (x) { return x.status === '완료'; }).length;
-    if (fix) return (done ? '완료 ' + done + '건 · ' : '') + '수정 필요 ' + fix + '건';
+    if (fix) return (done ? '편집 완료 ' + done + '건 · ' : '') + '피드백 완료 ' + fix + '건';
     if (!done) return (sched.view === 'check' ? '새 날짜 ' : '') + items.length + '건';
-    return '완료 ' + done + '건' + (items.length > done ? ' · 새 날짜 ' + (items.length - done) + '건' : '');
+    return (sched.step === 'edit' ? '편집 완료 ' : '완료 ') + done + '건' + (items.length > done ? ' · 새 날짜 ' + (items.length - done) + '건' : '');
   }
 
   function onSchedInput(e) {
@@ -3300,6 +3316,8 @@
       onSchedDay(day);
     } else if (el.hasAttribute('data-ck')) {
       sched.pick[el.getAttribute('data-key')] = el.getAttribute('data-ck');
+      // 편집본 1편은 '편집 완료'나 '피드백 완료'를 누르면 바로 저장한다. 잘못 눌렀으면 되돌리기로 돌린다
+      if (sched.found && sched.step === 'edit' && sched.reels.length === 1 && el.getAttribute('data-ck') !== 'no') { saveSched(e); return; }
     } else if (el.hasAttribute('data-ck-all')) {
       schedPicked(g, sched.step).forEach(function (r) { sched.pick[r.id] = el.getAttribute('data-ck-all'); });
     } else if (el.hasAttribute('data-sc-round')) {
@@ -3351,11 +3369,10 @@
     var items = schedItems();
     if (!items.length) return;
     var name = (schedRounds()[0] || {}).name || '';
-    var label = sched.view === 'check' ? STEP_SHORT[sched.step] + ' ' + saveLabel(items) : '일정 ' + items.length + '건';
+    var label = sched.view === 'check' ? (sched.step === 'edit' && saveLabel(items).indexOf('완료') >= 0 ? '' : STEP_SHORT[sched.step] + ' ') + saveLabel(items) : '일정 ' + items.length + '건';
     var skips = items.filter(function (it) { return it.skip; });
     items = items.filter(function (it) { return !it.skip; });
     skipDrive(skips.map(function (it) { return it.skip; }));
-    skipDrive(items.map(function (it) { return it.seen; }).filter(Boolean));
     if (!items.length) {
       closeSched();
       renderTasks();
@@ -3379,7 +3396,7 @@
           var res = await fetch('/api/tasks', {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(it.status ? { id: it.id, status: it.status } : { id: it.id, due: it.due, time: it.time, expected: it.expected })
+            body: JSON.stringify(it.status ? { id: it.id, status: it.status, seen: it.seen || undefined } : { id: it.id, due: it.due, time: it.time, expected: it.expected })
           });
           var j = await safeJson(res);
           if (!res.ok || !j || j.ok === false) throw new Error((j && j.error) || '저장하지 못했어요 (HTTP ' + res.status + ').');

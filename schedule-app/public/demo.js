@@ -28,7 +28,7 @@
     return id;
   }
   function found(name, list, sure) {
-    return { sure: sure !== false, why: sure === false ? '번호가 달라 주제로 찾은 폴더예요.' : '', files: list.map(function (f) { return { id: name + f, name: f, url: 'https://drive.google.com/file/d/demo', at: off(-1) + ' 14:20' }; }) };
+    return { sure: sure !== false, why: sure === false ? '번호가 달라 주제로 찾은 폴더예요.' : '', files: list.map(function (f) { return { id: name + f, sig: name + f, name: f, url: 'https://drive.google.com/file/d/demo', at: off(-1) + ' 14:20' }; }) };
   }
   var OK = '완료';
   var i;
@@ -136,7 +136,7 @@
         if (b.assignee !== undefined) { t.assignee = b.assignee; t.assignee_ids = b.people || []; }
         if (b.editor !== undefined) t.editor = b.editor;
         if (b.start && t.status === '대기') t.status = '진행 중';
-      } else if (b.status) t.status = b.status;
+      } else if (b.status) { t.status = b.status; if (b.seen) t.edit_seen = b.seen; }
       else {
         t.due = b.time ? b.due + 'T' + b.time + ':00+09:00' : b.due;
         if (t.step === 'upload' && byId(t.parent_id)) byId(t.parent_id).due = b.due;

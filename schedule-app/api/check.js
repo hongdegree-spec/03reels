@@ -22,10 +22,12 @@ async function checkDrive(state, cfg) {
   state.tasks.forEach(function (t) { byId[bare(t.id)] = t; });
   let changed = 0;
   // 번호와 주제가 모두 맞는 확실한 편집본만 반영한다. 애매한 파일은 화면에서 묻는다
-  const hits = (await drive.scan(state, cfg)).reels.filter(function (r) { return r.edit && r.edit.sure; });
+  const hits = (await drive.scan(state, cfg)).reels.map(function (r) {
+    return { ids: r.ids, sigs: [r.edit, r['final']].reduce(function (all, x) { return x && x.sure ? all.concat(x.files.map(function (f) { return f.sig; })) : all; }, []) };
+  }).filter(function (r) { return r.sigs.length; });
   await N.runWithConcurrency(hits, 3, async function (r) {
     const t = r.ids.map(function (id) { return byId[id]; }).filter(function (x) { return x && x.step === 'edit' && x.status !== '완료' && x.status !== '대기'; })[0];
-    if (t && await Y.editArrived(t.id, r.edit.files[0].id)) changed += 1;
+    if (t && await Y.editArrived(t.id, r.sigs)) changed += 1;
   });
   return changed;
 }

@@ -209,6 +209,11 @@ async function handlePatch(req, res) {
 
   const patch = {};
   patch[N.P.taskStatus] = N.selectProp(status);
+  // 피드백 완료: 그때 있던 편집본을 적어 두고, 그 뒤에 올라온 파일만 수정본으로 본다
+  if (status === '수정 중' && Array.isArray(body.seen)) {
+    const sigs = body.seen.map(String).filter(function (s) { return /^[\w-]{1,60}$/.test(s); }).slice(0, 30);
+    patch[N.P.taskRule] = N.richText(N.withSeenEdit(N.plainRichText(page.properties[N.P.taskRule]), sigs));
+  }
   await N.updatePage(id, patch);
 
   return N.send(res, 200, { ok: true, id: id, status: status });
