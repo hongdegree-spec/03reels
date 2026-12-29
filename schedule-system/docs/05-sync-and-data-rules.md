@@ -101,6 +101,7 @@
 | 회차 단계(아티팩트) | `cycle:{name}:{YYYY-MM}:{NN}:{작업명}` | `cycle:최태영:2026-12:01:원고작성` |
 | 회차 단계(웹앱) | `cycle:{name}:{YYYY-MM}:{NN}:{step}` (step=`script`·`shoot`·`edit`·`upload`) | `cycle:최태영:2027-01:01:script` |
 | 회차 연장 | `single:extend:{name}:{YYYY-MM}` | |
+| 정산·인사이트 완료, 연장 안 함(웹앱) | `settle:`·`insight:`·`extend:` + `{대표님 행 ID}:{시작일}` | 완료 행 1개로 알림을 끈다 |
 | 단건 할 일 | `manual:{name}:{stamp}:{rand}` | |
 
 - 같은 키가 이미 있으면 건너뛴다(재시도 멱등).
@@ -123,7 +124,9 @@
 | 아카이브 | `DELETE /api/clients`는 마커 행 + 연결된 마커 업무 행만 `archived:true` |
 | 빈 시작 | 배포 시점 마커 0건 → `0곳 · 0건` 빈 화면이 정상 |
 
-웹앱 API: `GET /api/state` · `POST /api/clients` · `DELETE /api/clients?id=` · `POST /api/tasks` · `PATCH /api/tasks`.
+웹앱 API: `GET /api/state` · `GET /api/drive` · `POST·DELETE /api/clients` · `POST·PATCH /api/tasks` · `POST /api/extend` · `GET·POST /api/connect`.
+
+기존 노션 릴스는 `노션 릴스 가져오기`에서 고른 것만 `일정 규칙` 끝에 `[웹앱등록]`을 덧붙인다. 날짜·상태·회차는 바꾸지 않는다.
 
 ---
 

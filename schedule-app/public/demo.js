@@ -53,13 +53,26 @@
   ].forEach(function (o, n) {
     reel('c', 5 + n, { round: '1회차', start: off(-12), end: off(18), topic: o.topic, script: off(-9), shoot: off(-4), upload: o.upload, editor: o.editor, files: o.files, st: { script: OK, shoot: OK, edit: o.edit } });
   });
-  // 대표님D: 촬영 확인 · 업로드 당일
+  // 대표님D: 촬영 지남 · 촬영 하루 전 · 업로드 당일
   client('d', '대표님D');
   reel('d', 1, { round: '1회차', start: off(-9), end: off(21), topic: '스트레칭 순서', script: off(-5), shoot: off(-1), upload: off(7), st: { script: OK } });
   reel('d', 2, { round: '1회차', start: off(-9), end: off(21), topic: '바른 자세 만들기', script: off(-8), shoot: off(-7), upload: today, editor: '편집자1', st: { script: OK, shoot: OK, edit: OK } });
+  reel('d', 3, { round: '1회차', start: off(-9), end: off(21), topic: '목 풀기', script: off(-2), shoot: off(1), upload: off(10), st: { script: OK } });
   // 대표님E: 날짜를 아직 정하지 않은 새 회차
   client('e', '대표님E');
   for (i = 1; i <= 4; i += 1) reel('e', i, { round: '1회차', start: off(-2), end: off(28), topic: '' });
+  // 대표님F: 회차가 오늘 끝나 정산 · 대표님G: 끝난 지 7일이 지나 인사이트
+  client('f', '대표님F');
+  client('g', '대표님G');
+  [['f', off(-30), today], ['g', off(-38), off(-8)]].forEach(function (x) {
+    for (i = 1; i <= 2; i += 1) reel(x[0], i, { round: '1회차', start: x[1], end: x[2], topic: ['첫 상담 안내', '자주 받는 질문'][i - 1], script: x[1], shoot: off(5, x[1]), upload: off(12 + i, x[1]), st: { script: OK, shoot: OK, edit: OK, upload: OK } });
+  });
+  function record(key, id, start) { tasks.push({ id: key + tasks.length, title: '기록', client_id: id, client_name: '', step: 'etc', status: OK, due: '', gen_key: key + ':' + id + ':' + start, parent_id: '' }); }
+  record('settle', 'g', off(-38));
+  record('extend', 'g', off(-7));
+  tasks.push({ id: 'one0', title: '썸네일 문구 정리', client_id: 'b', client_name: '대표님B', step: 'etc', status: '대기', due: off(2), assignee: '미배정', gen_key: 'manual:0', parent_id: '', notion_url: '' });
+  // 노션에만 있고 화면에 없는 릴스
+  var outside = { e: [{ id: 'e-r5', no: 5, topic: '예약 문의 답변', round: '1회차', round_start: off(-2), round_end: off(28), status: '대기', steps: 4 }] };
 
   function driveState() {
     return Object.keys(files).map(function (id) {
@@ -74,9 +87,10 @@
     var key = 'round:' + b.client_id + ':' + b.start;
     var mine = tasks.filter(function (t) { return t.gen_key.indexOf(key + ':') === 0 && /:parent$/.test(t.gen_key); });
     if (b['do'] === 'skip') {
-      tasks.push({ id: 'skip' + tasks.length, title: '연장 안 함', client_id: b.client_id, client_name: '', step: 'etc', status: OK, due: '', gen_key: 'extend:' + b.client_id + ':' + b.start, parent_id: '' });
+      record('extend', b.client_id, b.start);
       return { ok: true };
     }
+    if (b['do'] === 'settle' || b['do'] === 'insight') { record(b['do'], b.client_id, b.start); return { ok: true }; }
     if (b['do'] === 'reels') {
       if (mine.length) return { ok: true, created: 0 };
       var old = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
@@ -103,6 +117,13 @@
     if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, fetched_at: new Date().toISOString() };
     if (path === '/api/drive') return { ok: true, configured: true, reels: driveState(), missing: [] };
     if (path === '/api/extend') return extend(b);
+    if (path === '/api/connect') {
+      var who = b.client_id || query.get('client_id');
+      if (method === 'GET') return { ok: true, reels: outside[who] || [] };
+      outside[who].forEach(function (r) { reel(who, r.no, { round: r.round, start: r.round_start, end: r.round_end, topic: r.topic }); });
+      delete outside[who];
+      return { ok: true, connected: b.ids.length };
+    }
     if (path === '/api/tasks' && method === 'PATCH') {
       var t = byId(b.id);
       if (!t) return fail('해당 할 일을 찾지 못했어요.');
@@ -171,5 +192,6 @@
     bar.appendChild(note);
     bar.appendChild(out);
     document.body.insertBefore(bar, document.body.firstChild);
+    document.getElementById('btn-demo').hidden = true;
   });
 })();

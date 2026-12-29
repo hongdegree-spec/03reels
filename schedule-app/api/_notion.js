@@ -54,6 +54,11 @@ const P = {
   taskField: '분야', // multi_select (연장 등록 때 직전 회차 값을 이어 쓴다)
 };
 
+// 실서버 노출 범위 — 2026-12-29 사용자 결정: 우선 아래 대표님만 화면에 보인다.
+// 환경변수 SCHEDULE_LIVE_CLIENT_NAMES="이름1,이름2"로 바꾸고, "*"이면 모두 보인다.
+const DEFAULT_LIVE_CLIENT_NAMES = '최영수대표님_약사';
+const SHOW_MARK = '화면=표시';  // 이 앱에서 새로 등록한 대표님은 노출 목록에 없어도 보인다
+
 const STEPS = [
   { key: 'script', stage: '원고작성', short: '원고', assignee: '한별작가' },
   { key: 'shoot', stage: '촬영', short: '촬영', assignee: '경은PD' },
@@ -410,7 +415,9 @@ function clientSummaryText(cycle) {
     ' · 기간 ' +
     cycle.contractStart +
     '~' +
-    cycle.contractEnd
+    cycle.contractEnd +
+    ' · ' +
+    SHOW_MARK
   );
 }
 
@@ -711,6 +718,29 @@ function mapTaskPage(p, nameById) {
   };
 }
 
+/** 화면에 보일 대표님인지 */
+function isLiveClient(page) {
+  const names = String(process.env.SCHEDULE_LIVE_CLIENT_NAMES || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  const live = names.length ? names : [DEFAULT_LIVE_CLIENT_NAMES];
+  return live.indexOf('*') !== -1 || live.indexOf(pageTitle(page).trim()) !== -1 ||
+    plainRichText(page.properties && page.properties[P.clientSummary]).indexOf(SHOW_MARK) !== -1;
+}
+/** 숨긴 대표님의 할 일을 뺀다. 하위 단계 행은 대표님 연결이 비어 있을 수 있어 상위 릴스를 따른다 */
+function onlyLiveTasks(tasks, shown, hidden) {
+  function norm(id) { return String(id || '').replace(/-/g, '').toLowerCase(); }
+  function short(name) { return String(name || '').replace(/\s*대표님.*$/, '').replace(/\s+/g, ''); }
+  const live = new Set(shown.map(function (c) { return norm(c.id); }));
+  const hiddenNames = new Set(hidden.map(function (p) { return short(pageTitle(p)); }));
+  shown.forEach(function (c) { hiddenNames.delete(short(c.name)); });
+  const byId = {};
+  tasks.forEach(function (t) { byId[norm(t.id)] = t; });
+  return tasks.filter(function (t) {
+    const top = byId[norm(t.parent_id)] || t;
+    const id = norm(top.client_id || t.client_id);
+    return id ? live.has(id) : !hiddenNames.has(short(top.client_name));
+  });
+}
+
 async function buildState() {
   const cfg = notionConfig();
   if (!cfg.token) {
@@ -720,14 +750,14 @@ async function buildState() {
     queryMarkedPages('client', P.clientSummary),
     queryMarkedPages('task', P.taskRule),
   ]);
-  const clientPages = both[0];
+  const clientPages = both[0].filter(isLiveClient);
   const taskPages = both[1];
   const clients = clientPages.map(mapClientPage).sort(function (a, b) {
     return String(a.name).localeCompare(String(b.name), 'ko');
   });
   const nameById = {};
   clients.forEach(function (c) { nameById[c.id] = c.name; });
-  const tasks = taskPages.map(function (p) { return mapTaskPage(p, nameById); });
+  const tasks = onlyLiveTasks(taskPages.map(function (p) { return mapTaskPage(p, nameById); }), clients, both[0].filter(function (p) { return !isLiveClient(p); }));
   tasks.sort(function (a, b) {
     const da = a.due || '9999-12-31';
     const db = b.due || '9999-12-31';
@@ -782,8 +812,7 @@ function errorPayload(err) {
   const e = err || {};
   let status = 502;
   if (e.code === 'not_configured') status = 503;
-  else if (e.status === 400) status = 400;
-  else if (e.status === 429) status = 429;
+  else if ([400, 401, 403, 404, 409, 429].indexOf(e.status) !== -1) status = e.status;
   return {
     status: status,
     payload: {
