@@ -8,12 +8,14 @@
  * - do=folders  : 대표님 드라이브 폴더 안에 릴스 번호별 폴더를 만들고 상위 릴스 `결과 링크`에 저장
  * - do=skip     : 연장하지 않기로 한 기록을 남겨 알림을 끈다
  * - do=settle·insight : 그 회차의 정산·인사이트를 끝냈다는 기록을 남겨 알림을 끈다
+ * - do=notshoot : 직접 적은 캘린더 일정이 릴스 촬영이 아니라는 기록을 남겨 다시 묻지 않는다
  * 일정 생성 키: round:{대표님 행 ID}:{회차 시작일}:{순서}:{parent|단계}
  */
 
 const N = require('./_notion');
 const D = require('./_drive');
 const C = require('./_calendar');
+const Y = require('./_sync');
 
 const P = N.P;
 function bare(id) { return String(id || '').replace(/-/g, '').toLowerCase(); }
@@ -171,42 +173,26 @@ function google() {
   return cfg;
 }
 
-function splitDue(page) {
-  const v = page ? N.dateStart(page.properties[P.taskDue]) : '';
-  if (v.length <= 10) return { d: v, t: '' };
-  const k = new Date(Date.parse(v) + 9 * 3600000).toISOString();
-  return { d: k.slice(0, 10), t: k.slice(11, 16) };
-}
 async function makeEvents(client, body) {
   const cfg = google();
-  const reels = await loadRound(client, body);
+  const rows = await loadRound(client, body);
   const prefix = prefixOf(client, body.start);
-  const plan = [];
-  // 원고·촬영은 같은 날짜와 시간끼리 1건, 업로드는 편마다 1건
-  ['script', 'shoot', 'upload'].forEach(function (step) {
-    const groups = {};
-    reels.forEach(function (r) {
-      const x = splitDue(r[step]);
-      if (!x.d) return;
-      const g = x.d + '|' + x.t + (step === 'upload' ? '|' + r.slot : '');
-      (groups[g] = groups[g] || { step: step, date: x.d, time: x.t, who: client.name, key: prefix + r.slot + ':' + step, nos: [] }).nos.push(reelNo(r.parent));
-    });
-    Object.keys(groups).forEach(function (k) {
-      const g = groups[k];
-      const run = g.nos.length > 1 && g.nos[g.nos.length - 1] - g.nos[0] === g.nos.length - 1;
-      g.title = '[' + { script: '원고', shoot: '촬영', upload: '업로드' }[step] + '] ' + client.name + ' | 릴스' +
-        (run ? p2(g.nos[0]) + '-' + p2(g.nos[g.nos.length - 1]) : g.nos.map(p2).join(', '));
-      plan.push(g);
-    });
+  const reels = rows.map(function (r) {
+    const steps = {};
+    ['script', 'shoot', 'upload'].forEach(function (k) { if (r[k]) steps[k] = Y.stepOf(N.mapTaskPage(r[k])); });
+    return { slot: r.slot, no: reelNo(r.parent), parent: Y.stepOf(N.mapTaskPage(r.parent)), steps: steps, page: r.parent };
   });
-  const out = await C.syncEvents(await D.accessToken(cfg, C.SCOPE), prefix, plan);
+  const token = await D.accessToken(cfg, C.SCOPE);
+  // 캘린더에서 먼저 옮겨 둔 날짜가 있으면 노션에 넣고 나서 맞춘다. 순서가 바뀌면 옮긴 날짜가 지워진다
+  await Y.pullRound(token, prefix, client.name, reels);
+  const out = await C.syncEvents(token, prefix, C.planOf(prefix, client.name, reels));
   if (out.errors.length) throw bad((out.created + out.linked + out.moved ? out.created + out.linked + out.moved + '건은 맞췄어요. ' : '') + out.errors.join(' '), 502);
   await N.runWithConcurrency(reels, 3, async function (r) {
-    const rule = N.plainRichText(r.parent.properties[P.taskRule]);
+    const rule = N.plainRichText(r.page.properties[P.taskRule]);
     if (/캘린더=등록/.test(rule)) return;
     const patch = {};
     patch[P.taskRule] = N.richText(rule + ' · 캘린더=등록');
-    await N.updatePage(r.parent.id, patch);
+    await N.updatePage(r.page.id, patch);
   });
   return { created: out.created, linked: out.linked, moved: out.moved };
 }
@@ -262,7 +248,23 @@ async function record(client, body) {
   return {};
 }
 
-const JOBS = { reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, insight: record };
+async function notShoot(client, body) {
+  const event = String(body.event || '');
+  if (!/^[\w-]{5,200}$/.test(event)) throw bad('캘린더 일정을 찾지 못했어요.');
+  const start = day(body.start, '일정 날짜');
+  const key = 'event:' + bare(client.id) + ':' + event;
+  if ((await roundRows(key)).length) return {};
+  const props = {};
+  props[P.taskTitle] = N.titleProp('릴스 촬영 아님 (캘린더 ' + Number(start.slice(5, 7)) + '/' + Number(start.slice(8)) + ')');
+  props[P.taskClientLink] = N.relationProp([client.id]);
+  props[P.taskStatus] = N.selectProp('완료');
+  props[P.taskGenKey] = N.richText(key);
+  props[P.taskRule] = N.richText(N.MARKER + ' 규칙=캘린더제외');
+  await N.createPage('task', props);
+  return {};
+}
+
+const JOBS = { reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, insight: record, notshoot: notShoot };
 
 module.exports = async function handler(req, res) {
   if ((req.method || 'GET').toUpperCase() !== 'POST') {

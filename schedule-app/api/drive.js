@@ -49,6 +49,25 @@ function reelsByClient(state) {
   return out;
 }
 
+/* 화면의 드라이브 확인과 자동 확인(api/check.js)이 함께 쓴다. 읽기만 한다 */
+async function scan(state, cfg) {
+  const by = reelsByClient(state);
+  const names = Object.keys(by);
+  if (!names.length) return { reels: [], missing: [] };
+  const token = await D.accessToken(cfg);
+  const folders = await D.clientFolders(token);
+  let reels = [];
+  const missing = [];
+  const trees = {};
+  function treeOf(id) { return trees[id] || (trees[id] = D.readTree(token, id)); }
+  await N.runWithConcurrency(names, 3, async function (name) {
+    const found = await D.findForClient(token, folders, name, by[name], treeOf, by[name][0].clientFolder);
+    if (found) reels = reels.concat(found);
+    else missing.push(name);
+  });
+  return { reels: reels, missing: missing };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
     return N.send(res, 405, { ok: false, error: 'GET 요청만 지원해요.' });
@@ -56,23 +75,10 @@ module.exports = async function handler(req, res) {
   try {
     const cfg = D.driveConfig();
     if (!cfg) return N.send(res, 200, { ok: true, configured: false, reels: [] });
-    const by = reelsByClient(await N.buildState());
-    const names = Object.keys(by);
-    if (!names.length) return N.send(res, 200, { ok: true, configured: true, reels: [], missing: [] });
-    const token = await D.accessToken(cfg);
-    const folders = await D.clientFolders(token);
-    let reels = [];
-    const missing = [];
-    const trees = {};
-    function treeOf(id) { return trees[id] || (trees[id] = D.readTree(token, id)); }
-    await N.runWithConcurrency(names, 3, async function (name) {
-      const found = await D.findForClient(token, folders, name, by[name], treeOf, by[name][0].clientFolder);
-      if (found) reels = reels.concat(found);
-      else missing.push(name);
-    });
-    return N.send(res, 200, { ok: true, configured: true, reels: reels, missing: missing });
+    return N.send(res, 200, Object.assign({ ok: true, configured: true }, await scan(await N.buildState(), cfg)));
   } catch (err) {
     const mapped = N.errorPayload(err);
     return N.send(res, mapped.status, mapped.payload);
   }
 };
+module.exports.scan = scan;

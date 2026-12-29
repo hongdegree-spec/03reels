@@ -446,6 +446,10 @@ function withAssignee(text, name, person) {
   return rest + (name !== NOBODY && !person ? '|w=' + name : '');
 }
 
+/** 자동 확인이 이미 처리한 편집본. 같은 파일로 상태를 두 번 바꾸지 않게 '일정 규칙' 끝에 |e=파일ID로 적는다 */
+function seenEdit(text) { return (/\|\s*e\s*=\s*([\w-]+)/.exec(String(text || '')) || [])[1] || ''; }
+function withSeenEdit(text, id) { return String(text || '').replace(/\s*\|\s*e\s*=[^·|\n]*/g, '') + '|e=' + id; }
+
 function parseClientSummary(text) {
   const s = String(text || '');
   const cadenceM = /(주 1회|주 2회|격주)/.exec(s);
@@ -919,6 +923,8 @@ module.exports = {
   clientSummaryText: clientSummaryText,
   parseRuleText: parseRuleText,
   withAssignee: withAssignee,
+  seenEdit: seenEdit,
+  withSeenEdit: withSeenEdit,
   personIds: personIds,
   peopleProp: peopleProp,
   cleanIds: cleanIds,

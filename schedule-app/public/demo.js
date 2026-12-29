@@ -80,6 +80,7 @@
       return { ids: STEPS.map(function (s) { return id.replace(/-/g, '') + s[0]; }), folder: { name: f.name, url: link(id) }, maybe: !!f.maybe, editing: false, done: false, script: null, shoot: f.shoot || null, edit: f.edit || null, 'final': null };
     });
   }
+  var asks = [{ id: 'demo-cal-1', title: '대표님E 촬영', date: off(4), time: '14:00', client_id: 'e', tasks: [1, 2, 3, 4].map(function (n) { return 'e-r' + n + '-shoot'; }) }];
   function byId(id) { return tasks.filter(function (t) { return t.id === id; })[0]; }
   function fail(text) { return { ok: false, error: text }; }
 
@@ -116,6 +117,10 @@
   function answer(path, method, b, query) {
     if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, people: [{ id: 'demo-guest-1', name: '게스트1 (예시)' }, { id: 'demo-guest-2', name: '게스트2 (예시)' }], fetched_at: new Date().toISOString() };
     if (path === '/api/drive') return { ok: true, configured: true, reels: driveState(), missing: [] };
+    if (path === '/api/check') {
+      return { ok: true, configured: true, changed: { edit: 0, date: 0 }, errors: [], asks: asks.filter(function (a) { return !a.tasks.some(function (id) { return byId(id).due.slice(0, 10) === a.date; }); }) };
+    }
+    if (path === '/api/extend' && b['do'] === 'notshoot') { asks = asks.filter(function (a) { return a.id !== b.event; }); return { ok: true }; }
     if (path === '/api/extend') return extend(b);
     if (path === '/api/connect') {
       var who = b.client_id || query.get('client_id');

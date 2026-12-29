@@ -165,6 +165,8 @@
 - 허용 상태: `대기` · `진행 중` · `검토 요청` · `수정 중` · `완료`
 - `[웹앱등록]` 마커가 없는 행은 403.
 
+자동 확인: `POST /api/check` → `{ changed: { edit, date }, asks, errors }`. 드라이브의 새 편집본은 `검토 요청`으로, 캘린더에서 옮긴 앱 일정은 노션 날짜로 반영합니다. 구글 연결 키가 없으면 아무것도 하지 않습니다. 규칙은 `schedule-system/docs/05-sync-and-data-rules.md` 3-4, 10분 자동 실행은 `google/auto-check.gs`입니다.
+
 담당자 저장 요청: `{ "id": "업무 페이지 ID", "assignee": "이름", "people": ["노션 사용자 ID"], "editor": "편집자", "start": true }`
 
 - 보낸 칸만 바꿉니다. `people`을 비우면 이름만 `일정 규칙`에 적고 노션 `담당자` 칸은 비웁니다. `editor`는 편집 단계만 받습니다.

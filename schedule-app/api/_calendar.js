@@ -3,6 +3,7 @@
 /**
  * 구글 캘린더 도우미 (외부 npm 의존성 없음)
  * - 연장 등록으로 만든 회차의 일정을 넣고, 날짜가 바뀌면 앱이 넣은 일정만 옮긴다.
+ * - 앱이 넣은 일정을 사람이 캘린더에서 옮기면 그 날짜를 찾아 준다(pullMoves). 노션에 쓰는 일은 부르는 쪽이 한다.
  * - 직접 넣은 일정은 고치지 않고, 어떤 일정도 지우지 않는다.
  * - 규칙: schedule-system/docs/05-sync-and-data-rules.md 5절
  */
@@ -47,6 +48,7 @@ async function listEvents(token, step, query) {
       if (e.status === 'cancelled') return;
       out.push(Object.assign(whenOf(e), {
         id: e.id, title: String(e.summary || '').normalize('NFC'), key: ((e.extendedProperties || {}).private || {}).key || '',
+        at: ((e.extendedProperties || {}).private || {}).at || '',
       }));
     });
     next = r.json.nextPageToken || '';
@@ -60,6 +62,61 @@ function period(date, time) {
   if (!time) return { start: { date: date, dateTime: null, timeZone: null }, end: { date: addDay(date), dateTime: null, timeZone: null } };
   const end = new Date(Date.parse(date + 'T' + time + ':00Z') + 3600000).toISOString().slice(0, 19);
   return { start: { date: null, dateTime: date + 'T' + time + ':00', timeZone: 'Asia/Seoul' }, end: { date: null, dateTime: end, timeZone: 'Asia/Seoul' } };
+}
+
+function atOf(x) { return x.date + '|' + x.time; }
+/* 앱 일정에 붙이는 표식. at은 앱이 마지막으로 맞춘 날짜라서, 지금 날짜와 다르면 사람이 캘린더에서 옮긴 것이다 */
+function marks(round, x) { return { private: { round: round, key: x.key, at: atOf(x) } }; }
+function p2(n) { return String(n).padStart(2, '0'); }
+
+/**
+ * 회차의 릴스 → 캘린더 일정 목록. 원고·촬영은 같은 날짜와 시간끼리 1건, 업로드는 편마다 1건
+ * reels: [{ slot, no, steps: { script|shoot|upload: { d, t } } }]
+ */
+function planOf(prefix, who, reels) {
+  const plan = [];
+  Object.keys(NAMES).forEach(function (step) {
+    const groups = {};
+    reels.forEach(function (r) {
+      const x = r.steps[step];
+      if (!x || !x.d) return;
+      const g = x.d + '|' + x.t + (step === 'upload' ? '|' + r.slot : '');
+      (groups[g] = groups[g] || { step: step, date: x.d, time: x.t, who: who, key: prefix + r.slot + ':' + step, reels: [] }).reels.push(r);
+    });
+    Object.keys(groups).forEach(function (k) {
+      const g = groups[k];
+      const nos = g.reels.map(function (r) { return r.no; });
+      const run = nos.length > 1 && nos[nos.length - 1] - nos[0] === nos.length - 1;
+      g.title = '[' + { script: '원고', shoot: '촬영', upload: '업로드' }[step] + '] ' + who + ' | 릴스' +
+        (run ? p2(nos[0]) + '-' + p2(nos[nos.length - 1]) : nos.map(p2).join(', '));
+      plan.push(g);
+    });
+  });
+  return plan;
+}
+
+/**
+ * 사람이 캘린더에서 옮긴 앱 일정을 찾는다. 읽기만 한다.
+ * 앱이 맞춘 뒤 노션 날짜도 바뀌었으면 노션이 기준이므로 건너뛴다.
+ */
+async function pullMoves(token, round, plan) {
+  const out = [];
+  await Promise.all(Object.keys(NAMES).filter(calendarId).map(async function (step) {
+    (await listEvents(token, step, { privateExtendedProperty: 'round=' + round })).forEach(function (e) {
+      const x = plan.filter(function (p) { return p.step === step && p.key === e.key; })[0];
+      if (!x || !e.at || !e.date || /^\[취소\]/.test(e.title)) return;
+      if (e.at === atOf(x) && e.at !== atOf(e)) out.push({ item: x, date: e.date, time: e.time });
+    });
+  }));
+  return out;
+}
+
+/* 사람이 직접 적은 촬영 일정: 앱 표식이 없고 제목에 '촬영'이 있는 것 */
+async function ownShoots(token, from, to) {
+  if (!calendarId('shoot')) return [];
+  return (await listEvents(token, 'shoot', { timeMin: from + 'T00:00:00+09:00', timeMax: to + 'T23:59:59+09:00' })).filter(function (e) {
+    return !e.key && e.date && /촬영/.test(e.title) && !/취소/.test(e.title);
+  });
 }
 
 /**
@@ -90,12 +147,13 @@ async function syncEvents(token, round, plan) {
       for (const x of mine) {
         const old = own[x.key];
         delete own[x.key];
-        if (old && old.date === x.date && old.time === x.time && old.title === x.title) { out.linked += 1; continue; }
-        const body = Object.assign({ summary: x.title }, period(x.date, x.time));
+        const fresh = old && old.date === x.date && old.time === x.time && old.title === x.title;
+        if (fresh && old.at === atOf(x)) { out.linked += 1; continue; }
+        const body = Object.assign({ summary: x.title, extendedProperties: marks(round, x) }, period(x.date, x.time));
         if (old) {
           const m = await call(token, calendarId(step), '/' + old.id, body, 'PATCH');
           if (!m.ok) throw fail(step, m.status);
-          out.moved += 1;
+          out[fresh ? 'linked' : 'moved'] += 1;
           continue;
         }
         const same = have.some(function (e) {
@@ -105,7 +163,6 @@ async function syncEvents(token, round, plan) {
         const id = crypto.createHash('sha256').update(x.key).digest('hex').slice(0, 40);
         Object.assign(body, {
           status: 'confirmed', description: '홍프로듀싱 스케줄 앱에서 등록',
-          extendedProperties: { private: { round: round, key: x.key } },
         });
         let r = await call(token, calendarId(step), '', Object.assign({ id: id }, body));
         // 409: 앱이 넣었다가 캘린더에서 지운 일정. 같은 일정을 되살린다
@@ -125,4 +182,4 @@ async function syncEvents(token, round, plan) {
   return out;
 }
 
-module.exports = { SCOPE: SCOPE, NAMES: NAMES, syncEvents: syncEvents };
+module.exports = { SCOPE: SCOPE, NAMES: NAMES, calendarId: calendarId, planOf: planOf, pullMoves: pullMoves, ownShoots: ownShoots, syncEvents: syncEvents };
