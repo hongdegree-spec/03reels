@@ -1337,7 +1337,10 @@
     } else if (r.stage === '넘기기' || r.stage === '편집 중') {
       kind = open('edit') ? best(['final', 'edit']) : '';
       if (kind) step = 'edit';
-    } else if (r.stage === '업로드' && x['final'] && open('upload')) { step = 'upload'; kind = 'final'; }
+    } else if (r.stage === '업로드' && x['final'] && open('upload') && !(r.upload.d >= todayKstYmd())) {
+      // 편집이 끝나면 최종 영상은 늘 있으므로, 업로드일이 지났거나 없을 때만 올렸는지 묻는다
+      step = 'upload'; kind = 'final';
+    }
     if (!step) return null;
     var got = kind ? x[kind] : { sure: !x.maybe, why: x.maybe ? '번호가 달라 주제로 찾은 폴더예요.' : '', files: [] };
     var key = bareId(r.steps[step].id) + ':' + (kind ? got.files[0].id : x.folder.name);
@@ -1395,10 +1398,12 @@
       ['촬영 기한', lateDays(fixBy)],
       ['업로드', lateDays(g.uploadDue[0] && g.uploadDue[0].upload.d)]
     ].filter(function (x) { return x[1]; }).sort(function (a, b) { return b[1] - a[1]; });
+    // 편집까지 끝난 릴스는 업로드 당일에만 알린다
+    var nextUpload = g.uploadDue.filter(function (r) { return r.stage !== '업로드' || r.upload.d === today; })[0];
     var near = [
       g.next[0] && { d: g.next[0].shoot.d, s: '촬영', k: 'shoot' },
       g.scriptDue[0] && { d: g.scriptDue[0].script.d, s: '원고', k: 'script' },
-      g.uploadDue[0] && { d: g.uploadDue[0].upload.d, s: '업로드', k: 'upload' },
+      nextUpload && { d: nextUpload.upload.d, s: '업로드', k: 'upload' },
       fixBy && { d: fixBy, s: '촬영 기한', k: 'fix' }
     ].filter(function (x) { return x && x.d >= today && x.d <= plusDays(today, SOON[x.k]); }).sort(function (a, b) {
       return (a.s !== '촬영') - (b.s !== '촬영') || (a.d < b.d ? -1 : 1);
@@ -1505,7 +1510,6 @@
     editReview: { step: 'edit', kind: 'open', say: '편집본을 보고 피드백해 주세요', btn: '편집본 검수하기', tag: '편집 검수', wait: true },
     uploadDate: { step: 'upload', kind: 'date', say: '업로드일을 정해 주세요', btn: '업로드일 정하기' },
     uploadRedate: { step: 'upload', kind: 'redate', say: '업로드일을 다시 정해 주세요', btn: '업로드일 바꾸기' },
-    uploadReady: { step: 'upload', kind: 'jump', say: '업로드를 준비해 주세요', btn: '업로드 준비하기' },
     uploadCheck: { step: 'upload', kind: 'check', say: '업로드를 확인해 주세요', btn: '업로드 확인하기' },
     // 드라이브 제안: 번호와 주제가 맞은 파일 (감지)
     scriptFound: { step: 'script', kind: 'drive', say: '원고를 다 썼으면 완료 처리해 주세요', btn: '원고 완료 처리하기' },
@@ -1563,8 +1567,8 @@
       else if (soon('upload')) add('editCheck', ['upload']);
     } else if (stage === '업로드') {
       if (!r.upload.d) add('uploadDate', []);
+      // 편집까지 끝났으면 업로드 날이 되기 전에는 할 일이 없다
       else if (r.upload.d <= today) add('uploadCheck', ['upload']);
-      else if (soon('upload')) add('uploadReady', ['upload']);
     }
     return r.found ? withFound(r, g, out) : out;
   }
@@ -1578,10 +1582,6 @@
       // 원고 파일은 쓰기 전에도 만들어 두므로, 원고 할 일이 떠 있을 때만 바꾼다
       from = acts.filter(function (x) { return ACTS[x.name].step === 'script'; });
       rest = acts.filter(function (x) { return ACTS[x.name].step !== 'script'; });
-    } else if (f.step === 'upload' && f.kind) {
-      // 최종 영상은 업로드 날 전에도 있으므로, 업로드 날이 됐거나 날짜가 없을 때만 바꾼다
-      from = acts.filter(function (x) { return x.name !== 'uploadReady'; });
-      if (!from.length) return acts;
     }
     // 후보는 확실하지 않으므로 새로 띄우지 않고 급한 정도도 그대로 둔다
     if (!from.length && (!f.sure || f.step === 'script')) return acts;
@@ -1619,7 +1619,7 @@
     if (x.name === 'editSend') return isWaiting(edit) ? '편집 안 넘어감' : '편집자 미정';
     if (x.name === 'editReview') return '피드백 필요';
     if (x.name === 'editCheck') return (edit.status === '수정 중' ? '편집 수정 중' : '편집 진행 중') + (edit.editor ? '(' + edit.editor + ')' : '');
-    return x.name === 'uploadReady' ? '편집 완료' : '업로드 완료 전';
+    return x.due.d === today ? '편집 완료' : '업로드 완료 전';
   }
   function reelNames(reels) {
     var nos = reels.map(function (r) { return r.no; }).filter(Boolean).sort(function (a, b) { return a - b; }).map(pad2);
@@ -1678,7 +1678,8 @@
         row.say = '노션에 ' + step + ' 행을 만들어 주세요';
         row.btn = '노션에서 만들기';
       } else if (a.kind === 'check' && d === today && k === a.step) {
-        row.say = a.step === 'shoot' ? '마치면 촬영 완료로 바꿔 주세요' : '올린 뒤 업로드 완료로 바꿔 주세요';
+        row.say = a.step === 'shoot' ? '마치면 촬영 완료로 바꿔 주세요' : '업로드해 주세요';
+        if (a.step === 'upload') row.btn = '업로드하기';
       } else if (a.kind === 'date') {
         // 같은 대표님의 다른 회차도 같은 창에서 이어서 정할 수 있게 한다
         list.forEach(function (o) { if (o !== row && o.g.key === g.key && !o.missing && ACTS[o.name].kind === 'date') row.ids.push(o.g.id); });
