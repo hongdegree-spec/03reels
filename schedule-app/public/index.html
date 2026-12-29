@@ -335,8 +335,6 @@
   .ur .btn.blue, .ur .btn.blue:hover { background: var(--accent); border-color: var(--accent); }
   .ur .btn.ok, .ur .btn.ok:hover { background: #0B7A53; border-color: #0B7A53; }
   .ur .btn:hover { filter: brightness(1.08); }
-  .ur b small { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
-  .ur b small.late { color: var(--red); font-weight: 600; }
   .cy {
     background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
     padding: 14px 16px; margin-bottom: 9px; scroll-margin-top: 110px;
@@ -1385,7 +1383,6 @@
     // 계약 기간이 있는 회차만 기간으로 판단한다(날짜로 묶은 달은 제외)
     var period = !!g.start && !!g.end && g.kind !== 'month';
     g.day = period ? dayDiff(g.start, today) + 1 : 0;
-    g.total = period ? dayDiff(g.start, g.end) + 1 : 0;
     g.over = period && g.end < today ? dayDiff(g.end, today) : 0;
     g.fixBy = !period ? '' : [plusDays(g.start, SHOOT_WITHIN), g.end].sort()[0];
     g.found = left.filter(function (r) { return r.found; });
@@ -1497,14 +1494,15 @@
     scriptDate: { step: 'script', kind: 'date', say: '원고 작성일을 정해 주세요', btn: '원고 작성일 정하기' },
     scriptRedate: { step: 'script', kind: 'redate', say: '원고 작성일을 다시 정해 주세요', btn: '원고 작성일 바꾸기' },
     scriptWrite: { step: 'script', kind: 'open', say: '원고를 작성해 주세요', btn: '원고 작성하기' },
-    scriptReview: { step: 'script', kind: 'open', say: '원고를 검수해 주세요', btn: '원고 검수하기', tag: '원고 검수', idle: '검토 요청' },
-    scriptFix: { step: 'script', kind: 'open', say: '원고를 수정해 주세요', btn: '원고 수정하기', tag: '원고 수정', idle: '수정 중' },
+    scriptCheck: { step: 'script', kind: 'open', say: '원고 작성을 확인해 주세요', btn: '원고 확인하기' },
+    scriptReview: { step: 'script', kind: 'open', say: '원고를 검수해 주세요', btn: '원고 검수하기', tag: '원고 검수', wait: true },
+    scriptFix: { step: 'script', kind: 'open', say: '원고를 수정해 주세요', btn: '원고 수정하기', tag: '원고 수정', wait: true },
     shootDate: { step: 'shoot', kind: 'date', say: '촬영 일정을 잡아 주세요', btn: '촬영 일정 잡기' },
     shootReady: { step: 'shoot', kind: 'jump', say: '촬영을 준비해 주세요', btn: '촬영 준비하기' },
     shootCheck: { step: 'shoot', kind: 'check', say: '촬영을 확인해 주세요', btn: '촬영 확인하기' },
-    editSend: { step: 'edit', kind: 'open', say: '편집을 넘겨 주세요', btn: '편집 넘기기', tag: '편집 대기', idle: '촬영 끝남' },
-    editCheck: { step: 'edit', kind: 'check', say: '편집이 끝났는지 확인해 주세요', btn: '편집 확인하기', tag: '편집 확인' },
-    editReview: { step: 'edit', kind: 'open', say: '편집본을 검수해 주세요', btn: '편집본 검수하기', tag: '편집 검수', idle: '검토 요청' },
+    editSend: { step: 'edit', kind: 'open', say: '편집을 넘겨 주세요', btn: '편집 넘기기', tag: '편집 대기', wait: true },
+    editCheck: { step: 'edit', kind: 'check', say: '편집을 끝내야 해요. 진행 상황을 확인해 주세요', btn: '편집 확인하기' },
+    editReview: { step: 'edit', kind: 'open', say: '편집본을 보고 피드백해 주세요', btn: '편집본 검수하기', tag: '편집 검수', wait: true },
     uploadDate: { step: 'upload', kind: 'date', say: '업로드일을 정해 주세요', btn: '업로드일 정하기' },
     uploadRedate: { step: 'upload', kind: 'redate', say: '업로드일을 다시 정해 주세요', btn: '업로드일 바꾸기' },
     uploadReady: { step: 'upload', kind: 'jump', say: '업로드를 준비해 주세요', btn: '업로드 준비하기' },
@@ -1534,6 +1532,8 @@
       out.push({ name: name, r: r, g: g, due: due, missing: !r.steps[ACTS[name].step] });
     }
     function soon(k) { return !!r[k].d && r[k].d <= plusDays(today, SOON[k]); }
+    // 촬영이 3일 안이거나, 촬영도 안 했는데 업로드가 4일 안
+    var shootNear = !!r.shoot.d && (soon('shoot') || (soon('upload') && r.upload.d >= r.shoot.d));
     // 지금 단계는 여유가 있을 때, 뒤 일정이 비었거나 어긋났는지 본다
     function plan() {
       if (!r.shoot.d) add('shootDate', ['fix', 'upload']);
@@ -1546,14 +1546,15 @@
     if ((stage === '원고' || stage === '촬영') && r.shoot.d && isPastShoot(r.shoot, today)) add('shootCheck', ['shoot']);
     else if (stage === '원고') {
       var waiting = status === '검토 요청' ? 'scriptReview' : (status === '수정 중' ? 'scriptFix' : '');
-      if (r.script.d ? soon('script') : (waiting || soon('shoot'))) add(waiting || 'scriptWrite', DATE_STEPS);
+      // 촬영이 코앞인데 원고가 안 끝났으면 원고 마감일과 상관없이 원고부터 확인한다
+      if (shootNear && !isDone(r.steps.script)) add('scriptCheck', ['shoot']);
+      else if (r.script.d ? soon('script') : waiting) add(waiting || 'scriptWrite', DATE_STEPS);
       else if (r.shoot.d && r.script.d >= r.shoot.d) add('scriptRedate', ['shoot']);
-      else if (soon('shoot')) add('shootReady', ['shoot']);
       else if (r.shoot.d && !r.script.d) add('scriptDate', ['shoot', 'upload']);
       else if (r.shoot.d) plan();
       if (!r.shoot.d) plan();
     } else if (stage === '촬영') {
-      if (soon('shoot')) add('shootReady', ['shoot']);
+      if (shootNear) add(isDone(r.steps.script) ? 'shootReady' : 'scriptCheck', ['shoot']);
       plan();
     } else if (stage === '넘기기') add('editSend', ['upload']);
     else if (stage === '피드백') add('editReview', ['upload']);
@@ -1593,6 +1594,39 @@
     return { script: g.noScriptDue.filter(needsDate), shoot: g.noShoot.filter(needsDate), upload: g.noUpload.filter(needsDate) };
   }
 
+  /* 줄에 적는 근거 날짜: '촬영 3일 전' · '오늘 업로드' · '원고 마감 2일 지남' */
+  var DUE_NAME = { script: '원고 마감', shoot: '촬영', upload: '업로드', fix: '촬영 기한', round: '회차 종료' };
+  function dueText(due, today) {
+    var n = dayDiff(today, due.d);
+    return n ? DUE_NAME[due.k] + ' ' + Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘 ' + DUE_NAME[due.k];
+  }
+  /* 릴스 1편이 지금 어떤 상태라서 이 할 일이 떴는지 */
+  function actState(x, today) {
+    var a = ACTS[x.name];
+    var r = x.r;
+    var edit = r.steps.edit || {};
+    if (x.missing) return '';
+    if (a.kind === 'drive') return (r.found.kind ? FILE_NAME[r.found.kind] : '‘업완’ 폴더') + (r.found.sure ? ' 있음' : ' 후보');
+    if (a.kind === 'date') return DATE_NAME[a.step] + ' 미정';
+    if (x.name === 'scriptRedate') return '원고 마감 ' + dayText(r.script.d) + ', 촬영 ' + dayText(r.shoot.d);
+    if (x.name === 'uploadRedate') return '업로드 ' + dayText(r.upload.d) + ', 촬영 ' + dayText(r.shoot.d);
+    if (a.step === 'script') {
+      return ({ '진행 중': '원고 작성 중', '검토 요청': '원고 검수 요청 중', '수정 중': '원고 수정 중' }[(r.steps.script || {}).status] || '원고 시작 전') +
+        (x.due.k !== 'script' && r.script.d && r.script.d < today ? ', 마감 ' + dayDiff(r.script.d, today) + '일 지남' : '');
+    }
+    if (x.name === 'shootReady') return '원고 완료';
+    if (x.name === 'shootCheck') return '촬영 완료 전';
+    if (x.name === 'editSend') return isWaiting(edit) ? '편집 안 넘어감' : '편집자 미정';
+    if (x.name === 'editReview') return '피드백 필요';
+    if (x.name === 'editCheck') return (edit.status === '수정 중' ? '편집 수정 중' : '편집 진행 중') + (edit.editor ? '(' + edit.editor + ')' : '');
+    return x.name === 'uploadReady' ? '편집 완료' : '업로드 완료 전';
+  }
+  function reelNames(reels) {
+    var nos = reels.map(function (r) { return r.no; }).filter(Boolean).sort(function (a, b) { return a - b; }).map(pad2);
+    if (nos.length < reels.length) return reels.length + '편';
+    return '릴스' + (nos.length > 4 ? nos[0] + ' 외 ' + (nos.length - 1) + '편' : nos.join('·'));
+  }
+
   /* 할 일 → 줄. 회차마다 기간이 다르므로 같은 회차의 같은 할 일만 1줄로 합친다 */
   function urgentRows(m) {
     var today = m.today;
@@ -1603,7 +1637,7 @@
       g.reels.forEach(function (r) { if (!r.fin) acts = acts.concat(nextActs(r, g, today)); });
       // 같은 날 찍을 원고가 남았으면 '촬영 준비'보다 '원고 작성'이 먼저다
       var writing = {};
-      acts.forEach(function (x) { if (x.name === 'scriptWrite') writing[x.r.shoot.d] = true; });
+      acts.forEach(function (x) { if (x.name === 'scriptWrite' || x.name === 'scriptCheck') writing[x.r.shoot.d] = true; });
       acts.forEach(function (x) {
         if (x.name === 'shootReady' && writing[x.r.shoot.d]) return;
         var a = ACTS[x.name];
@@ -1620,7 +1654,6 @@
       var g = row.g;
       var d = row.due.d;
       var k = row.due.k;
-      var own = k === a.step;
       var past = !!d && d < today;
       var near = !!d && d <= plusDays(today, SOON[k]);
       var step = STEP_SHORT[a.step];
@@ -1631,44 +1664,32 @@
       row.say = a.say;
       row.btn = a.btn;
       row.kind = a.kind;
-      row.cls = sure ? 'ok' : (past || row.name === 'shootCheck' ? 'bad' : (near || a.idle || a.kind === 'redate' ? 'mid' : 'blue'));
-      row.tag = a.kind === 'drive' ? '드라이브 ' + (sure ? '감지' : '후보')
-        : a.tag || (a.kind === 'date' ? step + ' 미정' : (past ? step + (own ? ' 지남' : ' 지연') : (d === today && own ? '오늘 ' + step : step + ' 임박')));
       row.title = g.title;
-      row.period = !g.day ? '' : (g.over ? '기간 ' + g.over + '일 지남' : (g.day < 1 ? '시작 D-' + (1 - g.day) : g.day + '일차 · 종료 ' + relDue(g.end, '')));
-      // 회차 종료일로 판단한 줄은 이름 아래 기간 표시가 그 이유다
-      var when = k === 'fix' ? '촬영 기한 ' + relDue(d, '')
-        : !near || k === 'round' ? (a.idle || '')
-        : (own ? '' : STEP_SHORT[k] + ' ') + relDue(d, '');
-      var count = row.reels.length + '편';
+      // 원고 마감까지 넘긴 채 촬영이 다가오면 지난 일로 본다
+      var late = past || row.name === 'shootCheck' || (row.name === 'scriptCheck' && row.reels.some(function (r) { return r.script.d && r.script.d < today; }));
+      row.cls = sure ? 'ok' : (late ? 'bad' : (near || a.wait || a.kind === 'redate' ? 'mid' : 'blue'));
+      // 배지는 언제까지인지, 아래 줄은 지금 상태와 릴스. 아직 먼 회차 종료일은 판단에 쓸 일이 없어 적지 않는다
+      var when = d && (k !== 'round' || near) ? dueText(row.due, today) : '';
+      row.tag = a.kind === 'drive' ? '드라이브 ' + (sure ? '감지' : '후보') : when || a.tag || step + '일 미정';
       if (row.missing) {
         row.kind = 'open';
         row.cls = 'blue';
         row.tag = step + ' 행 없음';
         row.say = '노션에 ' + step + ' 행을 만들어 주세요';
         row.btn = '노션에서 만들기';
-        when = '';
-      } else if (a.kind === 'drive') {
-        var kinds = {};
-        row.reels.forEach(function (r) { var n = r.found.kind ? FILE_NAME[r.found.kind] : '‘업완’ 폴더'; kinds[n] = (kinds[n] || 0) + 1; });
-        count = Object.keys(kinds).map(function (n) { return n + ' ' + kinds[n] + '편'; }).join(' · ') + (sure ? ' 확인' : ' 후보');
-        if (sure) when = '';
-      } else if (a.kind === 'redate' && !past) {
-        row.tag = '날짜 순서';
-        when = a.step === 'script' ? '촬영 전날까지 끝나야 함' : '촬영일보다 빠름';
-      } else if (own && d === today && a.kind === 'check') {
-        row.say = a.step === 'shoot' ? '오늘 촬영이에요. 마치면 확인해 주세요' : '오늘 업로드하고 확인해 주세요';
-        when = '';
+      } else if (a.kind === 'check' && d === today && k === a.step) {
+        row.say = a.step === 'shoot' ? '마치면 촬영 완료로 바꿔 주세요' : '올린 뒤 업로드 완료로 바꿔 주세요';
       } else if (a.kind === 'date') {
-        var n = undated(g);
-        count = DATE_STEPS.filter(function (x) { return n[x].length; }).map(function (x) { return STEP_SHORT[x] + ' ' + n[x].length + '편'; }).join(' · ') + ' 미정';
         // 같은 대표님의 다른 회차도 같은 창에서 이어서 정할 수 있게 한다
         list.forEach(function (o) { if (o !== row && o.g.key === g.key && !o.missing && ACTS[o.name].kind === 'date') row.ids.push(o.g.id); });
-      } else if (row.name === 'shootReady') {
-        var left = row.reels.filter(function (r) { return !isDone(r.steps.script); }).length;
-        if (left) count += ' · 원고 ' + left + '편 남음';
       }
-      row.state = (when ? when + ' · ' : '') + count;
+      var groups = [];
+      row.items.forEach(function (x) {
+        var text = actState(x, today);
+        var same = groups.filter(function (o) { return o.text === text; })[0];
+        if (same) same.reels.push(x.r); else groups.push({ text: text, reels: [x.r] });
+      });
+      row.state = (a.kind === 'drive' && near && !sure ? when + ' · ' : '') + groups.map(function (o) { return reelNames(o.reels) + (o.text ? ' ' + o.text : ''); }).join(' · ');
     });
     var level = { bad: 0, ok: 1, mid: 2, blue: 3 };
     return list.sort(function (a, b) {
@@ -1698,11 +1719,9 @@
     var note = drive.state === 'loading' ? '드라이브 확인 중…' : (drive.state === 'error' ? '드라이브를 확인하지 못해 노션 기준으로만 보여 드려요.' : '');
     $('urgent-box').innerHTML =
       '<div class="pn-head"><h2>긴급태스크</h2><span class="pl' + (rows.length ? ' bad' : '') + '">' + rows.length + '건</span>' +
-        (rows.length ? '<span class="pn-note">지금 할 일만 급한 순서로 모았어요. 위에서부터 하시면 돼요.</span>' : '') +
         (note ? '<span class="pn-note" role="status">' + note + '</span>' : '') + '</div>' +
       (rows.length ? '<ul class="urs">' + rows.map(function (row) {
-        return '<li class="ur"><span class="pl ' + row.cls + '">' + esc(row.tag) + '</span><b>' + esc(row.title) +
-          (row.period ? '<small' + (row.g.over ? ' class="late"' : '') + '>' + row.period + '</small>' : '') + '</b>' +
+        return '<li class="ur"><span class="pl ' + row.cls + '">' + esc(row.tag) + '</span><b>' + esc(row.title) + '</b>' +
           '<span class="ur-say">' + esc(row.say) + '</span><span class="ur-state">' + esc(row.state) + '</span>' + urgentButton(row) + '</li>';
       }).join('') + '</ul>' : '<p class="pn-none">지금 바로 할 일이 없어요.</p>');
   }
