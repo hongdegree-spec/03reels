@@ -384,6 +384,25 @@
     background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
     padding: 14px 14px 12px; box-shadow: var(--shadow);
   }
+  .ac-card.sev-0 { border-left: 4px solid #DC2626; }
+  .ac-card.sev-1 { border-left: 4px solid #F59E0B; }
+  .ac-card.sev-2 { border-left: 4px solid #8B5CF6; }
+  .ac-card.sev-3 { border-left: 4px solid #3B82F6; }
+  .ac-card.is-done { background: #FCFCFD; }
+  .ac-group-label { font-size: 11px; font-weight: 800; color: var(--muted); padding: 5px 2px 0; display: flex; align-items: center; gap: 7px; }
+  .ac-group-label::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .ac-priority {
+    display: inline-flex; align-items: center; height: 21px; padding: 0 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 800; white-space: nowrap;
+  }
+  .ac-priority.sev-0 { background: var(--red-bg); color: var(--red); }
+  .ac-priority.sev-1 { background: var(--amber-bg); color: var(--amber); }
+  .ac-priority.sev-2 { background: #EDE9FE; color: #6D28D9; }
+  .ac-priority.sev-3 { background: #DBEAFE; color: #1D4ED8; }
+  .ac-priority.sev-4 { background: #F0F2F5; color: var(--text-2); }
+  .ac-priority.sev-5 { background: #EEF0F3; color: var(--text-2); }
+  .ac-priority.sev-6 { background: var(--green-bg); color: var(--green); }
+  .ac-name-month { font-weight: 800; }
   .ac-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
   .ac-head-main { min-width: 0; flex: 1; }
   .ac-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -647,7 +666,7 @@
             <h2 class="urgent-title" id="allclients-title">대표별 전체 정리</h2>
             <span class="urgent-count" id="allclients-count">0곳</span>
           </div>
-          <span class="urgent-order">대표님별 · 11월분 · 12월분 회차별 묶음 · 진행률 · 바로 처리</span>
+          <span class="urgent-order">대표님 · 월별 카드 분리 · 우선순위 순 · 진행률 · 바로 처리</span>
         </div>
         <div class="allclients-list" id="allclients-list"></div>
       </section>
@@ -1279,6 +1298,59 @@
     return info;
   }
 
+  /* ── (대표님 · 월) 카드 독립 우선순위 ──
+     0 긴급(지남) → 1 임박(당일·D-5 / 계약 D-2) → 2 검수·피드백 → 3 확인·전달 → 4 미정 → 5 진행 중 → 6 완료
+     같은 등급 안: 오래된 달 먼저 → 남은 단계 많은 순 → 대표님명 순 */
+  var CARD_SEV_LABELS = ['긴급', '임박', '검수', '확인', '미정', '진행 중', '완료'];
+  var CARD_URGENT_SHORT = {
+    1: '소재', 2: '원고 마감일', 4: '원고 검수 필요', 5: '원고 피드백 대기',
+    6: '촬영일', 9: '촬영본 업로드 확인', 10: '촬영본 감지', 11: '편집 피드백 필요',
+    12: '편집본 최종 확인', 13: '업로드일', 16: '인사이트 추출'
+  };
+
+  function cardPriorityInfo(m, rd, items) {
+    var contract = m.contract || { dday: null, tone: 'ok', badge: '진행 중' };
+    var allDone = rd.stepsTotal > 0 && rd.remaining === 0;
+    // 다 끝난 달은 계약 알림만 남아 있어도 완료 그룹으로 내린다. (인사이트 추출처럼 달 안에 미완료 후속이 있으면 우선순위에 반영)
+    var use = allDone ? items.filter(function (it) { return it.typeId !== 17; }) : items;
+    var sorted = use.slice().sort(function (a, b) {
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      if (a.typeId !== b.typeId) return a.typeId - b.typeId;
+      return (a.sortIdx || 0) - (b.sortIdx || 0);
+    });
+    var rep = sorted[0] || null;
+    var sev;
+    var reason = '';
+    if (rep) {
+      if (rep.typeId === 17) {
+        var cd = (contract.dday === null || contract.dday === undefined) ? null : contract.dday;
+        if (cd !== null && cd < 0) { sev = 0; reason = '계약 기간 지남'; }
+        else { sev = 1; reason = cd === 0 ? '오늘 계약 만료' : (cd !== null ? '계약 D-' + cd : '계약 만료 임박'); }
+      } else if (rep.rank === 1) {
+        sev = 0; reason = rep.badge;
+      } else if (rep.rank === 2) {
+        sev = 1;
+        if (rep.typeId === 8) reason = rep.dday === 0 ? '오늘 촬영' : '촬영 D-' + rep.dday;
+        else if (rep.typeId === 14) reason = rep.dday === 0 ? '오늘 업로드' : '업로드 D-' + rep.dday;
+        else reason = rep.badge;
+      } else if (rep.rank === 3) {
+        sev = 2; reason = CARD_URGENT_SHORT[rep.typeId] || rep.badge;
+      } else if (rep.rank === 4) {
+        sev = 3; reason = CARD_URGENT_SHORT[rep.typeId] || rep.badge;
+      } else {
+        sev = 4; reason = CARD_URGENT_SHORT[rep.typeId] || rep.badge;
+      }
+    } else if (rd.stepsTotal === 0) {
+      sev = 5; reason = '작업 없음';
+    } else if (rd.remaining === 0) {
+      sev = 6; reason = '완료';
+    } else {
+      sev = 5; reason = '진행 중';
+    }
+    var label = (sev <= 4) ? (CARD_SEV_LABELS[sev] + ' · ' + reason) : reason;
+    return { sev: sev, label: label, reason: reason, rep: rep };
+  }
+
   function buildAllClientsModel(today, includeAll) {
     if (!today) today = todayKstYmd();
     var urgent = evaluateUrgent(state, today);
@@ -1374,6 +1446,16 @@
         if (a.sortKey !== b.sortKey) return a.sortKey < b.sortKey ? -1 : 1;
         return 0;
       });
+      if (!rounds.length) {
+        rounds.push({
+          ym: '', label: '회차 없음', sortKey: '9999-99', reels: [], manual: [],
+          stages: {
+            script: { done: 0, total: 0 }, shoot: { done: 0, total: 0 },
+            edit: { done: 0, total: 0 }, upload: { done: 0, total: 0 }
+          },
+          stepsTotal: 0, stepsDone: 0, reelsTotal: 0, reelsDone: 0
+        });
+      }
 
       var totalSteps = 0, doneSteps = 0, totalReels = 0, doneReels = 0;
       rounds.forEach(function (rd) {
@@ -1410,9 +1492,14 @@
       });
 
       var contract = contractStatusInfo(cl, today);
-      return {
+      var currentRound = null;
+      for (var ri = rounds.length - 1; ri >= 0; ri -= 1) {
+        if (rounds[ri].remaining > 0) { currentRound = rounds[ri]; break; }
+      }
+      if (!currentRound) currentRound = rounds[rounds.length - 1] || null;
+      var model = {
         client: cl, key: ckey, name: cl.name,
-        contract: contract, rounds: rounds,
+        contract: contract, rounds: rounds, currentRound: currentRound,
         contractUrgent: contractUrgentByClient[cl.id || ''] || contractUrgentByClient[cl.name] || null,
         stepsTotal: totalSteps, stepsDone: doneSteps,
         pct: totalSteps ? Math.round(doneSteps * 100 / totalSteps) : 0,
@@ -1420,8 +1507,38 @@
         remainingReels: totalReels - doneReels,
         remainingRounds: rounds.filter(function (rd) { return rd.stepsTotal > rd.stepsDone; }).map(function (rd) { return rd.label; })
       };
+      return model;
     });
-    return { models: models, urgentByReel: urgentByReel, urgent: urgent };
+
+    // 1 카드 = 1 (대표님 · 월). 카드마다 독립 점수(sev)를 매겨 우선순위 순으로 센다.
+    var cards = [];
+    models.forEach(function (m) {
+      m.rounds.forEach(function (rd) {
+        var isCurrent = m.currentRound === rd;
+        var items = [];
+        rd.reels.forEach(function (r) {
+          var it = urgentByReel[r.key];
+          if (it && items.indexOf(it) === -1) items.push(it);
+        });
+        if (isCurrent && m.contractUrgent && items.indexOf(m.contractUrgent) === -1) items.push(m.contractUrgent);
+        rd.isCurrent = isCurrent;
+        rd.urgentItems = items;
+        cards.push({ model: m, round: rd, isCurrent: isCurrent, priority: cardPriorityInfo(m, rd, items) });
+      });
+    });
+    cards.sort(function (a, b) {
+      if (a.priority.sev !== b.priority.sev) return a.priority.sev - b.priority.sev;
+      var ya = a.round.sortKey || '9999-99';
+      var yb = b.round.sortKey || '9999-99';
+      if (ya !== yb) return ya < yb ? -1 : 1;
+      var ra = a.round.remaining || 0, rb = b.round.remaining || 0;
+      if (ra !== rb) return rb - ra;
+      var na = String(a.model.name || '').localeCompare(String(b.model.name || ''), 'ko');
+      if (na !== 0) return na;
+      return 0;
+    });
+    cards.forEach(function (c, i) { c.order = i + 1; });
+    return { models: models, cards: cards, urgentByReel: urgentByReel, urgent: urgent };
   }
 
   function notionItemForReel(reel, stepObj, stage) {
@@ -1513,15 +1630,15 @@
 
     var pct = rd.pct;
     var stageCounts = '';
-    if (opts.detail) {
+    if (opts.detail || opts.stageCounts) {
       stageCounts = '<div class="ac-round-stagecounts">' + STEPS.map(function (st) {
         var x = rd.stages[st.key];
         return '<span>' + esc(st.short) + ' ' + x.done + '/' + x.total + '</span>';
       }).join(' · ') + '</div>';
     }
+    var headName = opts.bare ? '' : '<span class="ac-round-name">' + esc(rd.label) + '</span>';
     return '<div class="ac-round" data-ac-round="' + esc(rd.ym || 'etc') + '" data-ac-round-label="' + esc(rd.label) + '">' +
-      '<div class="ac-round-head">' +
-        '<span class="ac-round-name">' + esc(rd.label) + '</span>' +
+      '<div class="ac-round-head">' + headName +
         '<span class="ac-round-meta">' + (rd.reelsTotal ? rd.reelsTotal + '편 · ' : '') + '완료 <b>' + rd.stepsDone + '/' + rd.stepsTotal + '</b> · ' + pct + '%</span>' +
         '<div class="ac-bar small' + (pct === 100 && rd.stepsTotal > 0 ? ' green' : '') + '"><i style="width:' + pct + '%"></i></div>' +
       '</div>' + stageCounts +
@@ -1534,35 +1651,37 @@
     if (!box) return;
     allActionCache = [];
     var model = buildAllClientsModel(todayKstYmd(), false);
+    var cards = model.cards;
     var models = model.models;
-    $('allclients-count').textContent = models.length + '곳';
-    $('allclients-count').classList.toggle('zero', models.length === 0);
-    if (!models.length) {
-      box.innerHTML = '<div class="urgent-empty">표시할 대표님이 없어요. 대표님을 등록하면 이곳에 11월분·12월분 회차별로 정리돼요.</div>';
+    $('allclients-count').textContent = cards.length + '카드 · ' + models.length + '곳';
+    $('allclients-count').classList.toggle('zero', cards.length === 0);
+    if (!cards.length) {
+      box.innerHTML = '<div class="urgent-empty">표시할 대표님이 없어요. 대표님을 등록하면 이곳에 대표님·월별 카드가 우선순위 순으로 정리돼요.</div>';
       return;
     }
     var html = '';
-    models.forEach(function (m) {
+    var doneLabelShown = false;
+    cards.forEach(function (card) {
+      var m = card.model;
       var cl = m.client;
+      var rd = card.round;
       var contract = m.contract;
-      var monthChips = m.rounds.map(function (rd) {
-        var cls = (rd.stepsTotal > 0 && rd.stepsDone === rd.stepsTotal) ? 'done' : 'active';
-        return '<span class="ac-month-chip ' + cls + '">' + esc(rd.label) + '</span>';
-      }).join('');
+      var prio = card.priority;
+      var pct = rd.pct || 0;
+      if (prio.sev === 6 && !doneLabelShown) {
+        html += '<div class="ac-group-label">완료된 회차</div>';
+        doneLabelShown = true;
+      }
       var metaParts = [];
       if (cl.monthly_count) metaParts.push('월 ' + cl.monthly_count + '편');
       if (cl.cadence_label) metaParts.push(cl.cadence_label);
       if (contract.start || contract.end) {
         metaParts.push('계약 ' + (contract.start ? mdDate(contract.start) : '—') + ' ~ ' + (contract.end ? mdDate(contract.end) : '진행 중'));
       }
-      if (m.remainingRounds.length) metaParts.push('남은 회차 ' + m.remainingRounds.length + '개 (' + m.remainingRounds.join(' · ') + ')' + (m.remainingReels ? ' · 남은 ' + m.remainingReels + '편' : ''));
-      else if (m.reelsTotal) metaParts.push('모든 회차 완료');
 
-      var roundsHtml = m.rounds.map(function (rd) {
-        return roundBlockHtml(rd, model.urgentByReel, allActionCache, {});
-      }).join('');
+      var roundsHtml = roundBlockHtml(rd, model.urgentByReel, allActionCache, { bare: true, stageCounts: true });
 
-      if (m.contractUrgent) {
+      if (card.isCurrent && m.contractUrgent) {
         var cItem = m.contractUrgent;
         var ci = allActionCache.length;
         allActionCache.push(cItem);
@@ -1577,21 +1696,25 @@
           '</div></div>' +
         '</div>';
       }
-      if (!roundsHtml) roundsHtml = '<div class="ac-empty">등록된 작업이 없어요.</div>';
 
-      html += '<article class="ac-card" data-ac-client="' + esc(m.name) + '" data-ac-client-id="' + esc(cl.id || '') + '">' +
+      var showContractBadge = card.isCurrent && (contract.tone !== 'ok' || contract.dday !== null);
+
+      html += '<article class="ac-card sev-' + prio.sev + (prio.sev === 6 ? ' is-done' : '') + '" ' +
+        'data-ac-card="' + esc(m.name + '::' + (rd.ym || 'etc')) + '" data-ac-client="' + esc(m.name) + '" ' +
+        'data-ac-client-id="' + esc(cl.id || '') + '" data-ac-month="' + esc(rd.ym || 'etc') + '" ' +
+        'data-ac-round-label="' + esc(rd.label) + '" data-ac-priority="' + card.order + '" data-ac-severity="' + prio.sev + '">' +
         '<div class="ac-head">' +
           '<div class="ac-head-main">' +
             '<div class="ac-title-row">' +
-              '<button type="button" class="ac-name" data-ac-open="' + esc(cl.id || cl.name) + '">' + esc(m.name) + '</button>' +
-              monthChips +
-              '<span class="ac-contract-badge ' + contract.tone + '" data-ac-contract-badge>' + esc(contract.badge) + '</span>' +
+              '<button type="button" class="ac-name" data-ac-open="' + esc(cl.id || cl.name) + '">' + esc(m.name) + ' <span class="ac-name-month">· ' + esc(rd.label) + '</span></button>' +
+              '<span class="ac-priority sev-' + prio.sev + '" data-ac-priority-badge>' + esc(prio.label) + '</span>' +
+              (showContractBadge ? '<span class="ac-contract-badge ' + contract.tone + '" data-ac-contract-badge>' + esc(contract.badge) + '</span>' : '') +
             '</div>' +
             '<div class="ac-meta">' + esc(metaParts.join(' · ')) + '</div>' +
           '</div>' +
           '<div class="ac-progress">' +
-            '<span class="ac-progress-label">계약 회차 진행률 <b>' + m.stepsDone + '/' + m.stepsTotal + '</b> · ' + m.pct + '%</span>' +
-            '<div class="ac-bar' + (m.pct === 100 && m.stepsTotal > 0 ? ' green' : '') + '"><i style="width:' + m.pct + '%"></i></div>' +
+            '<span class="ac-progress-label">' + esc(rd.label) + ' 진행률 <b>' + rd.stepsDone + '/' + rd.stepsTotal + '</b> · ' + pct + '%</span>' +
+            '<div class="ac-bar' + (pct === 100 && rd.stepsTotal > 0 ? ' green' : '') + '"><i style="width:' + pct + '%"></i></div>' +
           '</div>' +
           '<div class="ac-head-actions">' +
             '<button type="button" class="btn small ghost" data-ac-open="' + esc(cl.id || cl.name) + '">상세</button>' +
