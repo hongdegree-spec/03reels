@@ -5,7 +5,8 @@
     "api/state.js": { "maxDuration": 15 },
     "api/tasks.js": { "maxDuration": 20 },
     "api/clients.js": { "maxDuration": 30 },
-    "api/drive.js": { "maxDuration": 30 }
+    "api/drive.js": { "maxDuration": 30 },
+    "api/extend.js": { "maxDuration": 60 }
   },
   "headers": [
     {

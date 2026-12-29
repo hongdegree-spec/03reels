@@ -1,15 +1,16 @@
 'use strict';
 
 /**
- * 구글 드라이브 읽기 전용 도우미 (외부 npm 의존성 없음)
- * - 권한 범위는 drive.metadata.readonly: 파일 이름·만든 날·링크만 읽고 본문은 읽을 수 없다.
- * - GET 요청만 보낸다. 만들기·이름 변경·이동·삭제 코드는 두지 않는다.
+ * 구글 드라이브 도우미 (외부 npm 의존성 없음)
+ * - 읽기 권한 범위는 drive.metadata.readonly: 파일 이름·만든 날·링크만 읽고 본문은 읽을 수 없다.
+ * - 쓰기는 연장 등록 때 빈 릴스 폴더를 만드는 createFolder 하나뿐이다. 이름 변경·이동·삭제 코드는 두지 않는다.
  * - 규칙: schedule-system/docs/02-page-todo-urgent.md 2-7절, 5절
  */
 
 const crypto = require('crypto');
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.metadata.readonly';
+const WRITE_SCOPE = 'https://www.googleapis.com/auth/drive';
 const FOLDER = 'application/vnd.google-apps.folder';
 const GDOC = 'application/vnd.google-apps.document';
 const CLIENTS_FOLDER_NAME = '01클라이언트';
@@ -26,13 +27,15 @@ function driveConfig() {
   throw Object.assign(new Error('드라이브 연결 키 형식이 올바르지 않아요. 환경변수를 확인해 주세요.'), { status: 502 });
 }
 
-let cached = null;
-async function accessToken(cfg) {
+const cache = {};
+async function accessToken(cfg, scope) {
+  const want = scope || SCOPE;
+  const cached = cache[want];
   const now = Math.floor(Date.now() / 1000);
   if (cached && cached.email === cfg.email && cached.exp - 60 > now) return cached.token;
   const b64 = function (o) { return Buffer.from(JSON.stringify(o)).toString('base64url'); };
   const aud = 'https://oauth2.googleapis.com/token';
-  const head = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: cfg.email, scope: SCOPE, aud: aud, iat: now, exp: now + 3600 });
+  const head = b64({ alg: 'RS256', typ: 'JWT' }) + '.' + b64({ iss: cfg.email, scope: want, aud: aud, iat: now, exp: now + 3600 });
   const sig = crypto.sign('RSA-SHA256', Buffer.from(head), cfg.key).toString('base64url');
   const resp = await fetch(aud, {
     method: 'POST',
@@ -40,9 +43,9 @@ async function accessToken(cfg) {
     body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: head + '.' + sig }).toString(),
   });
   const j = await resp.json().catch(function () { return {}; });
-  if (!resp.ok || !j.access_token) throw Object.assign(new Error('드라이브에 연결하지 못했어요. 연결 키를 확인해 주세요.'), { status: 502 });
-  cached = { email: cfg.email, token: j.access_token, exp: now + (j.expires_in || 3600) };
-  return cached.token;
+  if (!resp.ok || !j.access_token) throw Object.assign(new Error('구글에 연결하지 못했어요. 연결 키를 확인해 주세요.'), { status: 502 });
+  cache[want] = { email: cfg.email, token: j.access_token, exp: now + (j.expires_in || 3600) };
+  return j.access_token;
 }
 
 async function listFiles(token, q) {
@@ -153,7 +156,7 @@ function newest(a, b) { return a.at === b.at ? a.name.localeCompare(b.name, 'ko'
 
 /**
  * 릴스마다 드라이브 단서를 짝짓는다.
- * sure=true  : 번호와 주제가 맞는 릴스 폴더에서 찾음
+ * sure=true  : 노션에 저장된 폴더(folderId)이거나, 번호와 주제가 맞는 릴스 폴더에서 찾음
  * sure=false : 사람이 먼저 열어 봐야 하는 후보 (why에 이유)
  * others     : 여러 대표님이 함께 쓰는 폴더일 때 다른 대표님 이름. 번호 체계가 달라 주제로만 찾고 모두 후보로 둔다
  */
@@ -166,8 +169,16 @@ function matchReels(tree, reels, others) {
     const text = f.path.slice(1).map(function (p) { return p.name; }).join(' ') + ' ' + f.name;
     return !others || !others.some(function (n) { return text.indexOf(n) >= 0; });
   }
+  // 노션에 저장해 둔 폴더가 있으면 이름이나 번호가 바뀌어도 그 폴더로 본다
+  reels.forEach(function (r) {
+    const own = r.folderId && tops.filter(function (d) { return d.id === r.folderId; })[0];
+    if (!own) return;
+    pick[r.key] = { dir: own, sure: true, why: '' };
+    taken[own.id] = true;
+  });
   if (!others) reels.forEach(function (r) {
-    const same = numbered.filter(function (d) { return r.no && leadNo(d.name) === r.no; })
+    if (pick[r.key]) return;
+    const same = numbered.filter(function (d) { return !taken[d.id] && r.no && leadNo(d.name) === r.no; })
       .sort(function (a, b) { return cover(r.topic, b.name) - cover(r.topic, a.name); })[0];
     if (!same || (r.topic && !related(r.topic, same.name))) return;
     pick[r.key] = { dir: same, sure: !!r.topic, why: r.topic ? '' : '주제가 비어 있어 번호만 보고 찾았어요.' };
@@ -248,9 +259,38 @@ function sharedNames(folderName) {
   return m ? m[1].replace(/[^가-힣]/g, '').match(/.{3}/g) || [] : null;
 }
 
+function folderIdOf(url) { return (/\/folders\/([\w-]+)/.exec(String(url || '')) || [])[1] || ''; }
+
+/* 새 폴더 1개. 같은 번호 폴더가 있는지는 부르는 쪽에서 먼저 확인한다 */
+async function createFolder(token, parentId, name) {
+  const resp = await fetch('https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&fields=id,name,webViewLink', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: name, mimeType: FOLDER, parents: [parentId] }),
+  });
+  const j = await resp.json().catch(function () { return {}; });
+  if (resp.ok && j.id) return slim(j, []);
+  throw Object.assign(new Error(resp.status === 403 || resp.status === 404
+    ? '드라이브에 폴더를 만들 권한이 없어요. ‘' + CLIENTS_FOLDER_NAME + '’ 폴더를 연결 계정에 ‘편집자’로 공유해 주세요.'
+    : '드라이브 폴더를 만들지 못했어요 (HTTP ' + resp.status + ').'), { status: 502 });
+}
+async function childFolders(token, parentId) {
+  return (await listFiles(token, "'" + parentId + "' in parents and mimeType = '" + FOLDER + "'")).map(function (d) { return slim(d, []); });
+}
+/* 대표님 개인 폴더. 이름으로 찾고, 없으면 노션 클라이언트 DB에 적힌 폴더를 쓴다 */
+function ownFolder(folders, name, savedUrl) {
+  const saved = folderIdOf(savedUrl);
+  return folders.filter(function (d) { return !sharedNames(d.name) && bareName(d.name) === name; })[0] || (saved ? { id: saved } : null);
+}
+/* 새 릴스 폴더를 만들 대표님 개인 폴더. 여러 대표님이 함께 쓰는 폴더에는 만들지 않는다 */
+async function ownFolderId(token, savedUrl, name) {
+  const own = ownFolder(await clientFolders(token), name, savedUrl);
+  return own ? own.id : '';
+}
+
 /* 대표님 한 분: 개별 폴더를 먼저 보고, 없는 릴스만 함께 쓰는 폴더에서 후보를 찾는다 */
-async function findForClient(token, folders, name, reels, treeOf) {
-  const own = folders.filter(function (d) { return !sharedNames(d.name) && bareName(d.name) === name; })[0];
+async function findForClient(token, folders, name, reels, treeOf, savedUrl) {
+  const own = ownFolder(folders, name, savedUrl);
   const shared = folders.filter(function (d) { return (sharedNames(d.name) || []).indexOf(name) >= 0; })[0];
   let out = own ? matchReels(await treeOf(own.id), reels) : [];
   const got = {};
@@ -264,5 +304,6 @@ async function findForClient(token, folders, name, reels, treeOf) {
 
 module.exports = {
   driveConfig: driveConfig, accessToken: accessToken, readTree: readTree, matchReels: matchReels,
+  WRITE_SCOPE: WRITE_SCOPE, createFolder: createFolder, childFolders: childFolders, ownFolderId: ownFolderId, folderIdOf: folderIdOf, leadNo: leadNo,
   clientFolders: clientFolders, findForClient: findForClient, bareName: bareName,
 };

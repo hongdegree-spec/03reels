@@ -26,7 +26,7 @@ function reelsByClient(state) {
     let r = null;
     if (parent) {
       const no = /^릴스\s*_?\s*(\d+)/.exec(parent.title);
-      r = reel(bare(parent.id), { no: no ? Number(no[1]) : 0, topic: parent.topic || '', client: parent.client_id || t.client_id, name: parent.client_name, done: parent.status === '완료' });
+      r = reel(bare(parent.id), { no: no ? Number(no[1]) : 0, topic: parent.topic || '', folderId: D.folderIdOf(parent.folder_url), client: parent.client_id || t.client_id, name: parent.client_name, done: parent.status === '완료' });
     } else if (app && t.step !== 'etc') {
       r = reel(bare(t.client_id) + app[2] + ':' + app[3], { no: Number(app[3]), client: t.client_id, name: app[1] });
     }
@@ -40,6 +40,7 @@ function reelsByClient(state) {
     const c = clients[bare(r.client)];
     if (!r.ids.length || (c && String(c.check_status || '').replace(/\s/g, '') === '계약만료')) return;
     const name = D.bareName(c ? c.name : r.name);
+    r.clientFolder = c ? c.folder_url : '';
     if (name) (out[name] = out[name] || []).push(r);
   });
   Object.keys(out).forEach(function (name) {
@@ -65,7 +66,7 @@ module.exports = async function handler(req, res) {
     const trees = {};
     function treeOf(id) { return trees[id] || (trees[id] = D.readTree(token, id)); }
     await N.runWithConcurrency(names, 3, async function (name) {
-      const found = await D.findForClient(token, folders, name, by[name], treeOf);
+      const found = await D.findForClient(token, folders, name, by[name], treeOf, by[name][0].clientFolder);
       if (found) reels = reels.concat(found);
       else missing.push(name);
     });

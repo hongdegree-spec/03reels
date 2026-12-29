@@ -41,7 +41,7 @@ const P = {
   taskGenKey: '일정 생성 키', // rich_text
   taskRule: '일정 규칙', // rich_text  ← [웹앱등록] 마커
   taskGoal: '기간 목표 수량', // number
-  // 업무DB — 읽기 전용(회차별 표기용, 이 앱은 값을 쓰지 않는다)
+  // 업무DB — 회차 표기용. 연장 등록(api/extend.js)으로 새 행을 만들 때만 쓰고, 기존 행의 값은 바꾸지 않는다
   taskParent: '상위 항목', // relation (릴스 상위 행)
   taskRound: '계약 회차', // select
   taskRoundOrder: '계약 순번', // number
@@ -51,6 +51,7 @@ const P = {
   taskClientName: '클라이언트', // select
   taskEditor: '편집자', // rich_text
   taskResult: '결과 링크', // url (폴더 주소일 때만 쓴다)
+  taskField: '분야', // multi_select (연장 등록 때 직전 회차 값을 이어 쓴다)
 };
 
 const STEPS = [
@@ -572,14 +573,9 @@ function sameId(a, b) {
   return String(a || '').replace(/-/g, '').toLowerCase() === String(b || '').replace(/-/g, '').toLowerCase();
 }
 
-/**
- * 마커가 들어간 행만 조회한다.
- * - 1차: 노션 query filter(rich_text contains '[웹앱등록]')
- * - 2차: 응답을 JS에서 한 번 더 확인(마커 없는 행·휴지통 행 제외)
- */
-async function queryMarkedPages(kind, markerProp) {
+/* 휴지통이 아닌 행을 조건으로 조회한다. 마커 확인은 부르는 쪽에서 한다 */
+async function queryPages(kind, filter) {
   const info = targetInfo(kind);
-  const filter = { property: markerProp, rich_text: { contains: MARKER } };
   const all = [];
   let cursor = null;
   for (let page = 0; page < 20; page += 1) {
@@ -594,12 +590,21 @@ async function queryMarkedPages(kind, markerProp) {
       break;
     }
   }
-  return all.filter(function (p) {
-    if (!p) return false;
-    if (p.archived === true || p.in_trash === true) return false;
-    const props = p.properties || {};
-    return plainRichText(props[markerProp]).indexOf(MARKER) !== -1;
-  });
+  return all.filter(function (p) { return p && p.archived !== true && p.in_trash !== true; });
+}
+
+function hasMarker(page, markerProp) {
+  return plainRichText(((page && page.properties) || {})[markerProp]).indexOf(MARKER) !== -1;
+}
+
+/**
+ * 마커가 들어간 행만 조회한다.
+ * - 1차: 노션 query filter(rich_text contains '[웹앱등록]')
+ * - 2차: 응답을 JS에서 한 번 더 확인(마커 없는 행·휴지통 행 제외)
+ */
+async function queryMarkedPages(kind, markerProp) {
+  const pages = await queryPages(kind, { property: markerProp, rich_text: { contains: MARKER } });
+  return pages.filter(function (p) { return hasMarker(p, markerProp); });
 }
 
 async function createPage(kind, properties) {
@@ -700,6 +705,7 @@ function mapTaskPage(p, nameById) {
     topic: plainRichText(props[P.taskTopic]),
     editor: plainRichText(props[P.taskEditor]),
     folder_url: folderUrl(props[P.taskResult]),
+    calendar_linked: /캘린더=등록/.test(ruleText),
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
   };
@@ -849,6 +855,9 @@ module.exports = {
   cycleTaskProperties: cycleTaskProperties,
   manualTaskProperties: manualTaskProperties,
   sameId: sameId,
+  queryPages: queryPages,
+  hasMarker: hasMarker,
+  folderUrl: folderUrl,
   queryMarkedPages: queryMarkedPages,
   createPage: createPage,
   getPage: getPage,
