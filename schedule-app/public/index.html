@@ -1583,7 +1583,9 @@
     if ((stage === '원고' || stage === '촬영') && r.shoot.d && (isPastShoot(r.shoot, today) || (written && r.shoot.d === today))) add('shootCheck', ['shoot']);
     else if (stage === '원고') {
       var waiting = status === '검토 요청' ? 'scriptReview' : (status === '수정 중' ? 'scriptFix' : '');
-      if (waiting && (soon('script') || soon('shoot') || !r.script.d)) add(waiting, DATE_STEPS);
+      var hurry = soon('script') || soon('shoot') || !r.script.d;
+      // 검수 요청은 회차 카드에 바로 보여 주고, 긴급태스크에는 원고 마감·촬영 기준일부터 올린다
+      if (waiting && (hurry || waiting === 'scriptReview')) add(waiting, DATE_STEPS, !hurry);
       // 촬영 5~2일 전: 마감일이 비었거나 늦으면 마감일부터, 아니면 원고를 다 썼는지 먼저 묻는다
       else if (soon('shoot') && r.shoot.d > plusDays(today, 1) && (!r.script.d || wrong)) add(wrong ? 'scriptRedate' : 'scriptDate', ['shoot']);
       else if (soon('shoot') || (r.script.d && r.script.d <= today)) add('scriptCheck', DATE_STEPS);
@@ -1960,6 +1962,7 @@
       return d < today ? '<span class="late">' + dayText(d) + ' 지남</span>' : dayText(d) + (t ? ' ' + t : '') + (tail || '');
     }
     var total = g.reels.length;
+    var review = g.left.filter(function (r) { return r.stage === '원고' && (r.steps.script || {}).status === '검토 요청'; }).length;
     var scriptLeft = g.left.some(function (r) { return !isDone(r.steps.script) && STAGE_ORDER.indexOf(r.stage) < 2; });
     var firstShoot = g.past[0] || g.next[0];
     var shootText = '';
@@ -1988,6 +1991,7 @@
           (g.start ? '<span class="pl per">' + slashDate(g.start) + '~' + slashDate(g.end) + '</span>' : '') +
           '<span class="pl">' + total + '편</span>' +
           '<span class="pl ' + g.badge[1] + '">' + esc(g.badge[0]) + '</span>' +
+          (review ? '<span class="pl ok">원고 검수 대기 ' + review + '편</span>' : '') +
           (g.handoff.length ? '<span class="pl blue">편집 할당 전 ' + g.handoff.length + '편</span>' : '') +
         '</div>' + sum + bars + '</div>' +
         '<button type="button" class="btn small cy-toggle" data-round-toggle="' + esc(g.id) + '" aria-expanded="' + (on ? 'true' : 'false') + '" ' +
@@ -3747,11 +3751,14 @@
       var li = e.target.closest('[data-go]');
       if (li) goRound(li.getAttribute('data-go'), li.getAttribute('data-go-reels').split('\n'));
     });
-    // 긴급태스크에서 노션을 열었다가 돌아오면 바뀐 상태를 다시 읽는다
+    // 노션을 열었다가 돌아오거나, 1분 넘게 지나 이 화면으로 돌아오면 바뀐 상태를 다시 읽는다. 창을 열어 둔 동안은 건드리지 않는다
+    var readAt = Date.now();
     document.addEventListener('click', function (e) { if (e.target.closest('[data-out]')) wentOut = true; });
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState !== 'visible' || !wentOut || loading || (sched && sched.view !== 'pick')) return;
+      if (document.visibilityState !== 'visible' || loading || (sched && sched.view !== 'pick')) return;
+      if (!wentOut && (Date.now() - readAt < 60000 || document.body.classList.contains('modal-open'))) return;
       wentOut = false;
+      readAt = Date.now();
       closeSched();
       loadState({ silent: true }).then(loadDrive);
     });
