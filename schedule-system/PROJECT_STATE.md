@@ -83,3 +83,4 @@
 - [x] `긴급태스크` 단순화·회차 월분 표기 통일 배포 완료 (2026-12-25 00:44 KST)
 - [x] 페이지별 기획서 작성·검수 → `schedule-system/README.md` + `docs/01~05` (2026-12-25)
 - [x] Vercel 웹 앱 최초 배포 완료 — `https://hongproducing-schedule-app.vercel.app` (PR #9 머지, 2026-12-25 00:45 KST, 노션 연결됨 확인)
+- [x] **`지금 필요한 것` 17종 확정 (2026-12-29)**: 원고 5 · 촬영 4 · 편집 3 · 업로드 4 · 계약·관리 1. `schedule-system/docs/02-page-todo-urgent.md` 2절에 명세 반영. `schedule-app/public/index.html`에 판정·한글 버튼·테스트 미리보기(`?demo=1`)를 `pickle/urgent-tasks-17` 브랜치로 구현(프리뷰 배포, `api/` 변경 없음, `main` 병합 전)

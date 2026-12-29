@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#ffffff">
 <meta name="description" content="홍프로듀싱 스케줄·할일 — 노션 클라이언트 DB·업무DB 실연동 웹 앱">
 <title>홍프로듀싱 스케줄·할일</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111317'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root {
@@ -153,6 +154,9 @@
   }
   .banner.info { background: var(--amber-bg); color: #7C4A06; border-color: #F3DDBB; }
   .banner.error { background: var(--red-bg); color: #991B1B; border-color: #F6CACA; }
+  .banner.demo { background: #EEF4FF; color: #1D4ED8; border-color: #CFE0FF; align-items: center; }
+  .banner-btn { border: 1px solid currentColor; background: transparent; color: inherit; font-weight: 700; font-size: 11.5px; border-radius: 8px; padding: 4px 9px; cursor: pointer; flex-shrink: 0; }
+  .banner-btn:hover { background: rgba(37, 99, 235, .08); }
   .banner-msg { flex: 1; }
   .banner-x {
     border: 0; background: transparent; color: inherit; cursor: pointer;
@@ -258,8 +262,8 @@
     border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap;
   }
   .tag.t-client { background: #F0F2F5; color: #343A46; }
-  .tag.t-step.st-script { background: var(--accent-bg); color: var(--accent-ink); }
-  .tag.t-step.st-shoot { background: var(--amber-bg); color: var(--amber); }
+  .tag.t-step.st-script { background: var(--amber-bg); color: var(--amber); }
+  .tag.t-step.st-shoot { background: var(--accent-bg); color: var(--accent-ink); }
   .tag.t-step.st-edit { background: #F1EDFF; color: #5B3FD1; }
   .tag.t-step.st-upload { background: var(--green-bg); color: var(--green); }
   .tag.t-step.st-etc { background: #F0F2F5; color: var(--text-2); }
@@ -322,6 +326,57 @@
   .pcell.all-done { background: var(--green-bg); }
   .pcell.all-done .pk, .pcell.all-done .pd, .pcell.all-done .pv { color: var(--green); }
 
+  /* ── 지금 필요한 것 (17종 긴급태스크) ── */
+  .urgent-section { margin-bottom: 14px; }
+  .urgent-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; padding: 0 2px; }
+  .urgent-head-left { display: flex; align-items: center; gap: 8px; }
+  .urgent-title { margin: 0; font-size: 16.5px; font-weight: 800; letter-spacing: -0.02em; }
+  .urgent-count { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; background: #111317; color: #fff; font-size: 11.5px; font-weight: 700; }
+  .urgent-count.zero { background: #EEF0F3; color: var(--text-2); }
+  .urgent-order { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .urgent-list { display: flex; flex-direction: column; gap: 8px; }
+  .urgent-group-label { font-size: 11px; font-weight: 800; color: var(--muted); padding: 5px 2px 0; display: flex; align-items: center; gap: 7px; }
+  .urgent-group-label::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .urgent-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--surface); border: 1px solid var(--line); border-left: 4px solid #C7CCD4;
+    border-radius: 12px; padding: 11px 12px 11px 13px; box-shadow: 0 1px 1px rgba(16, 24, 40, .02);
+  }
+  .urgent-item.u-script { border-left-color: #F59E0B; background: #FFFDF6; }
+  .urgent-item.u-shoot { border-left-color: #3B82F6; background: #FAFCFF; }
+  .urgent-item.u-edit { border-left-color: #8B5CF6; background: #FCFBFF; }
+  .urgent-item.u-upload { border-left-color: #10B981; background: #F9FEFB; }
+  .urgent-item.u-contract { border-left-color: #9CA3AF; background: #FAFAFB; }
+  .urgent-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 3px; }
+  .urgent-who { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; font-weight: 700; color: var(--text-2); }
+  .urgent-stage-tag { display: inline-flex; align-items: center; height: 19px; padding: 0 6px; border-radius: 5px; font-size: 10.5px; font-weight: 800; }
+  .urgent-item.u-script .urgent-stage-tag { background: #FEF3C7; color: #92400E; }
+  .urgent-item.u-shoot .urgent-stage-tag { background: #DBEAFE; color: #1D4ED8; }
+  .urgent-item.u-edit .urgent-stage-tag { background: #EDE9FE; color: #6D28D9; }
+  .urgent-item.u-upload .urgent-stage-tag { background: #D1FAE5; color: #047857; }
+  .urgent-item.u-contract .urgent-stage-tag { background: #E5E7EB; color: #374151; }
+  .urgent-badge { font-size: 10.5px; font-weight: 700; color: var(--muted); }
+  .urgent-state { font-size: 13.5px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.4; }
+  .urgent-state .u-topic { color: var(--text-2); font-weight: 600; }
+  .urgent-side { flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
+  .u-btn {
+    display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 12px;
+    border-radius: 9px; border: 1px solid transparent; font-size: 12px; font-weight: 800;
+    cursor: pointer; white-space: nowrap; transition: transform .1s, filter .12s;
+  }
+  .u-btn:hover { filter: brightness(.97); }
+  .u-btn:active { transform: scale(.96); }
+  .u-btn.pending, .u-btn[disabled] { opacity: .55; cursor: progress; }
+  .u-btn.u-script { background: #FEF3C7; color: #92400E; border-color: #F5D48A; }
+  .u-btn.u-shoot { background: #DBEAFE; color: #1D4ED8; border-color: #BFD8FF; }
+  .u-btn.u-edit { background: #EDE9FE; color: #6D28D9; border-color: #D8CEFB; }
+  .u-btn.u-upload { background: #D1FAE5; color: #047857; border-color: #A7EACD; }
+  .u-btn.u-contract { background: #E5E7EB; color: #374151; border-color: #D2D6DE; }
+  .urgent-empty { background: var(--surface); border: 1px dashed var(--line-strong); border-radius: 12px; padding: 16px; text-align: center; font-size: 12.5px; color: var(--text-2); font-weight: 600; }
+  .urgent-empty.zero { display: none; }
+  .urgent-item.demo-flash { animation: uflash .55s ease; }
+  @keyframes uflash { 0% { box-shadow: 0 0 0 3px rgba(37, 99, 235, .25); } 100% { box-shadow: 0 1px 1px rgba(16, 24, 40, .02); } }
+
   /* ── 모달 / 시트 ─────────────────────── */
   .backdrop {
     position: fixed; inset: 0; z-index: 60; background: rgba(15, 18, 25, .45);
@@ -370,6 +425,10 @@
   .sheet-actions { display: flex; gap: 8px; justify-content: flex-end; }
   .sheet-actions .btn { height: 44px; padding: 0 16px; font-size: 13.5px; }
   .confirm-desc { margin: 0; font-size: 13px; color: var(--text-2); line-height: 1.6; }
+  .action-input { width: 100%; height: 44px; font-size: 14px; }
+  .check-list { display: flex; flex-direction: column; gap: 8px; }
+  .check-row { display: flex; align-items: center; gap: 9px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .check-row input { width: 17px; height: 17px; accent-color: #111317; }
 
   /* ── 토스트 ──────────────────────────── */
   .toast {
@@ -378,9 +437,12 @@
     font-size: 12.5px; font-weight: 600; max-width: min(92vw, 520px);
     box-shadow: 0 12px 30px rgba(0, 0, 0, .25); opacity: 0; pointer-events: none;
     transition: opacity .2s, transform .2s; text-align: center; line-height: 1.45;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
   }
-  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
   .toast.err { background: #B91C1C; }
+  .toast-undo { border: 0; background: rgba(255, 255, 255, .18); color: #fff; font-weight: 800; font-size: 12px; border-radius: 8px; padding: 5px 9px; cursor: pointer; flex-shrink: 0; }
+  .toast-undo:hover { background: rgba(255, 255, 255, .28); }
 
   /* ── 반응형 ──────────────────────────── */
   @media (min-width: 640px) {
@@ -399,6 +461,8 @@
     .pcell .pv { font-size: 13px; }
   }
   @media (max-width: 480px) {
+    .urgent-item { flex-wrap: wrap; }
+    .urgent-side { width: 100%; justify-content: flex-end; }
     .qa-opts { grid-template-columns: 1fr 1fr; }
     .qa-opts .mini-field:first-child { grid-column: 1 / -1; }
     .task { padding: 12px; gap: 8px; }
@@ -425,6 +489,7 @@
     </div>
     <div class="top-actions">
       <span class="badge loading" id="conn-badge" role="status" aria-live="polite"><i class="bdot"></i>확인 중</span>
+      <button class="btn ghost" id="btn-demo" type="button">테스트 미리보기</button>
       <button class="btn ghost" id="btn-refresh" type="button">새로고침</button>
       <button class="btn primary" id="btn-add-client" type="button">+ 클라이언트</button>
     </div>
@@ -455,6 +520,18 @@
     </div>
 
     <div id="tasks-main" hidden>
+      <section class="urgent-section" id="urgent-section" aria-labelledby="urgent-title">
+        <div class="urgent-head">
+          <div class="urgent-head-left">
+            <h2 class="urgent-title" id="urgent-title">지금 필요한 것</h2>
+            <span class="urgent-count" id="urgent-count">0건</span>
+          </div>
+          <span class="urgent-order">지남 → 당일·임박 → 검수·피드백 → 확인·전달 → 미정</span>
+        </div>
+        <div class="urgent-list" id="urgent-list"></div>
+      </section>
+
+      <div id="tasks-rest">
       <form class="card quick-add" id="quick-form" autocomplete="off">
         <div class="qa-row">
           <input class="field-input qa-title" id="qa-title" type="text" maxlength="120" placeholder="단건 할 일 빠르게 추가 (예: 최태영 썸네일 수정)" aria-label="할 일 제목" required>
@@ -501,6 +578,7 @@
       </div>
 
       <div class="list" id="task-list"></div>
+      </div>
     </div>
   </section>
 
@@ -584,6 +662,22 @@
   </div>
 </div>
 
+<!-- ═══════════ 지금 필요한 것 — 동작 모달 ═══════════ -->
+<div class="backdrop" id="action-modal" hidden>
+  <form class="sheet confirm-sheet" id="action-form" novalidate autocomplete="off">
+    <div class="sheet-head">
+      <div>
+        <h2 class="sheet-title" id="action-title">제목</h2>
+        <p class="sheet-sub" id="action-sub" hidden></p>
+      </div>
+      <button class="icon-btn" id="btn-action-close" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div id="action-body"></div>
+    <div class="form-error" id="action-error" hidden></div>
+    <div class="sheet-actions" id="action-actions"></div>
+  </form>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -617,6 +711,9 @@
   var submittingClient = false;
   var archiveTarget = null;
   var toastTimer = null;
+  var demoMode = false;
+  var urgentCache = [];
+  var actionCtx = { onConfirm: null };
 
   function $(id) { return document.getElementById(id); }
   function esc(v) {
@@ -718,17 +815,339 @@
     if (da !== db) return da < db ? -1 : 1;
     return String(a.title || '').localeCompare(String(b.title || ''), 'ko');
   }
+  function ymdOffset(n) {
+    var t = parseYmd(todayKstYmd());
+    return t ? toYmd(addDays(t, n)) : '';
+  }
+
+  /* ─────────────────────────────────────────────
+     지금 필요한 것 — 17종 긴급태스크 판정
+     우선순위: 지남 → 당일/임박 → 검수/피드백 → 확인/전달 → 미정
+     ───────────────────────────────────────────── */
+  var URGENT_SOON_DAYS = 5;      // 촬영·업로드 임박 (D-5부터)
+  var CONTRACT_SOON_DAYS = 2;    // 계약 만료 임박 (D-2부터)
+  var INSIGHT_RECENT_DAYS = 7;   // 업로드 완료 후 인사이트 추출 노출 기간 (D+7까지)
+  var STAGE_NAMES = { script: '원고', shoot: '촬영', edit: '편집', upload: '업로드', contract: '계약·관리' };
+  var URGENT_TYPES = {
+    1:  { key: 'u01', stage: 'script',   badge: '소재 미정',         btn: '소재 선정',      action: 'pickTopic',      rank: 5 },
+    2:  { key: 'u02', stage: 'script',   badge: '원고 미정',         btn: '날짜 정하기',    action: 'pickScriptDate', rank: 5 },
+    3:  { key: 'u03', stage: 'script',   badge: '원고 마감 지남',     btn: '노션',           action: 'openNotion',     rank: 1 },
+    4:  { key: 'u04', stage: 'script',   badge: '원고 검수 필요',     btn: '검수 완료',      action: 'scriptDone',     rank: 3 },
+    5:  { key: 'u05', stage: 'script',   badge: '원고 피드백 대기',   btn: '노션',           action: 'openNotion',     rank: 3 },
+    6:  { key: 'u06', stage: 'shoot',    badge: '촬영일 미확정',      btn: '촬영일 확정',    action: 'pickShootDate',  rank: 5 },
+    7:  { key: 'u07', stage: 'shoot',    badge: '촬영 지남',         btn: '촬영 완료',      action: 'shootDone',      rank: 1 },
+    8:  { key: 'u08', stage: 'shoot',    badge: '촬영 임박',         btn: '준비 체크',      action: 'checklist',      rank: 2 },
+    9:  { key: 'u09', stage: 'shoot',    badge: '촬영본 업로드 확인', btn: '파일 업로드 완료', action: 'confirmUpload',  rank: 4 },
+    10: { key: 'u10', stage: 'edit',     badge: '촬영본 감지',       btn: '드라이브',       action: 'openDrive',      rank: 4 },
+    11: { key: 'u11', stage: 'edit',     badge: '편집 피드백 필요',   btn: '드라이브',       action: 'openDrive',      rank: 3 },
+    12: { key: 'u12', stage: 'edit',     badge: '편집본 최종 확인',   btn: '편집 완료',      action: 'editDone',       rank: 3 },
+    13: { key: 'u13', stage: 'upload',   badge: '업로드일 미정',      btn: '날짜 지정',      action: 'pickUploadDate', rank: 5 },
+    14: { key: 'u14', stage: 'upload',   badge: '업로드 임박',       btn: '업로드 완료',    action: 'uploadDone',     rank: 2 },
+    15: { key: 'u15', stage: 'upload',   badge: '업로드 지남',       btn: '업로드 완료',    action: 'uploadDone',     rank: 1 },
+    16: { key: 'u16', stage: 'upload',   badge: '인사이트 추출',     btn: '인사이트 정리',  action: 'confirmInsight', rank: 4 },
+    17: { key: 'u17', stage: 'contract', badge: '계약 만료 임박',     btn: '연장/입금 확인', action: 'confirmContract', rank: 2 }
+  };
+  var URGENT_GROUPS = [
+    { rank: 1, label: '지남' },
+    { rank: 2, label: '오늘 · 임박' },
+    { rank: 3, label: '검수 · 피드백' },
+    { rank: 4, label: '확인 · 전달' },
+    { rank: 5, label: '미정 · 날짜 정하기' }
+  ];
+
+  function parseTopicFromTitle(title) {
+    var s = String(title || '').trim();
+    var m = /^릴스\s*\d+\s*[·\-.:]?\s*(.*)$/.exec(s);
+    if (!m) return '';
+    var rest = (m[1] || '').trim();
+    var isStage = function (x) { return /^(원고작성|원고|촬영|편집디렉팅|편집|업로드)$/.test(String(x || '').trim()); };
+    var parts = rest.split(/\s*·\s*/);
+    if (parts.length >= 2 && isStage(parts[parts.length - 1])) rest = parts.slice(0, -1).join(' · ').trim();
+    else if (isStage(rest)) rest = '';
+    return rest;
+  }
+
+  function normalizeReels(stateObj) {
+    var map = {};
+    var keys = [];
+    (stateObj.tasks || []).forEach(function (t) {
+      if (!t || !t.is_cycle || !t.gen_key || String(t.gen_key).indexOf('cycle:') !== 0) return;
+      var parts = String(t.gen_key).split(':');
+      if (parts.length < 5) return;
+      var step = parts[parts.length - 1];
+      if (step === 'writing') step = 'script';
+      else if (step === 'filming') step = 'shoot';
+      else if (step === 'editing') step = 'edit';
+      if (step !== 'script' && step !== 'shoot' && step !== 'edit' && step !== 'upload') return;
+      var key = parts.slice(0, -1).join(':');
+      var reel = map[key];
+      if (!reel) {
+        reel = {
+          key: key, client_id: t.client_id || '', client_name: t.client_name || parts[1] || '',
+          ym: /^\d{4}-\d{2}$/.test(parts[2]) ? parts[2] : '', no: parts[3] || '',
+          steps: {}, topic: '', insight_done: false, shoot_uploaded: false, feedback_pending: false
+        };
+        map[key] = reel;
+        keys.push(key);
+      }
+      if (!reel.client_id && t.client_id) reel.client_id = t.client_id;
+      if (!reel.client_name && t.client_name) reel.client_name = t.client_name;
+      reel.steps[step] = {
+        task: t, id: t.id || '', status: t.status || '대기', due: t.due || '',
+        assignee: t.assignee || '', notion_url: t.notion_url || ''
+      };
+      if (t.topic) reel.topic = String(t.topic);
+      if (t.insight_done === true) reel.insight_done = true;
+      if (t.shoot_uploaded === true) reel.shoot_uploaded = true;
+      if (t.feedback_pending === true) reel.feedback_pending = true;
+      if (!reel.topic) {
+        var tp = parseTopicFromTitle(t.title);
+        if (tp) reel.topic = tp;
+      }
+    });
+    return keys.map(function (k) { return map[k]; });
+  }
+
+  function reelMonthLabel(reel) {
+    var ym = reel.ym;
+    if (!/^\d{4}-\d{2}$/.test(ym)) {
+      var dues = ['script', 'shoot', 'edit', 'upload'].map(function (k) {
+        return reel.steps[k] ? reel.steps[k].due : '';
+      }).filter(Boolean).sort();
+      if (dues.length) ym = dues[0].slice(0, 7);
+    }
+    if (/^\d{4}-\d{2}$/.test(ym)) return Number(ym.slice(5, 7)) + '월';
+    return '회차 미지정';
+  }
+
+  function clientPeriodDates(cl) {
+    var m = /(\d{4}-\d{2}-\d{2})\s*~\s*(\d{4}-\d{2}-\d{2})/.exec(String((cl && cl.period) || ''));
+    var start = (cl && cl.contract_start) || (m ? m[1] : '');
+    var end = (m ? m[2] : '');
+    if (cl && cl.contract_end && parseYmd(cl.contract_end)) end = cl.contract_end;
+    return { start: parseYmd(start) ? start : '', end: parseYmd(end) ? end : '' };
+  }
+
+  function evaluateUrgent(stateObj, today) {
+    if (!today) today = todayKstYmd();
+    var todayDt = parseYmd(today);
+    function diff(ymd) {
+      var d = parseYmd(ymd);
+      if (!d || !todayDt) return null;
+      return Math.round((d.getTime() - todayDt.getTime()) / 86400000);
+    }
+    var clients = (stateObj.clients || []).filter(function (c) { return c && c.check_status !== '계약만료'; });
+    var activeById = {};
+    var activeByName = {};
+    clients.forEach(function (c) {
+      if (c.id) activeById[c.id] = c;
+      if (c.name) activeByName[c.name] = c;
+    });
+    var reels = normalizeReels(stateObj).filter(function (r) {
+      if (clients.length === 0) return false;
+      if (r.client_id && activeById[r.client_id]) return true;
+      if (activeByName[r.client_name]) return true;
+      return false;
+    });
+
+    var items = [];
+    var aggMissing = {};
+    reels.forEach(function (reel) {
+      var st = reel.steps;
+      var sc = st.script || { status: '대기', due: '', id: '', task: null, notion_url: '' };
+      var sh = st.shoot || { status: '대기', due: '', id: '', task: null, notion_url: '' };
+      var ed = st.edit || { status: '대기', due: '', id: '', task: null, notion_url: '' };
+      var up = st.upload || { status: '대기', due: '', id: '', task: null, notion_url: '' };
+      var scriptDone = sc.status === '완료';
+      var shootDone = sh.status === '완료';
+      var editDone = ed.status === '완료';
+      var uploadDone = up.status === '완료';
+      var who = reel.client_name;
+      var month = reelMonthLabel(reel);
+      var cands = [];
+      function add(typeId, extra) {
+        var def = URGENT_TYPES[typeId];
+        var c = {
+          typeId: typeId, key: def.key, stage: def.stage, badge: def.badge, btn: def.btn,
+          action: def.action, rank: def.rank, who: who, month: month, topic: reel.topic || '',
+          client_id: reel.client_id, client_name: reel.client_name, reelKey: reel.key, reelNo: reel.no,
+          stepTaskId: '', notion_url: '', drive_url: '', overdue: 0, dday: null, due: '', desc: def.badge,
+          sortIdx: items.length * 100 + cands.length
+        };
+        if (extra) {
+          for (var k in extra) {
+            if (Object.prototype.hasOwnProperty.call(extra, k)) c[k] = extra[k];
+          }
+        }
+        cands.push(c);
+        return c;
+      }
+
+      // ── 원고 단계 (5종) ──
+      if (!scriptDone) {
+        var dSc = sc.due ? diff(sc.due) : null;
+        var scriptPending = sc.status !== '검토 요청' && sc.status !== '수정 중';
+        if (dSc !== null && dSc < 0 && scriptPending) {
+          add(3, { desc: '원고 ' + (-dSc) + '일 지남', overdue: -dSc, due: sc.due, stepTaskId: sc.id, notion_url: sc.notion_url || '' });
+        }
+        if (sc.status === '검토 요청') add(4, { desc: '원고 검수 필요', due: sc.due, stepTaskId: sc.id, notion_url: sc.notion_url || '' });
+        if (sc.status === '수정 중') add(5, { desc: '원고 피드백 대기 · 대표님 확인 중', due: sc.due, stepTaskId: sc.id, notion_url: sc.notion_url || '' });
+        if (!sc.due && scriptPending) {
+          add(2, { desc: '원고 마감일 미정', stepTaskId: sc.id, notion_url: sc.notion_url || '' });
+        }
+        if (!reel.topic && scriptPending) {
+          add(1, { desc: '소재 미정 · 콘텐츠 주제를 정해 주세요', due: sc.due, stepTaskId: sc.id, notion_url: sc.notion_url || '' });
+        }
+      }
+
+      // ── 촬영 단계 (4종) ──
+      if (!shootDone) {
+        var dSh = sh.due ? diff(sh.due) : null;
+        if (scriptDone && !sh.due) {
+          add(6, { desc: '촬영일 미확정', stepTaskId: sh.id, notion_url: sh.notion_url || '' });
+        }
+        if (dSh !== null && dSh < 0) {
+          add(7, { desc: '촬영 ' + (-dSh) + '일 지남 · 확인 필요', overdue: -dSh, due: sh.due, stepTaskId: sh.id, notion_url: sh.notion_url || '' });
+        } else if (dSh !== null && dSh <= URGENT_SOON_DAYS) {
+          add(8, {
+            desc: dSh === 0 ? '오늘 촬영 · 준비 체크' : '촬영 D-' + dSh + ' · 원고 ' + (scriptDone ? '완료' : '진행 중'),
+            dday: dSh, due: sh.due, stepTaskId: sh.id, notion_url: sh.notion_url || ''
+          });
+        }
+      }
+
+      // ── 촬영 완료 후 본 확인 + 편집 단계 (3종) ──
+      if (shootDone && !editDone) {
+        var editNext = !ed.status || ed.status === '대기';
+        if (editNext) {
+          if (reel.shoot_uploaded) {
+            add(10, { desc: '촬영본 감지 · 편집 전달 전', stepTaskId: ed.id, notion_url: ed.notion_url || '' });
+          } else {
+            add(9, { desc: '촬영 완료 · 촬영본 업로드 확인 필요', stepTaskId: ed.id || sh.id, notion_url: ed.notion_url || sh.notion_url || '' });
+          }
+        }
+        if (ed.status === '검토 요청') add(12, { desc: '편집본 최종 확인 대기', due: ed.due, stepTaskId: ed.id, notion_url: ed.notion_url || '' });
+        if (ed.status === '수정 중' || reel.feedback_pending) {
+          add(11, { desc: '편집 피드백 필요 · 카톡/내부 확인', due: ed.due, stepTaskId: ed.id, notion_url: ed.notion_url || '' });
+        }
+      }
+
+      // ── 업로드 단계 (4종) ──
+      if (!uploadDone) {
+        var dUp = up.due ? diff(up.due) : null;
+        if (editDone && !up.due) add(13, { desc: '업로드일 미정', stepTaskId: up.id, notion_url: up.notion_url || '' });
+        if (dUp !== null && dUp < 0) {
+          add(15, { desc: '업로드 ' + (-dUp) + '일 지남', overdue: -dUp, due: up.due, stepTaskId: up.id, notion_url: up.notion_url || '' });
+        } else if (dUp !== null && dUp <= URGENT_SOON_DAYS) {
+          add(14, { desc: dUp === 0 ? '오늘 업로드' : '업로드 D-' + dUp, dday: dUp, due: up.due, stepTaskId: up.id, notion_url: up.notion_url || '' });
+        }
+      }
+      if (uploadDone && !reel.insight_done) {
+        var dIns = up.due ? diff(up.due) : null;
+        if (dIns !== null && dIns >= -INSIGHT_RECENT_DAYS) {
+          add(16, { desc: '업로드 완료 · 인사이트 데이터 추출 필요', due: up.due, stepTaskId: up.id, notion_url: up.notion_url || '' });
+        }
+      }
+
+      if (!cands.length) return;
+      // 같은 릴스에서 여러 조건이 겹치면 우선순위가 가장 높은 1개만
+      cands.sort(function (a, b) {
+        if (a.rank !== b.rank) return a.rank - b.rank;
+        if (a.rank === 1 && a.overdue !== b.overdue) return b.overdue - a.overdue;
+        if (a.rank === 2) {
+          var da = a.dday === null ? 99 : a.dday;
+          var db = b.dday === null ? 99 : b.dday;
+          if (da !== db) return da - db;
+        }
+        return a.typeId - b.typeId;
+      });
+      var pick = cands[0];
+      if (pick.typeId === 2) {
+        var gk = pick.client_id || pick.client_name;
+        if (!aggMissing[gk]) aggMissing[gk] = { pick: pick, reelKeys: [], months: [], count: 0 };
+        aggMissing[gk].reelKeys.push(reel.key);
+        if (aggMissing[gk].months.indexOf(pick.month) === -1) aggMissing[gk].months.push(pick.month);
+        aggMissing[gk].count += 1;
+        return;
+      }
+      items.push(pick);
+    });
+
+    // 원고 마감일 미정 — 클라이언트별 1행으로 합치기
+    Object.keys(aggMissing).forEach(function (gk) {
+      var g = aggMissing[gk];
+      var it = g.pick;
+      it.count = g.count;
+      it.reelKeys = g.reelKeys;
+      it.month = g.months.length > 1 ? (g.months[0] + ' 외 ' + (g.months.length - 1) + '개월') : g.months[0];
+      it.desc = '원고 마감일 미정 · ' + g.count + '편';
+      items.push(it);
+    });
+
+    // 계약 · 관리 — 계약 기간 종료 D-2부터 노출
+    clients.forEach(function (cl) {
+      var pd = clientPeriodDates(cl);
+      if (!pd.end) return;
+      var dEnd = diff(pd.end);
+      if (dEnd === null || dEnd > CONTRACT_SOON_DAYS) return;
+      var month = pd.start ? Number(pd.start.slice(5, 7)) + '월' : '회차 미지정';
+      var desc;
+      if (dEnd < 0) desc = '기간 종료 ' + (-dEnd) + '일 지남 · 재연장/입금 확인';
+      else if (dEnd === 0) desc = '오늘 기간 종료 · 재연장/입금 확인';
+      else desc = '기간 종료 D-' + dEnd + ' · 재연장/입금 확인';
+      items.push({
+        typeId: 17, key: 'u17', stage: 'contract', badge: '계약 만료 임박', btn: '연장/입금 확인',
+        action: 'confirmContract', rank: 2, who: cl.name, month: month, topic: '',
+        client_id: cl.id || '', client_name: cl.name, reelKey: '', reelNo: '', stepTaskId: '',
+        notion_url: cl.notion_url || '', drive_url: '', overdue: 0, dday: dEnd < 0 ? 0 : dEnd,
+        due: pd.end, desc: desc, contract_end: pd.end, sortIdx: 9000
+      });
+    });
+
+    items.sort(function (a, b) {
+      if (a.rank !== b.rank) return a.rank - b.rank;
+      if (a.rank === 1 && a.overdue !== b.overdue) return b.overdue - a.overdue;
+      if (a.rank === 2) {
+        var da = a.dday === null ? 99 : a.dday;
+        var db = b.dday === null ? 99 : b.dday;
+        if (da !== db) return da - db;
+      }
+      if (a.typeId !== b.typeId) return a.typeId - b.typeId;
+      var wa = String(a.who || '').localeCompare(String(b.who || ''), 'ko');
+      if (wa !== 0) return wa;
+      return (a.sortIdx || 0) - (b.sortIdx || 0);
+    });
+    return items;
+  }
 
   /* ─────────────────────────────────────────────
      공통 UI
      ───────────────────────────────────────────── */
-  function toast(msg, isErr) {
+  function showToast(msg, opts) {
+    opts = opts || {};
     var el = $('toast');
-    el.textContent = msg;
+    var isErr = !!opts.isErr;
     el.className = 'toast show' + (isErr ? ' err' : '');
+    el.innerHTML = '<span>' + esc(msg) + '</span>' +
+      (opts.undoFn ? '<button type="button" class="toast-undo" id="toast-undo">되돌리기</button>' : '');
+    if (opts.undoFn) {
+      var ub = $('toast-undo');
+      if (ub) {
+        ub.addEventListener('click', function () {
+          clearTimeout(toastTimer);
+          el.className = 'toast' + (isErr ? ' err' : '');
+          el.innerHTML = '';
+          opts.undoFn();
+        });
+      }
+    }
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.className = 'toast' + (isErr ? ' err' : ''); }, isErr ? 4200 : 3000);
+    toastTimer = setTimeout(function () {
+      el.className = 'toast' + (isErr ? ' err' : '');
+      el.innerHTML = '';
+    }, opts.undoFn ? 5000 : (isErr ? 4200 : 3000));
   }
+  function toast(msg, isErr) { showToast(msg, { isErr: !!isErr }); }
 
   async function safeJson(res) {
     try { return await res.json(); } catch (e) { return null; }
@@ -792,6 +1211,14 @@
   function renderHeader() {
     var badge = $('conn-badge');
     var sub = $('sub-line');
+    var demoBtn = $('btn-demo');
+    if (demoBtn) demoBtn.textContent = demoMode ? '데모 종료' : '테스트 미리보기';
+    if (demoMode) {
+      badge.className = 'badge warn';
+      badge.innerHTML = '<i class="bdot"></i>테스트 미리보기';
+      sub.textContent = '가상 데이터 · 지금 필요한 것 ' + evaluateUrgent(state, todayKstYmd()).length + '건';
+      return;
+    }
     if (loading && state.configured === null) {
       badge.className = 'badge loading';
       badge.innerHTML = '<i class="bdot"></i>확인 중';
@@ -821,6 +1248,15 @@
     var el = $('banner');
     var kind = '';
     var msg = '';
+    if (demoMode) {
+      el.hidden = false;
+      el.className = 'banner demo';
+      el.innerHTML = '<span class="banner-msg">테스트 미리보기 — 가상의 대표님·일정으로 ‘지금 필요한 것’ 17종을 판정한 화면이에요. 버튼을 누르면 화면에서만 상태가 바뀌고 실제 노션에는 저장되지 않아요.</span>' +
+        '<button type="button" class="banner-btn" id="banner-demo-exit">데모 종료</button>';
+      var ex = $('banner-demo-exit');
+      if (ex) ex.addEventListener('click', exitDemo);
+      return;
+    }
     if (stateError) {
       kind = 'error';
       msg = stateError;
@@ -847,6 +1283,11 @@
   }
 
   function renderTabsCount() {
+    if (demoMode) {
+      $('tab-count-tasks').textContent = String(evaluateUrgent(state, todayKstYmd()).length);
+      $('tab-count-clients').textContent = String(state.clients.length);
+      return;
+    }
     var ready = loadedOnce && !stateError && state.configured !== false;
     $('tab-count-tasks').textContent = ready ? String(state.tasks.length) : '';
     $('tab-count-clients').textContent = ready ? String(state.clients.length) : '';
@@ -907,10 +1348,55 @@
     }
   }
 
+  function renderUrgent() {
+    var box = $('urgent-list');
+    if (!box) return;
+    var items = evaluateUrgent(state, todayKstYmd());
+    urgentCache = items;
+    $('urgent-count').textContent = items.length + '건';
+    $('urgent-count').classList.toggle('zero', items.length === 0);
+    if (!items.length) {
+      box.innerHTML = '<div class="urgent-empty">지금 필요한 것이 없어요.</div>';
+      return;
+    }
+    var html = '';
+    var lastRank = 0;
+    items.forEach(function (it, idx) {
+      if (it.rank !== lastRank) {
+        var gLabel = '';
+        for (var k = 0; k < URGENT_GROUPS.length; k += 1) {
+          if (URGENT_GROUPS[k].rank === it.rank) gLabel = URGENT_GROUPS[k].label;
+        }
+        html += '<div class="urgent-group-label">' + esc(gLabel) + '</div>';
+        lastRank = it.rank;
+      }
+      var stageName = STAGE_NAMES[it.stage] || '';
+      var stateTxt = it.desc || it.badge;
+      var topicHtml = (it.topic && stateTxt.indexOf(it.topic) === -1)
+        ? ' <span class="u-topic">· ' + esc(it.topic) + '</span>' : '';
+      html += '<article class="urgent-item u-' + it.stage + '" data-urgent-idx="' + idx + '" data-urgent-type="' + it.typeId + '">' +
+        '<div class="urgent-main">' +
+          '<div class="urgent-who"><span>' + esc(it.who) + ' · ' + esc(it.month) + '</span>' +
+            '<span class="urgent-stage-tag">' + esc(stageName) + '</span>' +
+            '<span class="urgent-badge">' + esc(it.badge) + '</span>' +
+          '</div>' +
+          '<div class="urgent-state">' + esc(stateTxt) + topicHtml + '</div>' +
+        '</div>' +
+        '<div class="urgent-side">' +
+          '<button type="button" class="u-btn u-' + it.stage + '" data-urgent-btn="' + idx + '">' + esc(it.btn) + '</button>' +
+        '</div>' +
+      '</article>';
+    });
+    box.innerHTML = html;
+  }
+
   function renderTasks() {
     var isEmpty = state.clients.length === 0 && state.tasks.length === 0;
     $('tasks-empty').hidden = !isEmpty || !loadedOnce;
     $('tasks-main').hidden = isEmpty || !loadedOnce;
+    var rest = $('tasks-rest');
+    if (rest) rest.hidden = demoMode;
+    renderUrgent();
     if (isEmpty) return;
 
     syncChips();
@@ -1080,6 +1566,383 @@
       delete pendingIds[id];
       render();
     }
+  }
+
+  /* ─────────────────────────────────────────────
+     지금 필요한 것 — 동작 모달·버튼 처리
+     ───────────────────────────────────────────── */
+  function openActionModal(opts) {
+    opts = opts || {};
+    $('action-title').textContent = opts.title || '';
+    var sub = $('action-sub');
+    sub.textContent = opts.sub || '';
+    sub.hidden = !opts.sub;
+    $('action-body').innerHTML = opts.bodyHtml || '';
+    var err = $('action-error');
+    err.hidden = true;
+    err.textContent = '';
+    var acts = $('action-actions');
+    acts.innerHTML = '';
+    (opts.buttons || []).forEach(function (b) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn' + (b.cls ? ' ' + b.cls : '');
+      btn.textContent = b.label;
+      btn.addEventListener('click', function () { if (b.onClick) b.onClick(); });
+      acts.appendChild(btn);
+    });
+    if (opts.submitLabel) {
+      var sb = document.createElement('button');
+      sb.type = 'submit';
+      sb.className = 'btn primary';
+      sb.textContent = opts.submitLabel;
+      acts.appendChild(sb);
+    }
+    actionCtx.onConfirm = opts.onConfirm || null;
+    $('action-modal').hidden = false;
+    document.body.classList.add('modal-open');
+    if (opts.onMount) opts.onMount();
+  }
+  function closeActionModal() {
+    $('action-modal').hidden = true;
+    actionCtx.onConfirm = null;
+    if ($('client-modal').hidden && $('confirm-modal').hidden) document.body.classList.remove('modal-open');
+  }
+  function setActionError(msg) {
+    var e = $('action-error');
+    e.textContent = msg;
+    e.hidden = false;
+  }
+  function showGuide(item, title, msg) {
+    var url = item && item.notion_url ? safeUrl(item.notion_url) : '';
+    var btns = [{ label: '닫기', cls: '', onClick: closeActionModal }];
+    if (url && url !== '#') {
+      btns.push({ label: '노션 열기', cls: 'primary', onClick: function () { window.open(url, '_blank', 'noopener'); } });
+    }
+    openActionModal({ title: title, bodyHtml: '<p class="confirm-desc">' + esc(msg) + '</p>', buttons: btns });
+  }
+  function openTopicModal(item) {
+    openActionModal({
+      title: '소재 선정',
+      sub: item.who + ' · ' + item.month + (item.reelNo ? ' · 릴스' + item.reelNo : '') + ' — 콘텐츠 주제를 입력하면 소재 확정으로 넘어가요.',
+      bodyHtml: '<label class="field"><span class="field-label">콘텐츠 주제</span>' +
+        '<input class="field-input action-input" id="action-topic" type="text" maxlength="60" placeholder="예: 환절기 감기약"></label>',
+      onConfirm: function () {
+        var v = $('action-topic').value.trim();
+        if (!v) { setActionError('콘텐츠 주제를 입력해 주세요.'); $('action-topic').focus(); return; }
+        closeActionModal();
+        if (demoMode) demoPickTopic(item, v);
+        else showGuide(item, '노션에서 소재를 정해 주세요', '웹앱에서는 소재 입력 저장이 아직 연결 전이에요. 열린 노션 페이지에서 주제를 정해 주세요.');
+      },
+      buttons: [{ label: '취소', cls: '', onClick: closeActionModal }],
+      submitLabel: '소재 확정',
+      onMount: function () { setTimeout(function () { var el = $('action-topic'); if (el) el.focus(); }, 60); }
+    });
+  }
+  function openDateModal(item, title, sub, defaultYmd, fieldLabel) {
+    openActionModal({
+      title: title,
+      sub: sub,
+      bodyHtml: '<label class="field"><span class="field-label">' + esc(fieldLabel) + '</span>' +
+        '<input class="field-input action-input" id="action-date" type="date" value="' + esc(defaultYmd) + '"></label>',
+      onConfirm: function () {
+        var v = $('action-date').value;
+        if (!parseYmd(v)) { setActionError('날짜를 선택해 주세요.'); $('action-date').focus(); return; }
+        closeActionModal();
+        if (demoMode) demoApplyDate(item, v);
+        else showGuide(item, '노션에서 날짜를 입력해 주세요', '웹앱에서는 날짜 저장이 아직 연결 전이에요. 열린 노션 페이지에서 날짜를 바꿔 주세요.');
+      },
+      buttons: [{ label: '취소', cls: '', onClick: closeActionModal }],
+      submitLabel: '날짜 저장'
+    });
+  }
+  function openChecklistModal(item) {
+    var rows = ['원고 최종본 확인', '촬영 일정·장소 공유', '소품·제품 준비', '대표님께 촬영 안내'];
+    var body = '<div class="check-list">' + rows.map(function (r, i) {
+      return '<label class="check-row"><input type="checkbox" data-check="' + i + '"><span>' + esc(r) + '</span></label>';
+    }).join('') + '</div>';
+    var sub = item.who + ' · ' + item.month + (item.topic ? ' · ' + item.topic : '') +
+      (item.dday !== null && item.dday !== undefined ? ' — ' + (item.dday === 0 ? '오늘 촬영' : '촬영 D-' + item.dday) : '');
+    openActionModal({
+      title: '촬영 준비 체크',
+      sub: sub,
+      bodyHtml: body,
+      buttons: [{ label: '닫기', cls: '', onClick: closeActionModal }],
+      submitLabel: '확인',
+      onConfirm: function () { closeActionModal(); showToast('촬영 준비 체크를 확인했어요.'); }
+    });
+  }
+  function openContractModal(item) {
+    openActionModal({
+      title: '재연장 · 입금 확인',
+      sub: item.who + ' · ' + item.month + ' — ' + (item.desc || ''),
+      bodyHtml: '<p class="confirm-desc">재연장과 입금 확인을 마쳤나요? 확인하면 계약 기간을 30일 연장한 것으로 처리해요.</p>',
+      onConfirm: function () {
+        closeActionModal();
+        if (demoMode) demoConfirmContract(item);
+        else showGuide(item, '노션에서 연장·입금을 확인해 주세요', '웹앱에서는 계약 연장 저장이 아직 연결 전이에요. 노션 계약 정보에서 기간과 입금을 확인해 주세요.');
+      },
+      buttons: [{ label: '취소', cls: '', onClick: closeActionModal }],
+      submitLabel: '확인 완료'
+    });
+  }
+
+  function handleUrgentClick(idx) {
+    var item = urgentCache[idx];
+    if (!item) return;
+    switch (item.action) {
+      case 'pickTopic': openTopicModal(item); break;
+      case 'pickScriptDate':
+        openDateModal(item, '원고 마감일 정하기', item.who + ' · ' + item.month + ' — 원고 마감일을 정해요.', ymdOffset(3), '원고 마감일');
+        break;
+      case 'pickShootDate':
+        openDateModal(item, '촬영일 확정', item.who + ' · ' + item.month + (item.topic ? ' · ' + item.topic : '') + ' — 촬영일을 정해요.', ymdOffset(4), '촬영일');
+        break;
+      case 'pickUploadDate':
+        openDateModal(item, '업로드일 지정', item.who + ' · ' + item.month + (item.topic ? ' · ' + item.topic : '') + ' — 업로드일을 정해요.', ymdOffset(4), '업로드일');
+        break;
+      case 'checklist': openChecklistModal(item); break;
+      case 'confirmContract': openContractModal(item); break;
+      case 'openNotion':
+        if (demoMode) showToast('데모 · 실제 서비스에서는 노션 페이지가 열려요.');
+        else if (item.notion_url) window.open(safeUrl(item.notion_url), '_blank', 'noopener');
+        else showToast('노션 링크가 없는 항목이에요.', true);
+        break;
+      case 'openDrive':
+        if (demoMode) showToast('데모 · 실제 서비스에서는 드라이브 폴더가 열려요.');
+        else if (item.drive_url) window.open(item.drive_url, '_blank', 'noopener');
+        else showToast('드라이브 링크가 아직 연결되지 않았어요. 노션에서 확인해 주세요.', true);
+        break;
+      case 'scriptDone': case 'shootDone': case 'editDone': case 'uploadDone':
+        if (demoMode) demoStepDone(item);
+        else applyLiveStepDone(item);
+        break;
+      case 'confirmUpload':
+        if (demoMode) demoConfirmUpload(item);
+        else showGuide(item, '노션에서 확인해 주세요', '촬영본 업로드 확인은 아직 웹앱 저장이 연결 전이에요. 노션에서 촬영 완료 상태를 확인해 주세요.');
+        break;
+      case 'confirmInsight':
+        if (demoMode) demoConfirmInsight(item);
+        else showGuide(item, '인사이트 정리를 기록해 주세요', '업로드 후 인사이트 정리는 아직 웹앱 저장이 연결 전이에요. 노션 페이지에서 확인해 주세요.');
+        break;
+    }
+  }
+
+  /* ── 데모(테스트 미리보기) 상태 전이 ── */
+  function cloneState() { return JSON.parse(JSON.stringify(state)); }
+  function findReelTasks(reelKey) {
+    return state.tasks.filter(function (t) {
+      return t.is_cycle && String(t.gen_key || '').indexOf(String(reelKey) + ':') === 0;
+    });
+  }
+  function applyDemoChange(label, mutate) {
+    var snapshot = cloneState();
+    mutate();
+    render();
+    showToast(label, {
+      undoFn: function () {
+        state = snapshot;
+        render();
+        showToast('되돌렸어요.');
+      }
+    });
+  }
+  function demoStepDone(item) {
+    var step = item.action === 'scriptDone' ? 'script' : item.action === 'shootDone' ? 'shoot' : item.action === 'editDone' ? 'edit' : 'upload';
+    var task = null;
+    for (var i = 0; i < state.tasks.length; i += 1) {
+      if (state.tasks[i].id === item.stepTaskId) { task = state.tasks[i]; break; }
+    }
+    if (!task) return;
+    applyDemoChange('완료 처리했어요 · 다음 단계로 넘어가요.', function () { task.status = '완료'; });
+  }
+  function demoPickTopic(item, topic) {
+    var tasks = findReelTasks(item.reelKey);
+    applyDemoChange('소재를 확정했어요 · “' + topic + '”', function () {
+      tasks.forEach(function (t) { t.topic = topic; });
+    });
+  }
+  function demoApplyDate(item, ymd) {
+    var step = item.action === 'pickScriptDate' ? 'script' : item.action === 'pickShootDate' ? 'shoot' : 'upload';
+    var keys = (item.reelKeys && item.reelKeys.length) ? item.reelKeys : [item.reelKey];
+    applyDemoChange('날짜를 저장했어요 · ' + mdDate(ymd), function () {
+      state.tasks.forEach(function (t) {
+        if (!t.is_cycle || !t.gen_key) return;
+        var parts = String(t.gen_key).split(':');
+        var st = parts[parts.length - 1];
+        var k = parts.slice(0, -1).join(':');
+        if (st === step && keys.indexOf(k) !== -1) t.due = ymd;
+      });
+    });
+  }
+  function demoConfirmUpload(item) {
+    var tasks = findReelTasks(item.reelKey);
+    applyDemoChange('촬영본 업로드 완료 · 편집 전달 전으로 넘어갔어요.', function () {
+      tasks.forEach(function (t) { t.shoot_uploaded = true; });
+    });
+  }
+  function demoConfirmInsight(item) {
+    var tasks = findReelTasks(item.reelKey);
+    applyDemoChange('인사이트 정리 완료로 표시했어요.', function () {
+      tasks.forEach(function (t) { t.insight_done = true; });
+    });
+  }
+  function demoConfirmContract(item) {
+    var cl = null;
+    for (var i = 0; i < state.clients.length; i += 1) {
+      if (state.clients[i].id === item.client_id) { cl = state.clients[i]; break; }
+    }
+    if (!cl) return;
+    applyDemoChange('재연장·입금 확인 완료 · 계약 기간을 30일 연장했어요.', function () {
+      var end = parseYmd(cl.contract_end || item.contract_end) || parseYmd(todayKstYmd());
+      var next = toYmd(addDays(end, 30));
+      var pd = clientPeriodDates(cl);
+      cl.contract_end = next;
+      if (pd.start) cl.period = pd.start + ' ~ ' + next;
+    });
+  }
+
+  /* ── 실제 데이터: 상태 완료 버튼은 PATCH /api/tasks ── */
+  async function applyLiveStepDone(item) {
+    var task = null;
+    for (var i = 0; i < state.tasks.length; i += 1) {
+      if (state.tasks[i].id === item.stepTaskId) { task = state.tasks[i]; break; }
+    }
+    if (!task) {
+      showGuide(item, '노션에서 확인해 주세요', '연결된 업무 행을 찾지 못했어요. 노션 페이지에서 직접 확인해 주세요.');
+      return;
+    }
+    var prev = task.status;
+    if (prev === '완료') { render(); return; }
+    pendingIds[task.id] = true;
+    render();
+    try {
+      var res = await fetch('/api/tasks', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: task.id, status: '완료' })
+      });
+      var j = await safeJson(res);
+      if (!res.ok || !j || j.ok === false) {
+        throw new Error((j && j.error) || ('상태를 바꾸지 못했어요 (HTTP ' + res.status + ').'));
+      }
+      delete pendingIds[task.id];
+      await loadState({ silent: true });
+      showToast('‘' + item.desc + '’ 완료로 바꿨어요.', {
+        undoFn: function () { undoLivePatch(task.id, prev); }
+      });
+    } catch (err) {
+      delete pendingIds[task.id];
+      render();
+      showToast((err && err.message) || '상태를 바꾸지 못했어요.', true);
+    }
+  }
+  async function undoLivePatch(taskId, prevStatus) {
+    try {
+      var res = await fetch('/api/tasks', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: taskId, status: prevStatus })
+      });
+      var j = await safeJson(res);
+      if (!res.ok || !j || j.ok === false) {
+        throw new Error((j && j.error) || ('되돌리지 못했어요 (HTTP ' + res.status + ').'));
+      }
+      await loadState({ silent: true });
+      showToast('되돌렸어요.');
+    } catch (err) {
+      showToast((err && err.message) || '되돌리지 못했어요.', true);
+    }
+  }
+
+  /* ─────────────────────────────────────────────
+     테스트 미리보기 (가상 데이터 · ?demo=1)
+     ───────────────────────────────────────────── */
+  function makeDemoState() {
+    var T = todayKstYmd();
+    function off(n) { return toYmd(addDays(parseYmd(T), n)); }
+    var ym = T.slice(0, 7);
+    var clients = [
+      { id: 'demo-c1', name: '약사A', monthly_count: 4, first_upload: off(3), contract_start: off(-27), period: off(-27) + ' ~ ' + off(2), check_status: '진행 중', cadence_label: '주 1회', notion_url: '', contract_end: off(2) },
+      { id: 'demo-c2', name: '약사B', monthly_count: 4, first_upload: off(8), contract_start: off(-10), period: off(-10) + ' ~ ' + off(20), check_status: '진행 중', cadence_label: '주 1회', notion_url: '', contract_end: off(20) },
+      { id: 'demo-c3', name: '한의원C', monthly_count: 4, first_upload: off(6), contract_start: off(-12), period: off(-12) + ' ~ ' + off(18), check_status: '진행 중', cadence_label: '주 1회', notion_url: '', contract_end: off(18) },
+      { id: 'demo-c4', name: '피부과D', monthly_count: 4, first_upload: off(5), contract_start: off(-13), period: off(-13) + ' ~ ' + off(17), check_status: '진행 중', cadence_label: '주 1회', notion_url: '', contract_end: off(17) },
+      { id: 'demo-c5', name: '요식업E', monthly_count: 4, first_upload: off(4), contract_start: off(-14), period: off(-14) + ' ~ ' + off(16), check_status: '진행 중', cadence_label: '주 1회', notion_url: '', contract_end: off(16) }
+    ];
+    var tasks = [];
+    var STEP_LABELS = { script: '원고작성', shoot: '촬영', edit: '편집디렉팅', upload: '업로드' };
+    function addReel(clientId, clientName, no, spec) {
+      ['script', 'shoot', 'edit', 'upload'].forEach(function (step) {
+        var sp = spec[step] || { status: '대기', due: '' };
+        var genKey = 'cycle:' + clientName + ':' + ym + ':' + no + ':' + step;
+        var t = {
+          id: 'demo-' + clientId + '-' + no + '-' + step,
+          title: '릴스' + no + ' · ' + STEP_LABELS[step],
+          client_id: clientId, client_name: clientName,
+          status: sp.status || '대기', due: sp.due || '', gen_key: genKey,
+          step: step, stage: STEP_SHORT[step], stage_label: STEP_LABELS[step],
+          assignee: '미배정', is_cycle: true, notion_url: '', topic: spec.topic || ''
+        };
+        if (spec.shoot_uploaded === true) t.shoot_uploaded = true;
+        if (spec.insight_done === true) t.insight_done = true;
+        if (spec.feedback_pending === true) t.feedback_pending = true;
+        tasks.push(t);
+      });
+    }
+    // 약사A — 소재 미정(1) · 원고 마감일 미정(2) · 계약 만료 D-2(17)
+    addReel('demo-c1', '약사A', '01', { topic: '', script: { status: '대기', due: off(3) }, shoot: { status: '대기', due: off(9) }, edit: { status: '대기', due: off(11) }, upload: { status: '대기', due: off(13) } });
+    addReel('demo-c1', '약사A', '02', { topic: '환절기 감기약', script: { status: '대기', due: '' }, shoot: { status: '대기', due: off(9) }, edit: { status: '대기', due: off(11) }, upload: { status: '대기', due: off(13) } });
+    // 약사B — 원고 마감 지남(3) · 원고 검수 필요(4) · 원고 피드백 대기(5)
+    addReel('demo-c2', '약사B', '01', { topic: '숙취 해소', script: { status: '대기', due: off(-2) }, shoot: { status: '대기', due: off(12) }, edit: { status: '대기', due: off(14) }, upload: { status: '대기', due: off(16) } });
+    addReel('demo-c2', '약사B', '02', { topic: '환절기 비염약', script: { status: '검토 요청', due: off(-1) }, shoot: { status: '대기', due: off(12) }, edit: { status: '대기', due: off(14) }, upload: { status: '대기', due: off(16) } });
+    addReel('demo-c2', '약사B', '03', { topic: '눈 건강 영양제', script: { status: '수정 중', due: off(-2) }, shoot: { status: '대기', due: off(12) }, edit: { status: '대기', due: off(14) }, upload: { status: '대기', due: off(16) } });
+    // 한의원C — 촬영일 미확정(6) · 촬영 지남(7) · 촬영 임박(8)
+    addReel('demo-c3', '한의원C', '01', { topic: '어깨 결림', script: { status: '완료', due: off(-6) }, shoot: { status: '대기', due: '' }, edit: { status: '대기', due: '' }, upload: { status: '대기', due: '' } });
+    addReel('demo-c3', '한의원C', '02', { topic: '수족냉증', script: { status: '완료', due: off(-8) }, shoot: { status: '대기', due: off(-1) }, edit: { status: '대기', due: '' }, upload: { status: '대기', due: '' } });
+    addReel('demo-c3', '한의원C', '03', { topic: '소화불량', script: { status: '완료', due: off(-5) }, shoot: { status: '대기', due: off(2) }, edit: { status: '대기', due: off(4) }, upload: { status: '대기', due: off(6) } });
+    // 피부과D — 촬영본 업로드 확인(9) · 편집 전달 전(10) · 편집 피드백 필요(11) · 편집본 최종 확인(12)
+    addReel('demo-c4', '피부과D', '01', { topic: '여드름 관리', script: { status: '완료', due: off(-9) }, shoot: { status: '완료', due: off(-3) }, edit: { status: '대기', due: off(6) }, upload: { status: '대기', due: off(8) }, shoot_uploaded: false });
+    addReel('demo-c4', '피부과D', '02', { topic: '기미 시술', script: { status: '완료', due: off(-9) }, shoot: { status: '완료', due: off(-3) }, edit: { status: '대기', due: off(6) }, upload: { status: '대기', due: off(8) }, shoot_uploaded: true });
+    addReel('demo-c4', '피부과D', '03', { topic: '모공 관리', script: { status: '완료', due: off(-9) }, shoot: { status: '완료', due: off(-3) }, edit: { status: '수정 중', due: off(1) }, upload: { status: '대기', due: off(6) }, shoot_uploaded: true });
+    addReel('demo-c4', '피부과D', '04', { topic: '보톡스 상식', script: { status: '완료', due: off(-9) }, shoot: { status: '완료', due: off(-3) }, edit: { status: '검토 요청', due: off(1) }, upload: { status: '대기', due: '' }, shoot_uploaded: true });
+    // 요식업E — 업로드일 미정(13) · 업로드 임박/당일(14) · 업로드 지남(15) · 인사이트 추출(16)
+    addReel('demo-c5', '요식업E', '01', { topic: '가게 이름 짓기', script: { status: '완료', due: off(-10) }, shoot: { status: '완료', due: off(-8) }, edit: { status: '완료', due: off(-4) }, upload: { status: '대기', due: '' } });
+    addReel('demo-c5', '요식업E', '02', { topic: '손님 응대', script: { status: '완료', due: off(-10) }, shoot: { status: '완료', due: off(-8) }, edit: { status: '완료', due: off(-4) }, upload: { status: '대기', due: off(0) } });
+    addReel('demo-c5', '요식업E', '03', { topic: '배달 메뉴', script: { status: '완료', due: off(-10) }, shoot: { status: '완료', due: off(-8) }, edit: { status: '완료', due: off(-4) }, upload: { status: '대기', due: off(-1) } });
+    addReel('demo-c5', '요식업E', '04', { topic: '사장님 일과', script: { status: '완료', due: off(-10) }, shoot: { status: '완료', due: off(-8) }, edit: { status: '완료', due: off(-4) }, upload: { status: '완료', due: off(-3) }, insight_done: false });
+    return { configured: true, clients: clients, tasks: tasks, fetched_at: new Date().toISOString() };
+  }
+
+  function enterDemo() {
+    demoMode = true;
+    stateError = '';
+    loading = false;
+    loadedOnce = true;
+    state = makeDemoState();
+    pendingIds = {};
+    clientFilter = '';
+    stageFilter = 'all';
+    hideDone = false;
+    if (!$('action-modal').hidden) closeActionModal();
+    switchTab('tasks');
+    render();
+  }
+  function exitDemo() {
+    demoMode = false;
+    try {
+      var u = new URL(window.location.href);
+      if (u.searchParams.has('demo')) {
+        u.searchParams.delete('demo');
+        var nextUrl = u.pathname + (u.search ? u.search : '') + (u.hash || '');
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch (e) { /* ignore */ }
+    state = { configured: null, clients: [], tasks: [], fetched_at: '' };
+    loading = true;
+    loadedOnce = false;
+    stateError = '';
+    render();
+    loadState();
   }
 
   /* ─────────────────────────────────────────────
@@ -1318,10 +2181,19 @@
     $('btn-add-client').addEventListener('click', openClientModal);
     $('btn-empty-register').addEventListener('click', openClientModal);
     $('btn-empty-clients-register').addEventListener('click', openClientModal);
+    $('btn-demo').addEventListener('click', function () {
+      if (demoMode) exitDemo(); else enterDemo();
+    });
 
     $('btn-refresh').addEventListener('click', async function () {
       var b = $('btn-refresh');
       if (b.disabled) return;
+      if (demoMode) {
+        state = makeDemoState();
+        render();
+        toast('테스트 데이터를 처음 상태로 되돌렸어요.');
+        return;
+      }
       b.disabled = true;
       var old = b.textContent;
       b.textContent = '불러오는 중…';
@@ -1329,6 +2201,23 @@
       b.disabled = false;
       b.textContent = old;
       if (!stateError) toast('노션에서 최신 상태를 다시 불러왔어요.');
+    });
+
+    // 지금 필요한 것 — 버튼 클릭 (위임)
+    $('urgent-list').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-urgent-btn]');
+      if (!btn) return;
+      handleUrgentClick(parseInt(btn.getAttribute('data-urgent-btn'), 10));
+    });
+
+    // 지금 필요한 것 — 동작 모달
+    $('btn-action-close').addEventListener('click', closeActionModal);
+    $('action-modal').addEventListener('click', function (e) {
+      if (e.target === $('action-modal')) closeActionModal();
+    });
+    $('action-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (actionCtx.onConfirm) actionCtx.onConfirm();
     });
 
     // 단건 추가 폼
@@ -1412,6 +2301,7 @@
     // ESC 닫기
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
+      if (!$('action-modal').hidden) { closeActionModal(); return; }
       if (!$('confirm-modal').hidden) { closeArchiveConfirm(); return; }
       if (!$('client-modal').hidden) closeClientModal();
     });
@@ -1420,6 +2310,9 @@
   function init() {
     $('qa-due').value = todayKstYmd();
     bindEvents();
+    var demoParam = '';
+    try { demoParam = new URLSearchParams(window.location.search || '').get('demo') || ''; } catch (e) { demoParam = ''; }
+    if (demoParam === '1' || demoParam === 'true') { enterDemo(); return; }
     render();
     loadState();
   }
