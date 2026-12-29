@@ -2,6 +2,7 @@
 
 /**
  * POST /api/check — 드라이브와 캘린더에서 바뀐 것을 노션에 반영한다
+ * GET  /api/check — 노션·드라이브·캘린더 연결 상태만 확인한다. 아무것도 바꾸지 않고 비밀값은 돌려주지 않는다
  * 화면을 열 때와 구글 자동 실행(10분마다)이 부른다. 몇 번을 불러도 결과가 같다.
  * - 드라이브: 새 편집본이 올라온 편집 단계 → 검토 요청
  * - 캘린더  : 앱이 넣은 일정을 사람이 옮김 → 노션 날짜 변경
@@ -94,10 +95,39 @@ function byParent(state, t) {
   return p ? bare(p.client_id) : '';
 }
 
+/* 연결 6가지를 하나씩 확인해 무엇을 고쳐야 하는지 알려 준다 */
+async function connections() {
+  const items = [];
+  async function test(name, job) {
+    const row = { name: name, ok: false, note: '' };
+    items.push(row);
+    try { row.note = await job() || ''; row.ok = !row.note; } catch (e) { row.note = N.errorPayload(e).payload.error || e.message; }
+    return row.ok;
+  }
+  let cfg = null;
+  await test('노션', async function () { if (!N.notionConfig().token) return N.NOT_CONFIGURED_MSG; await N.buildState(); });
+  const key = await test('구글 연결 키', async function () {
+    cfg = D.driveConfig();
+    if (!cfg) return '환경변수 GOOGLE_SERVICE_ACCOUNT_JSON이 비어 있어요.';
+    await D.accessToken(cfg);
+  });
+  const wait = '구글 연결 키를 먼저 넣어 주세요.';
+  await test('드라이브 01클라이언트', async function () {
+    if (!key) return wait;
+    return await D.canAddFolder(await D.accessToken(cfg, D.WRITE_SCOPE)) ? '' : '폴더를 ‘편집자’로 공유해 주세요.';
+  });
+  for (const step of ['script', 'shoot', 'upload']) {
+    await test('캘린더 ' + C.NAMES[step], async function () { return key ? C.problem(await D.accessToken(cfg, C.SCOPE), step) : wait; });
+  }
+  return { ok: true, ready: items.every(function (x) { return x.ok; }), items: items };
+}
+
 module.exports = async function handler(req, res) {
-  if ((req.method || 'GET').toUpperCase() !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    return N.send(res, 405, { ok: false, error: 'POST 요청만 지원해요.' });
+  const method = (req.method || 'GET').toUpperCase();
+  if (method === 'GET') return N.send(res, 200, await connections());
+  if (method !== 'POST') {
+    res.setHeader('Allow', 'GET, POST');
+    return N.send(res, 405, { ok: false, error: '지원하지 않는 요청이에요.' });
   }
   try {
     const cfg = D.driveConfig();

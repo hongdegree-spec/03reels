@@ -1,6 +1,7 @@
 # 04. 모달과 플로우: 원고작성 · 촬영 잡기 · 한 달 일정 만들기 · 완료 처리
 
 > 문서 상태: **2026-12-25 기준 확정본**
+> **웹앱의 화면·버튼·연결은 [00 최종본](./00-service-blueprint.md)을 먼저 따른다.** 이 문서에는 이전 아티팩트 화면 설명이 섞여 있다.
 > 관련 문서: [README](../README.md) · [01 정보구조](./01-information-architecture.md) · [02 할 일](./02-page-todo-urgent.md) · [03 대표님](./03-page-clients.md) · [05 동기화·데이터](./05-sync-and-data-rules.md)
 > `현재 구현`은 라이브 아티팩트 v3.2 코드 기준이다. `G-`, `D-` 번호는 [README](../README.md) 5·6절을 가리킨다.
 

@@ -2,7 +2,7 @@
 
 > 홍프로듀싱 스케줄·할일 웹 앱 (`hongdegree-spec/03reels` 저장소의 `schedule-app/` 폴더).
 > 배포: **Vercel 무료(Hobby)** · Root Directory `schedule-app` · `main` 브랜치 push 시 자동 배포.
-> 기준 문서: `../schedule-system/PROJECT_STATE.md`
+> 기준 문서: `../schedule-system/docs/00-service-blueprint.md`
 
 ## 1. 브랜치 규칙 — `main` 직접 push 금지
 - 작업 주체별 브랜치 접두어를 쓴다: `pickle/…`(신디) · `claude/…`(클로드 코드) · `codex/…`(ChatGPT Codex).
@@ -26,7 +26,8 @@
 
 ## 5. 폴더 구조와 실행
 - `public/index.html` — 프론트 한 파일(정적).
-- `api/state.js` · `api/tasks.js` · `api/clients.js` — Vercel Serverless Functions, 공용 헬퍼 `api/_notion.js`.
+- `api/state.js` · `tasks.js` · `clients.js` · `connect.js` · `drive.js` · `extend.js` · `check.js` — Vercel Serverless Functions. 공용 헬퍼는 `_notion.js` · `_drive.js` · `_calendar.js` · `_sync.js`.
+- `public/demo.js` — 가상 데이터 미리보기. `google/auto-check.gs` — 10분마다 자동 확인을 부르는 구글 스크립트.
 - `vercel.json` — `outputDirectory: public`, 함수 maxDuration 설정.
 - 외부 npm 의존성 0개. 로컬 확인은 `npx vercel dev` (Vercel CLI), 환경변수는 `.env.local`(커밋 금지).
 - **기준 원본은 `main`이다.** 다른 위치(로컬 `work/` 폴더 등)의 사본을 이 폴더에 덮어쓰지 말고, 바뀐 파일만 PR로 올린다.

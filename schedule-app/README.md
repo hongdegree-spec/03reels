@@ -1,5 +1,7 @@
 # 홍프로듀싱 스케줄·할일 — 실연동 웹 앱 (Vercel + Notion REST API)
 
+> 서비스 전체 설계 최종본: [`../schedule-system/docs/00-service-blueprint.md`](../schedule-system/docs/00-service-blueprint.md)
+
 홍프로듀싱의 **PC·모바일 브라우저용 실제 제품**입니다. Vercel 무료 배포(정적 프론트 + Node.js Serverless Functions)와 실제 노션 REST API(`2022-06-28`)로 연결되며, 외부 npm 의존성은 0개입니다.
 
 - 프론트: `public/index.html` (Pretendard, 밝은 라이트 UI, PC·모바일 반응형, 2탭 `할 일` · `대표님`)
@@ -165,6 +167,8 @@
 - 허용 상태: `대기` · `진행 중` · `검토 요청` · `수정 중` · `완료`
 - `[웹앱등록]` 마커가 없는 행은 403.
 
+연결 상태 확인: `GET /api/check` → `{ ready, items: [{ name, ok, note }] }`. 노션, 구글 키, 드라이브, 캘린더 3개를 확인만 합니다.
+
 자동 확인: `POST /api/check` → `{ changed: { edit, date }, asks, errors }`. 드라이브의 새 편집본은 `검토 요청`으로, 캘린더에서 옮긴 앱 일정은 노션 날짜로 반영합니다. 구글 연결 키가 없으면 아무것도 하지 않습니다. 규칙은 `schedule-system/docs/05-sync-and-data-rules.md` 3-4, 10분 자동 실행은 `google/auto-check.gs`입니다.
 
 담당자 저장 요청: `{ "id": "업무 페이지 ID", "assignee": "이름", "people": ["노션 사용자 ID"], "editor": "편집자", "start": true }`
@@ -193,7 +197,7 @@
 ### 5-2. Vercel 무료 배포
 
 ```bash
-cd work/schedule-web-app
+cd schedule-app
 vercel            # 미리보기 배포 (처음이면 로그인·프로젝트 이름 확인)
 vercel env add NOTION_TOKEN production    # 시크릿 ntn_... 입력 (Preview·Development도 필요하면 반복)
 vercel --prod     # 프로덕션 배포
@@ -201,7 +205,7 @@ vercel --prod     # 프로덕션 배포
 
 또는 Vercel 대시보드 → **Add New → Project** → 이 폴더를 Git 저장소로 올려 Import →
 **Environment Variables**에 `NOTION_TOKEN` 추가 → Deploy.
-Root Directory는 이 폴더(`work/schedule-web-app`)입니다. Build Command·Install Command는 비워 두어도 됩니다(의존성 0개, 정적 `public/` + `api/` 자동 인식).
+Root Directory는 이 폴더(`schedule-app`)입니다. Build Command·Install Command는 비워 두어도 됩니다(의존성 0개, 정적 `public/` + `api/` 자동 인식).
 
 `.env.example` 참고:
 
@@ -239,25 +243,20 @@ Root Directory는 이 폴더(`work/schedule-web-app`)입니다. Build Command·I
 ## 6. 파일 구조
 
 ```
-work/schedule-web-app/
+schedule-app/
 ├── api/
-│   ├── _notion.js      노션 REST 헬퍼(2022-06-28) · 영업일 계산 · 사이클/키 생성 · 상태 변환 · 응답 유틸
-│   ├── state.js        GET   /api/state    — 마커 행만 조회 (configured:false 처리 포함)
-│   ├── clients.js      POST  /api/clients  — 클라이언트 1행 + 업무 4N행 생성(중복 키 건너뜀)
-│   │                   DELETE /api/clients?id= — 마커 행만 archived:true
-│   └── tasks.js        POST  /api/tasks    — 단건 할 일 생성
-│                       PATCH /api/tasks    — 작업 상태 즉시 업데이트(마커 행만)
-├── public/
-│   └── index.html      PC·모바일 반응형 SPA (Pretendard, 라이트 UI, 2탭: 할 일 · 대표님)
-├── vercel.json         정적 출력(public) · 함수 maxDuration · /api no-store 헤더
-├── package.json        의존성 0 · Node ≥18
-├── .env.example        환경변수 예시
-└── README.md
+│   ├── state.js      GET 화면에 필요한 노션 데이터
+│   ├── tasks.js      POST 할 일 추가 · PATCH 상태·날짜·담당자
+│   ├── clients.js    POST 클라이언트 등록 · DELETE 아카이브
+│   ├── connect.js    노션 릴스 가져오기
+│   ├── drive.js      GET 드라이브 파일 찾기(읽기만)
+│   ├── extend.js     다음 달 등록 · 캘린더 맞추기 · 정산 등 기록
+│   ├── check.js      GET 연결 상태 · POST 자동 확인
+│   └── _notion.js · _drive.js · _calendar.js · _sync.js   공용 코드
+├── public/index.html 화면 · demo.js 가상 데이터
+├── google/auto-check.gs  10분 자동 실행
+└── vercel.json · package.json · .env.example
 ```
-
-검증 스크립트: `work/schedule-web-app-verify/verify.py` (Node 미설치 환경이라 Python `quickjs`로 JS 구문·런타임을 검증)
-
----
 
 ## 7. 화면 구성
 
@@ -297,23 +296,12 @@ work/schedule-web-app/
 - [ ] `+ 클라이언트` 등록 → 노션 `클라이언트 DB`에 1행, `업무DB`에 `4 × 편수`행 생성 확인. 두 행 모두 `진행 요약`·`일정 규칙`에 `[웹앱등록]`이 맨 앞에 있는지
 - [ ] 상태 버튼 클릭 → 노션 `작업 상태`가 실제로 바뀌는지
 - [ ] 아카이브 → 클라이언트 + 생성 업무 행이 노션 휴지통으로 가고, 기존 노션 행은 그대로인지
-- [ ] 아직 이 저장소에서는 **배포·실제 노션 API 호출을 하지 않았습니다.** 위 체크는 첫 배포 후에 수행하세요.
 
 ---
 
-## 9. 로컬 검증 (이미 수행됨)
+## 9. 검증
 
-```
-$ python3 work/schedule-web-app-verify/verify.py
-총 134개 검사 · 실패 0개
-ALL PASS
-```
-
-- `api/*.js` 4개 + `public/index.html` 인라인 스크립트 구문 검증
-- 영업일 역산(원고·촬영·편집·업로드, 주말 보정, 주 1회/주 2회/격주) 단위 테스트
-- 모의 노션 REST 서버로 `state`/`clients`/`tasks` 핸들러 엔드투엔드(등록·중복 0건·상태 변경·아카이브·마커 없는 행 보호·오류 매핑)
-- DOM 스텁으로 프론트엔드 렌더·필터·상태 순환·모달 미리보기·폼 제출 스모크 테스트
-- `work/schedule-web-app-verify/screenshot.py`: 인프로세스 모의 HTTP 서버 + Playwright Chromium으로 실제 렌더 확인 (`screens/*.png` — 데스크톱/모바일 할 일·대표님·모달·빈 상태, 콘솔 오류 0건)
+모의 노션·구글 서버로 API를, 가상 데이터로 화면을 시험했다. 실제 드라이브·캘린더로는 아직 확인하지 않았다.
 
 ---
 

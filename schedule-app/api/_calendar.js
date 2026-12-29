@@ -30,6 +30,14 @@ function fail(step, status) {
     : '‘' + NAMES[step] + '’ 캘린더에 연결하지 못했어요 (HTTP ' + status + ').'), { status: 502 });
 }
 
+/* 연결 확인용: '' 정상, 아니면 고칠 것 */
+async function problem(token, step) {
+  if (!calendarId(step)) return '환경변수 ' + ENVS[step] + '가 비어 있어요.';
+  const r = await call(token, calendarId(step), '?maxResults=1');
+  if (!r.ok) return fail(step, r.status).message;
+  return ['writer', 'owner'].indexOf(r.json.accessRole) >= 0 ? '' : fail(step, 403).message;
+}
+
 function whenOf(e) {
   const s = e.start || {};
   if (s.date || !s.dateTime) return { date: s.date || '', time: '' };
@@ -182,4 +190,5 @@ async function syncEvents(token, round, plan) {
   return out;
 }
 
-module.exports = { SCOPE: SCOPE, NAMES: NAMES, calendarId: calendarId, planOf: planOf, pullMoves: pullMoves, ownShoots: ownShoots, syncEvents: syncEvents };
+module.exports = {
+  problem: problem, SCOPE: SCOPE, NAMES: NAMES, calendarId: calendarId, planOf: planOf, pullMoves: pullMoves, ownShoots: ownShoots, syncEvents: syncEvents };

@@ -244,7 +244,7 @@ function matchReels(tree, reels, others) {
 function bareName(s) {
   return String(s).normalize('NFC').replace(/\([^)]*\)/g, '').replace(/^\d+[_\s]*/, '').replace(/\s*대표님.*$/, '').replace(/[\s_]/g, '');
 }
-async function clientFolders(token) {
+async function clientsRoot(token) {
   let root = String(process.env.DRIVE_CLIENTS_FOLDER_ID || '').trim();
   if (!root) {
     const hit = await listFiles(token, "mimeType = '" + FOLDER + "' and name = '" + CLIENTS_FOLDER_NAME + "'");
@@ -252,6 +252,16 @@ async function clientFolders(token) {
   }
   if (!root) throw Object.assign(new Error('드라이브에서 ‘' + CLIENTS_FOLDER_NAME + '’ 폴더를 찾지 못했어요. 폴더 공유를 확인해 주세요.'), { status: 502 });
   if (!/^[\w-]+$/.test(root)) throw Object.assign(new Error('드라이브 폴더 ID 형식이 올바르지 않아요.'), { status: 502 });
+  return root;
+}
+/* 연결 확인용: 이 폴더에 새 폴더를 만들 수 있는지 */
+async function canAddFolder(token) {
+  const resp = await fetch('https://www.googleapis.com/drive/v3/files/' + await clientsRoot(token) + '?supportsAllDrives=true&fields=capabilities(canAddChildren)', { headers: { Authorization: 'Bearer ' + token } });
+  const j = await resp.json().catch(function () { return {}; });
+  return !!(resp.ok && j.capabilities && j.capabilities.canAddChildren);
+}
+async function clientFolders(token) {
+  const root = await clientsRoot(token);
   const dirs = await listFiles(token, "'" + root + "' in parents and mimeType = '" + FOLDER + "'");
   return dirs.map(function (d) { return slim(d, []); });
 }
@@ -307,5 +317,5 @@ async function findForClient(token, folders, name, reels, treeOf, savedUrl) {
 module.exports = {
   driveConfig: driveConfig, accessToken: accessToken, readTree: readTree, matchReels: matchReels,
   WRITE_SCOPE: WRITE_SCOPE, createFolder: createFolder, childFolders: childFolders, ownFolderId: ownFolderId, folderIdOf: folderIdOf, leadNo: leadNo,
-  clientFolders: clientFolders, findForClient: findForClient, bareName: bareName,
+  canAddFolder: canAddFolder, clientFolders: clientFolders, findForClient: findForClient, bareName: bareName,
 };
