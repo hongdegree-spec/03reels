@@ -1651,6 +1651,7 @@
   var DUE_NAME = { script: '원고 마감', shoot: '촬영', upload: '업로드', fix: '촬영 기한', round: '회차 종료' };
   function dueText(due, today) {
     var n = dayDiff(today, due.d);
+    if (n === 1 && due.k === 'shoot') return '내일 촬영';
     return n ? DUE_NAME[due.k] + ' ' + Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘 ' + DUE_NAME[due.k];
   }
   function reelNames(reels) {
