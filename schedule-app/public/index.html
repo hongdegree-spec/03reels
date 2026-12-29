@@ -1232,6 +1232,7 @@
   // 며칠 전부터 긴급으로 보는지(달력 기준). fix 촬영 기한(촬영일이 없으면 회차 첫날부터 띄운다), round 회차 종료일, extend 연장 확인
   // shoot 촬영 전 원고 확인(준비 체크는 하루 전에만), upload 업로드 전 편집 확인
   var SOON = { script: 1, shoot: 5, upload: 5, fix: 9, round: 4, extend: 2, insight: 7 };
+  var START_DAYS = 2;    // 원고 마감 2일 전에는 배정이 끝나고 쓰는 중이어야 한다
   var SHOOT_WITHIN = 9;  // 회차 시작일 + 9일 안에 촬영한다 (11/20 시작이면 11/29까지)
   var NEW_DAYS = 7;     // 시작한 지 얼마 안 된 회차로 볼 범위
   var DATE_STEPS = ['script', 'shoot', 'upload'];  // 날짜를 정하는 단계
@@ -1527,7 +1528,7 @@
     move: { step: '', kind: 'redate' },
     scriptDate: { step: 'script', kind: 'date', say: '원고는 언제까지 쓸까요?', btn: '원고 마감일 등록' },
     scriptRedate: { step: 'script', kind: 'redate', say: '원고 마감일이 촬영 전날보다 늦어요. 언제로 당길까요?', btn: '원고 마감일 변경' },
-    scriptWrite: { step: 'script', kind: 'open', say: '원고를 쓰고 계신가요?', btn: '원고 작성하기' },
+    scriptStart: { step: 'script', kind: 'open', say: '원고 담당자를 정하고 작성을 시작하셨나요?', btn: '원고 배정하기' },
     scriptCheck: { step: 'script', kind: 'check', say: '원고 작성을 완료하셨나요?', btn: '원고 완료' },
     scriptReview: { step: 'script', kind: 'open', say: '원고를 검수하셨나요?', btn: '원고 검수하기', tag: '원고 검수 대기', wait: true },
     scriptFix: { step: 'script', kind: 'open', say: '원고 수정을 마치셨나요?', btn: '원고 수정하기', tag: '원고 수정 중', wait: true },
@@ -1588,8 +1589,9 @@
       if (waiting && (hurry || waiting === 'scriptReview')) add(waiting, DATE_STEPS, !hurry);
       // 촬영 5~2일 전: 마감일이 비었거나 늦으면 마감일부터, 아니면 원고를 다 썼는지 먼저 묻는다
       else if (soon('shoot') && r.shoot.d > plusDays(today, 1) && (!r.script.d || wrong)) add(wrong ? 'scriptRedate' : 'scriptDate', ['shoot']);
-      else if (soon('shoot') || (r.script.d && r.script.d <= today)) add('scriptCheck', DATE_STEPS);
-      else if (soon('script')) add('scriptWrite', ['script']);
+      // 마감 2일 전에는 누군가 맡아 쓰고 있어야 한다. 아직 대기면 배정부터 묻는다
+      else if (isWaiting(r.steps.script) && r.script.d > today && !(r.shoot.d && r.shoot.d <= plusDays(today, 1)) && (r.script.d <= plusDays(today, START_DAYS) || soon('shoot'))) add('scriptStart', ['script']);
+      else if (soon('shoot') || soon('script')) add('scriptCheck', DATE_STEPS);
       else if (wrong) add('scriptRedate', ['shoot']);
       else if (r.shoot.d && !r.script.d) add('scriptDate', ['shoot', 'upload']);
       else if (r.shoot.d) plan();
@@ -1670,6 +1672,7 @@
     var step = ACTS[x.name].step;
     if (x.name === 'scriptDate') return by(x.r.shoot.d, plusDays(today, SOON.shoot));
     if (x.name === 'shootDate') return by(x.g.fixBy) || by(x.r.upload.d);
+    if (x.name === 'scriptStart' && by(x.r.script.d)) return true;
     if (step === 'script') return by(x.r.shoot.d);
     if (step === 'edit') return by(x.r.upload.d);
     return false;
