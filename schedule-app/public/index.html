@@ -374,6 +374,11 @@
   .reel-top b em { font-style: normal; font-weight: 700; color: var(--accent-ink); margin-right: 5px; }
   .reel.fin .reel-top b { color: var(--muted); font-weight: 500; }
   .reel-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+  .reel-meta em { font-style: normal; font-weight: 700; color: var(--accent-ink); }
+  .reel-meta em.bad { color: var(--red); }
+  .reel-meta em.ok { color: var(--green); }
+  button.reel-state { border: 0; font-family: inherit; cursor: pointer; min-height: 28px; }
+  .reel-state i { font-style: normal; font-size: 10px; opacity: .7; }
   .reel-meta i { font-style: normal; font-weight: 600; color: var(--text-2); }
   .found { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 9px; padding: 9px 12px; border-radius: 11px; background: var(--surface-2); border: 1px dashed var(--line-strong); font-size: 13px; }
   .found.sure { background: var(--green-bg); border: 1px solid transparent; }
@@ -896,6 +901,7 @@
   var submittingClient = false;
   var archiveTarget = null;
   var toastTimer = null;
+  var reelOpen = {};       // 릴스 id → 단계별 상태 버튼을 펼쳤는지
   var roundOpen = {};      // 회차 id → 펼침 여부 (없으면 기본값)
   var ext = null;          // 연장 확인 · 다음 달 등록 창 상태 (닫혀 있으면 null)
   var sched = null;        // 날짜 창 상태 (닫혀 있으면 null)
@@ -1523,18 +1529,18 @@
     scriptRedate: { step: 'script', kind: 'redate', say: '원고 마감일이 촬영 전날보다 늦어요. 언제로 당길까요?', btn: '원고 마감일 변경' },
     scriptWrite: { step: 'script', kind: 'open', say: '원고를 쓰고 계신가요?', btn: '원고 작성하기' },
     scriptCheck: { step: 'script', kind: 'check', say: '원고 작성을 완료하셨나요?', btn: '원고 완료' },
-    scriptReview: { step: 'script', kind: 'open', say: '원고를 검수하셨나요?', btn: '원고 검수하기', tag: '원고 검수', wait: true },
-    scriptFix: { step: 'script', kind: 'open', say: '원고 수정을 마치셨나요?', btn: '원고 수정하기', tag: '원고 수정', wait: true },
+    scriptReview: { step: 'script', kind: 'open', say: '원고를 검수하셨나요?', btn: '원고 검수하기', tag: '원고 검수 대기', wait: true },
+    scriptFix: { step: 'script', kind: 'open', say: '원고 수정을 마치셨나요?', btn: '원고 수정하기', tag: '원고 수정 중', wait: true },
     shootDate: { step: 'shoot', kind: 'date', say: '촬영은 언제 할까요?', btn: '촬영일 등록' },
     shootReady: { step: 'shoot', open: 'script', kind: 'open', say: '촬영 장비와 준비물을 체크하셨나요?', btn: '촬영 원고 보기' },
     shootCheck: { step: 'shoot', kind: 'check', say: '촬영하셨나요?', btn: '촬영 완료' },
     // 촬영이 끝나면 촬영본 업로드 → 편집자 전달 순서로 확인한다: 확인 못 함 · 올라옴 · 후보 · 없음
-    editSend: { step: 'edit', kind: 'open', say: '촬영본을 올리고 편집자에게 전달하셨나요?', btn: '편집 넘기기', tag: '편집 전달 전', wait: true },
-    editReady: { step: 'edit', kind: 'open', say: '촬영본이 올라왔어요. 편집자에게 전달하셨나요?', btn: '편집 넘기기', tag: '편집 전달 전', wait: true },
-    footMaybe: { step: 'edit', kind: 'open', list: true, say: '이 릴스의 촬영본이 맞나요?', btn: '촬영본 확인하기', tag: '촬영본 확인', wait: true },
-    footNone: { step: 'edit', kind: 'open', list: true, say: '촬영본을 드라이브에 올리셨나요?', btn: '촬영본 올리기', tag: '촬영본 없음', wait: true },
+    editSend: { step: 'edit', kind: 'open', say: '촬영본을 올리고 편집자에게 전달하셨나요?', btn: '편집 넘기기', tag: '편집 할당 대기', wait: true },
+    editReady: { step: 'edit', kind: 'open', say: '촬영본이 올라왔어요. 편집자에게 전달하셨나요?', btn: '편집 넘기기', tag: '편집 할당 대기', wait: true },
+    footMaybe: { step: 'edit', kind: 'open', list: true, say: '이 릴스의 촬영본이 맞나요?', btn: '촬영본 확인하기', tag: '촬영본 확인 대기', wait: true },
+    footNone: { step: 'edit', kind: 'open', list: true, say: '촬영본을 드라이브에 올리셨나요?', btn: '촬영본 올리기', tag: '촬영본 대기', wait: true },
     editCheck: { step: 'edit', kind: 'check', say: '편집이 끝났나요?', btn: '편집 완료' },
-    editReview: { step: 'edit', kind: 'drive', say: '편집본을 보고 피드백하셨나요?', btn: '편집본 검수하기', tag: '편집 검수', wait: true },
+    editReview: { step: 'edit', kind: 'drive', say: '편집본을 보고 피드백하셨나요?', btn: '편집본 검수하기', tag: '편집본 검수 대기', wait: true },
     uploadDate: { step: 'upload', kind: 'date', say: '업로드는 언제 할까요?', btn: '업로드일 등록' },
     uploadRedate: { step: 'upload', kind: 'redate', say: '업로드일이 촬영일보다 빨라요. 언제로 바꿀까요?', btn: '업로드일 변경' },
     uploadCheck: { step: 'upload', kind: 'check', say: '업로드하셨나요?', btn: '업로드 완료' },
@@ -1853,13 +1859,26 @@
     return notionLink(r.client && r.client.folder_url, '드라이브 대표님 폴더');
   }
 
-  /* 지금 할 일이 있으면 긴급태스크와 같은 배지, 없으면 다음 일정까지 남은 날 */
-  function reelHead(r, rows, today) {
+  /* 릴스의 현재 상태 1개: 무엇을 기다리는지. 색은 긴급태스크와 같고, 내가 할 일이 없으면 회색이다 */
+  function reelState(r, rows, today) {
     if (r.fin) return ['완료', 'ok'];
-    if (rows.length) return [rows[0].tag, rows[0].cls];
+    var st = (r.steps.script || {}).status;
+    var found = r.found && r.found.sure ? r.found.step : '';
+    var foot = r.stage === '넘기기' ? footage(r) : '';
+    var text = {
+      '원고': st === '검토 요청' || found === 'script' ? '원고 검수 대기' : st === '수정 중' ? '원고 수정 중' : st === '진행 중' ? '원고 작성 중' : '원고 대기',
+      '촬영': '촬영 대기',
+      '넘기기': foot === 'none' ? '촬영본 대기' : foot === 'maybe' ? '촬영본 확인 대기' : '편집 할당 대기',
+      '편집 중': (r.steps.edit || {}).status === '수정 중' ? '수정본 대기' : '편집본 대기',
+      '피드백': '편집본 검수 대기',
+      '업로드': '업로드 대기'
+    }[r.stage];
+    if (r.stage === '넘기기' && r.drv && r.drv.editing) text = '편집본 대기';
+    if (found === 'edit') text = '편집본 검수 대기';
+    if (found === 'upload') text = '업로드 확인 대기';
+    if (rows.length) return [text, rows[0].cls];
     var k = { '원고': 'script', '촬영': 'shoot', '업로드': 'upload' }[r.stage];
-    if (!k) return [r.stage === '넘기기' ? '편집 전달 전' : r.stage, 'blue'];
-    return r[k].d ? [dueText({ k: k, d: r[k].d }, today), r[k].d < today ? 'bad' : ''] : [DATE_NAME[k] + ' 미정', 'blue'];
+    return [text, k && r[k].d && r[k].d < today ? 'bad' : ''];
   }
 
   /* 드라이브에서 찾은 파일 이름과 올라온 날 (최대 3개) */
@@ -1881,11 +1900,11 @@
 
   function reelRow(r, today, gid) {
     var rows = r.fin ? [] : (r.acts || []).map(function (x) { return dress({ name: x.name, missing: x.missing, later: x.later, g: x.g, items: [x], due: x.due }, today); }).sort(rowOrder);
-    var head = reelHead(r, rows, today);
+    var state1 = reelState(r, rows, today);
+    var due = rows[0] && !rows[0].later ? rows[0].due : {};
     var no = r.no ? '릴스 ' + pad2(r.no) : '릴스';
     var steps = r.steps;
     function dateCell(k, x, label) {
-      if (isDone(steps[k])) return '<i>완료</i>';
       var text = x.d ? dayText(x.d) + (x.t ? ' ' + x.t : '') : steps[k] ? label + ' 등록' : '미정';
       if (!steps[k]) return '<i>' + text + '</i>';
       return '<button type="button" class="dt' + (x.d ? '' : ' none') + '" data-sched="' + esc(gid) + '" data-sched-step="' + k + '" data-sched-reel="' + esc(r.id) + '" ' +
@@ -1893,21 +1912,29 @@
     }
     function noDate(k) { return steps[k] && !isDone(steps[k]) && !r[k].d; }
     var url = r.url || (steps.script && steps.script.notion_url) || '';
-    var meta = r.fin ? '' : '<p class="reel-meta">' +
-      '<span>' + (noDate('script') ? '' : '원고 ') + dateCell('script', r.script, '원고 마감일') + '</span>' +
-      '<span>' + (noDate('shoot') ? '' : '촬영 ') + dateCell('shoot', r.shoot, '촬영일') + '</span>' +
-      '<span>' + (noDate('upload') ? '' : '업로드 ') + dateCell('upload', r.upload, '업로드일') + '</span>' +
-      (steps.edit && steps.edit.editor ? '<span>편집 <i>' + esc(steps.edit.editor) + '</i></span>' : '') + '</p>';
-    var buttons = r.closed ? '' : STEPS.map(function (st) {
+    // 끝난 단계는 적지 않고 남은 날짜만 보여 준다. 지금 할 일의 날짜에는 며칠 남았는지 붙인다
+    var dates = DATE_STEPS.filter(function (k) { return !isDone(steps[k]); }).map(function (k) {
+      var n = due.k === k && due.d === r[k].d ? dayDiff(today, due.d) : null;
+      return '<span>' + (noDate(k) ? '' : STEP_SHORT[k] + ' ') + dateCell(k, r[k], DATE_NAME[k]) +
+        (n === null ? '' : ' <em class="' + rows[0].cls + '">' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>') + '</span>';
+    }).join('') + (steps.edit && !isDone(steps.edit) && steps.edit.editor ? '<span>편집 <i>' + esc(steps.edit.editor) + '</i></span>' : '');
+    var meta = r.fin || !dates ? '' : '<p class="reel-meta">' + dates + '</p>';
+    // 상태를 누르면 단계별 상태를 직접 고칠 수 있다. 평소에는 접어 둔다
+    var fix = !r.closed && STEPS.some(function (st) { return steps[st.key]; });
+    var on = fix && !!reelOpen[r.id];
+    var chip = fix
+      ? '<button type="button" class="pl reel-state ' + state1[1] + '" data-reel-state="' + esc(r.id) + '" aria-expanded="' + on + '" aria-label="' + esc(no + ' 현재 상태 ' + state1[0] + ', 단계별 상태 고치기') + '">' + esc(state1[0]) + ' <i aria-hidden="true">' + (on ? '▴' : '▾') + '</i></button>'
+      : '<span class="pl ' + state1[1] + '">' + esc(state1[0]) + '</span>';
+    var buttons = on ? STEPS.map(function (st) {
       return steps[st.key] ? statusButton(steps[st.key], st.short) : '';
-    }).join('');
+    }).join('') : '';
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       '<div class="reel-top"><span class="pl per">' + no + '</span><b>' + esc(r.topic || '주제 미정') + '</b>' +
-        '<span class="pl ' + head[1] + '">' + esc(head[0]) + '</span>' +
+        chip +
         notionLink(url, '노션 열기') + folderLink(r) + '</div>' +
-      meta + foundBox(r) + rows.filter(function (row) { return row.missing || row.kind !== 'date'; }).map(function (row) {
+      meta + (buttons ? '<div class="reel-steps">' + buttons + '</div>' : '') + foundBox(r) + rows.filter(function (row) { return row.missing || row.kind !== 'date'; }).map(function (row) {
         return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
-      }).join('') + (buttons ? '<div class="reel-steps">' + buttons + '</div>' : '') +
+      }).join('') +
     '</li>';
   }
 
@@ -1961,7 +1988,7 @@
           (g.start ? '<span class="pl per">' + slashDate(g.start) + '~' + slashDate(g.end) + '</span>' : '') +
           '<span class="pl">' + total + '편</span>' +
           '<span class="pl ' + g.badge[1] + '">' + esc(g.badge[0]) + '</span>' +
-          (g.handoff.length ? '<span class="pl blue">편집 전달 전 ' + g.handoff.length + '편</span>' : '') +
+          (g.handoff.length ? '<span class="pl blue">편집 할당 전 ' + g.handoff.length + '편</span>' : '') +
         '</div>' + sum + bars + '</div>' +
         '<button type="button" class="btn small cy-toggle" data-round-toggle="' + esc(g.id) + '" aria-expanded="' + (on ? 'true' : 'false') + '" ' +
           'aria-label="' + esc(g.title) + (on ? ' 접기' : ' 펼치기') + '">' + (on ? '접기 −' : '펼치기 +') + '</button></div>' +
@@ -3672,6 +3699,14 @@
       if (pick) { openSched(pick); return; }
       var ex = e.target.closest('[data-ext]');
       if (ex) { openExt(ex); return; }
+      var chip = e.target.closest('[data-reel-state]');
+      if (chip) {
+        var reelId = chip.getAttribute('data-reel-state');
+        reelOpen[reelId] = !reelOpen[reelId];
+        renderTasks();
+        focusBy('data-reel-state', reelId);
+        return;
+      }
       var toggle = e.target.closest('[data-round-toggle]');
       if (toggle) {
         var rid = toggle.getAttribute('data-round-toggle');
