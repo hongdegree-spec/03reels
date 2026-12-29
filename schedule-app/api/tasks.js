@@ -2,22 +2,12 @@
 
 /**
  * /api/tasks
- * - GET  (?candidates=1&client_id=…): '+ 기존 노션 연결' 목록 — 이 대표님에게 연결된 기존 업무DB 행 + 현재 화면 연결 여부
  * - POST: 단건 할 일을 실제 노션 업무DB에 생성한다.
  *         일정 규칙에 [웹앱등록] 마커, 일정 생성 키에 manual:... 키를 남긴다.
- * - PATCH: 작업 상태를 즉시 업데이트한다. ([웹앱등록] 마커가 있는 업무 행만)
- *          body.connect 가 있으면 기존 노션 행의 월분·단계·기한 연결을 저장한다(기존 스키마 속성만 사용, 본문 무손상).
+ * - PATCH: 작업 상태·마감일·담당자·편집자를 업데이트한다. ([웹앱등록] 마커가 있는 업무 행만)
  */
 
 const N = require('./_notion');
-
-async function handleGet(req, res) {
-  const q = req.query || {};
-  const clientId = String(q.client_id == null ? '' : q.client_id).trim();
-  if (!clientId) return N.send(res, 400, { ok: false, error: 'client_id가 필요해요.' });
-  const out = await N.listConnectCandidates(clientId);
-  return N.send(res, 200, out);
-}
 
 async function handlePost(req, res) {
   const body = N.readJson(req);
@@ -59,6 +49,7 @@ async function handlePost(req, res) {
     assignee: assignee,
     genKey: genKey,
     stage: stage,
+    people: N.cleanIds(body.people),
   });
   const page = await N.createPage('task', props);
   if (!page || !page.id) throw Object.assign(new Error('노션에 할 일을 만들지 못했어요.'), { status: 502 });
@@ -94,18 +85,109 @@ async function handlePost(req, res) {
   });
 }
 
+/* 노션 날짜 → 비교용 'YYYY-MM-DD HH:MM'(한국 시간). 시간이 없으면 날짜만 */
+function dueKey(value) {
+  const s = String(value || '');
+  if (s.length <= 10) return s;
+  const dt = new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(s) ? s : s + '+09:00');
+  if (isNaN(dt.getTime())) return s;
+  return new Date(dt.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 16).replace('T', ' ');
+}
+
+function isMarked(page) {
+  return N.plainRichText(page.properties && page.properties[N.P.taskRule]).indexOf(N.MARKER) !== -1;
+}
+
+async function saveDue(page, start) {
+  if (dueKey(N.dateStart(page.properties && page.properties[N.P.taskDue])) === dueKey(start)) return;
+  const patch = {};
+  patch[N.P.taskDue] = N.dateProp(start);
+  await N.updatePage(page.id, patch);
+}
+
+/**
+ * 마감일 1건 저장. 고른 행의 마감일만 바꾸고 다른 단계의 날짜는 다시 계산하지 않는다.
+ * 업로드일은 상위 릴스 행의 마감일에도 같은 날짜를 넣는다(상위 행 마감일 = 업로드일).
+ */
+async function handleDue(res, id, body) {
+  const due = String(body.due == null ? '' : body.due).trim();
+  const time = String(body.time == null ? '' : body.time).trim();
+  if (!N.parseYmd(due)) return N.send(res, 400, { ok: false, error: '날짜를 골라 주세요.' });
+  if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    return N.send(res, 400, { ok: false, error: '시간을 다시 골라 주세요.' });
+  }
+  const start = time ? due + 'T' + time + ':00+09:00' : due;
+
+  const cfg = N.notionConfig();
+  if (!cfg.token) return N.send(res, 503, { ok: false, configured: false, error: N.NOT_CONFIGURED_MSG });
+
+  const page = await N.getPage(id);
+  if (!page || page.archived === true || page.in_trash === true) {
+    return N.send(res, 404, { ok: false, error: '해당 일정을 찾지 못했어요. 이미 아카이브됐을 수 있어요.' });
+  }
+  if (!isMarked(page)) {
+    return N.send(res, 403, { ok: false, error: '웹 앱에 등록된 할 일만 날짜를 바꿀 수 있어요. 다른 노션 행은 건드리지 않아요.' });
+  }
+  const task = N.mapTaskPage(page);
+  if (task.status === '완료') {
+    return N.send(res, 409, { ok: false, error: '이미 완료된 단계라 날짜를 바꾸지 않았어요.' });
+  }
+  const current = dueKey(task.due);
+  if (current !== dueKey(body.expected) && current !== dueKey(start)) {
+    return N.send(res, 409, { ok: false, error: '그 사이 노션에서 날짜가 바뀌었어요. 새로고침해서 확인해 주세요.' });
+  }
+  await saveDue(page, start);
+
+  if (task.step === 'upload' && task.parent_id) {
+    const parent = await N.getPage(task.parent_id);
+    const open = parent && parent.archived !== true && parent.in_trash !== true && isMarked(parent);
+    if (open && N.mapTaskPage(parent).status !== '완료') await saveDue(parent, due);
+  }
+  return N.send(res, 200, { ok: true, id: id, due: start });
+}
+
+/**
+ * 담당자·편집자 저장. 고른 행의 그 칸만 바꾼다. 담당자와 편집자는 서로 채워 주지 않는다.
+ * people: 노션 사람을 고르면 '담당자' 칸에 넣고, 이름만 적거나 미배정이면 그 칸을 비워 두 곳이 어긋나지 않게 한다.
+ * start: 배정과 동시에 시작한 일이면 '대기'인 행만 '진행 중'으로 바꾼다.
+ */
+async function handlePeople(res, id, body) {
+  const clean = function (v) { return String(v == null ? '' : v).replace(/[·|\n\r]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30); };
+  const cfg = N.notionConfig();
+  if (!cfg.token) return N.send(res, 503, { ok: false, configured: false, error: N.NOT_CONFIGURED_MSG });
+
+  const page = await N.getPage(id);
+  if (!page || page.archived === true || page.in_trash === true) {
+    return N.send(res, 404, { ok: false, error: '해당 일정을 찾지 못했어요. 이미 아카이브됐을 수 있어요.' });
+  }
+  if (!isMarked(page)) {
+    return N.send(res, 403, { ok: false, error: '웹 앱에 등록된 할 일만 담당자를 바꿀 수 있어요. 다른 노션 행은 건드리지 않아요.' });
+  }
+  const props = page.properties;
+  const task = N.mapTaskPage(page);
+  const patch = {};
+  if (body.assignee !== undefined) {
+    const ids = N.cleanIds(body.people);
+    patch[N.P.taskRule] = N.richText(N.withAssignee(N.plainRichText(props[N.P.taskRule]), clean(body.assignee) || N.NOBODY, ids.length > 0));
+    if (ids.length || N.personIds(props[N.P.taskPeople]).length) patch[N.P.taskPeople] = N.peopleProp(ids);
+  }
+  if (body.editor !== undefined) {
+    if (task.step !== 'edit') return N.send(res, 400, { ok: false, error: '편집자는 편집 단계에만 적을 수 있어요.' });
+    patch[N.P.taskEditor] = N.richText(clean(body.editor));
+  }
+  const status = body.start === true && task.status === '대기' ? '진행 중' : '';
+  if (status) patch[N.P.taskStatus] = N.selectProp(status);
+  await N.updatePage(id, patch);
+  return N.send(res, 200, { ok: true, id: id, status: status || task.status });
+}
+
 async function handlePatch(req, res) {
   const body = N.readJson(req);
   const id = String(body.id == null ? '' : body.id).trim();
-  if (!id) return N.send(res, 400, { ok: false, error: '업데이트할 할 일 ID가 없어요.' });
-
-  // 기존 노션 행을 월분·단계·기한에 연결/변경하는 명시적 경로 (작업 상태는 바꾸지 않는다)
-  if (body && body.connect && typeof body.connect === 'object') {
-    const out = await N.applyTaskConnection(id, body.connect);
-    return N.send(res, 200, out);
-  }
-
+  if (id && body.due !== undefined) return handleDue(res, id, body);
+  if (id && (body.assignee !== undefined || body.editor !== undefined)) return handlePeople(res, id, body);
   const status = String(body.status == null ? '' : body.status).trim();
+  if (!id) return N.send(res, 400, { ok: false, error: '업데이트할 할 일 ID가 없어요.' });
   if (N.STATUSES.indexOf(status) === -1) {
     return N.send(res, 400, { ok: false, error: '작업 상태는 대기·진행 중·검토 요청·수정 중·완료 중 하나여야 해요.' });
   }
@@ -118,8 +200,7 @@ async function handlePatch(req, res) {
   if (!page || page.archived === true || page.in_trash === true) {
     return N.send(res, 404, { ok: false, error: '해당 할 일을 찾지 못했어요. 이미 아카이브됐을 수 있어요.' });
   }
-  const rule = N.plainRichText(page.properties && page.properties[N.P.taskRule]);
-  if (rule.indexOf(N.MARKER) === -1) {
+  if (!isMarked(page)) {
     return N.send(res, 403, {
       ok: false,
       error: '이 웹 앱에서 만든 할 일만 상태를 바꿀 수 있어요. 기존 노션 행은 건드리지 않아요.',
@@ -128,6 +209,11 @@ async function handlePatch(req, res) {
 
   const patch = {};
   patch[N.P.taskStatus] = N.selectProp(status);
+  // 피드백 완료: 그때 있던 편집본을 적어 두고, 그 뒤에 올라온 파일만 수정본으로 본다
+  if (status === '수정 중' && Array.isArray(body.seen)) {
+    const sigs = body.seen.map(String).filter(function (s) { return /^[\w-]{1,60}$/.test(s); }).slice(0, 30);
+    patch[N.P.taskRule] = N.richText(N.withSeenEdit(N.plainRichText(page.properties[N.P.taskRule]), sigs));
+  }
   await N.updatePage(id, patch);
 
   return N.send(res, 200, { ok: true, id: id, status: status });
@@ -136,11 +222,10 @@ async function handlePatch(req, res) {
 module.exports = async function handler(req, res) {
   const method = (req.method || 'GET').toUpperCase();
   try {
-    if (method === 'GET') return await handleGet(req, res);
     if (method === 'POST') return await handlePost(req, res);
     if (method === 'PATCH') return await handlePatch(req, res);
-    res.setHeader('Allow', 'GET, POST, PATCH');
-    return N.send(res, 405, { ok: false, error: 'GET·POST·PATCH 요청만 지원해요.' });
+    res.setHeader('Allow', 'POST, PATCH');
+    return N.send(res, 405, { ok: false, error: 'POST·PATCH 요청만 지원해요.' });
   } catch (err) {
     const mapped = N.errorPayload(err);
     return N.send(res, mapped.status, mapped.payload);
