@@ -40,6 +40,9 @@
   ['환절기 건강 습관', '아침 공복 루틴', '물 마시는 시간', '수면 전 습관'].forEach(function (t, n) {
     reel('a', 36 + n, { round: '2회차', start: off(-29), end: off(1), topic: t, script: off(-26), shoot: off(-21), upload: off(-14 + n * 5), folder: link('a' + n), st: { script: OK, shoot: OK, edit: OK, upload: n < 3 ? OK : '대기' } });
   });
+  // 회차가 없는 기존 릴스: 다음 달 등록에서 고를 수 있다. 42번은 이미 진행 중이라 고를 수 없다
+  ['겨울 보습 루틴', '카페인 줄이기', '장 건강 음식'].forEach(function (t, n) { reel('a', 40 + n, { topic: t, script: '', st: n === 1 ? { script: OK } : {} }); });
+  tasks.forEach(function (t) { if (t.id === 'a-r42') t.status = '진행 중'; });
   // 대표님B: 원고·촬영 단계
   client('b', '대표님B');
   ['손님 응대 순서', '메뉴판 바꾸기', '포장 용기 고르기', '단골 만드는 말'].forEach(function (t, n) {
@@ -97,13 +100,32 @@
       return { ok: true };
     }
     if (b['do'] === 'settle' || b['do'] === 'insight') { record(b['do'], b.client_id, b.start); return { ok: true }; }
+    if (b['do'] === 'spare') {
+      var tops = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
+      var free = tops.filter(function (t) { return !t.round_start; });
+      function info(t) {
+        return { id: t.id, no: Number(/\d+/.exec(t.title)[0]), topic: t.topic, why: t.status === '대기' ? '' : '이미 ' + t.status + '이에요', steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
+      }
+      return { ok: true, next: Math.max.apply(null, [0].concat(tops.map(function (t) { return info(t).no; }))) + 1, reels: free.map(info).filter(function (x) { return !x.why; }), locked: free.map(info).filter(function (x) { return x.why; }) };
+    }
     if (b['do'] === 'reels') {
       if (mine.length) return { ok: true, created: 0 };
       var old = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
       var no = Math.max.apply(null, [0].concat(old.map(function (t) { return Number(/\d+/.exec(t.title)[0]); })));
       var round = Math.max.apply(null, [0].concat(old.map(function (t) { return parseInt(t.round, 10) || 0; }))) + 1;
       b.uploads.forEach(function (d, n) {
-        var id = reel(b.client_id, no + n + 1, { round: round + '회차', start: b.start, end: b.end, script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, upload: d, key: key + ':' + pad(n + 1) });
+        var old = byId((b.use || [])[n]);
+        if (old) {
+          Object.assign(old, { round: round + '회차', round_start: b.start, round_end: b.end, due: d, gen_key: key + ':' + pad(n + 1) + ':parent' });
+          tasks.forEach(function (k) {
+            if (k.parent_id !== old.id || k.status === OK) return;
+            k.due = { script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, edit: '', upload: d }[k.step];
+            if (k.assignee === '미배정') k.assignee = (b.who || {})[k.step] || '미배정';
+          });
+          return;
+        }
+        no += 1;
+        var id = reel(b.client_id, no, { round: round + '회차', start: b.start, end: b.end, script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, upload: d, key: key + ':' + pad(n + 1) });
         STEPS.forEach(function (s) { byId(id + '-' + s[0]).assignee = (b.who || {})[s[0]] || '미배정'; });
       });
       return { ok: true, created: b.uploads.length * 5 };
@@ -112,7 +134,7 @@
       return { ok: true, folders: mine.map(function (t) {
         var n = Number(/\d+/.exec(t.title)[0]);
         t.folder_url = t.folder_url || link(t.id);
-        files[t.id] = files[t.id] || { name: pad(n) + '_주제미정' };
+        files[t.id] = files[t.id] || { name: pad(n) + '_' + (t.topic || '주제미정') };
         return { id: t.id, no: n, name: files[t.id].name, url: t.folder_url };
       }) };
     }
@@ -155,6 +177,7 @@
       return { ok: true };
     }
     if (path === '/api/clients' && method === 'POST') {
+      if (!b.force && clients.some(function (c) { return c.name === b.name; })) return { ok: false, exists: true, error: '노션에 ‘' + b.name + '’ 대표님이 이미 있어요. 새로 만들면 겹쳐요. 그래도 만들려면 한 번 더 눌러 주세요.' };
       var id = 'n' + clients.length;
       client(id, b.name);
       for (var n = 0; n < b.monthly_count; n += 1) {

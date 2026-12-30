@@ -221,9 +221,9 @@ Root Directory는 이 폴더(`schedule-app`)입니다. Build Command·Install Co
 
 > 토큰만 넣으면 바로 실제 노션 쓰기가 됩니다. 토큰을 아직 넣지 않아도 앱은 `configured:false`로 안전하게 뜨고, 상단에 `NOTION_TOKEN` 안내 배너를 보여 줍니다.
 
-### 구글 연결 (보류)
+### 구글 연결
 
-> 2026-12-29 사용자 결정으로 보류했다. 키를 넣지 않는다. 키가 없으면 드라이브·캘린더 기능은 화면에 나오지 않고 다음 달 등록도 노션에만 한다. 설계는 `schedule-system/docs/06-google-on-hold.md`.
+> 2026-12-30 실서버에 연결됐다. 키가 없으면 드라이브·캘린더 기능은 화면에 나오지 않고 다음 달 등록도 노션에만 한다. 규칙은 `schedule-system/docs/06-google-sync.md`.
 
 1. 구글 클라우드에서 서비스 계정을 만들고 Google Drive API와 Google Calendar API를 켠다.
 2. 드라이브의 `01클라이언트` 폴더를 서비스 계정 이메일에 **편집자**로, `원고`·`약속`·`회사업무` 캘린더를 **일정 변경** 권한으로 공유한다.
@@ -231,7 +231,7 @@ Root Directory는 이 폴더(`schedule-app`)입니다. Build Command·Install Co
 
 화면의 파일 확인은 `drive.metadata.readonly` 권한만 써서 이름·만든 날·링크만 읽는다. 폴더 만들기와 캘린더 등록은 다음 달을 등록하거나 날짜를 바꿀 때만 쓰기 권한을 쓴다.
 
-> 아직 실제 드라이브·캘린더로 연결해 보지 않았다. 연결하면 앱 주소를 아는 사람에게 파일 이름과 링크도 보이므로, 앱의 접근 보호(`schedule-system/README.md`의 D-12)를 먼저 확인한다.
+> 연결하면 앱 주소를 아는 사람에게 파일 이름과 링크도 보이므로, 앱의 접근 보호(`schedule-system/README.md`의 D-12)를 먼저 확인한다.
 
 ### 5-3. 노션 API 버전 메모
 

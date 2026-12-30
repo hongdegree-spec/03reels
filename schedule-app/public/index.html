@@ -543,6 +543,13 @@
   .sc-links { display: flex; flex-wrap: wrap; gap: 6px; }
   .cy-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
   .ex-ask { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.5; letter-spacing: -0.01em; }
+  .ex-slots { list-style: none; margin: 0; padding: 0; }
+  .ex-slots li { display: grid; grid-template-columns: minmax(0, 1fr) 126px; gap: 8px; align-items: end; padding: 10px 0; border-top: 1px solid var(--line); }
+  .ex-slots li:first-child { border-top: 0; padding-top: 0; }
+  .ex-slots label { min-width: 0; font-size: 12px; font-weight: 600; color: var(--text-2); }
+  .ex-slots .field-input { height: 42px; width: 100%; margin-top: 4px; font-size: 14px; }
+  .ex-slots select { padding-right: 24px; text-overflow: ellipsis; }
+  .ex-slots small { grid-column: 1 / -1; font-size: 12.5px; font-weight: 600; color: var(--green); }
   .ex-run { list-style: none; margin: 0; padding: 0; }
   .ex-run li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 14.5px; font-weight: 600; }
   .ex-run li:first-child { border-top: 0; }
@@ -2591,7 +2598,7 @@
         return '<li><label><input type="checkbox" data-cal-pick="' + esc(r.steps.shoot.id) + '"' + (cal.pick[r.steps.shoot.id] ? ' checked' : '') + off + '><span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') +
           '<small>' + esc(x[1].label || x[1].title) + ' · ' + (d ? '지금 촬영일 ' + slashDate(d) : '촬영일 없음') + '</small></span></label></li>';
       }).join('') + '</ul></section></div>' +
-      '<div class="sc-foot"><p id="cal-msg" class="' + (cal.bad ? 'bad' : '') + '" role="status">' + esc(cal.msg || '고른 릴스의 촬영일을 ' + slashDate(a.date) + '로 저장해요. 촬영 완료는 따로 눌러 주세요.') + '</p><div class="sheet-actions">' +
+      '<div class="sc-foot"><p id="cal-msg" class="' + (cal.bad ? 'bad' : '') + '" role="status">' + esc(cal.msg || '고른 릴스의 촬영일을 ' + slashDate(a.date) + '로 저장하고 이 캘린더 일정과 연결해요. 그다음부터는 어느 쪽에서 옮겨도 함께 바뀌어요.') + '</p><div class="sheet-actions">' +
       '<button class="btn" type="button" data-cal-go="none"' + off + '>릴스 촬영이 아니에요</button>' +
       '<button class="btn primary wide" type="submit"' + (n && !cal.busy ? '' : ' disabled') + '>' + (cal.busy ? '저장 중…' : n ? n + '편 촬영일 저장' : '릴스를 골라 주세요') + '</button></div></div>';
     $('cal-form').querySelector('.sc-body').scrollTop = top;
@@ -2629,12 +2636,12 @@
       return;
     }
     await loadState({ silent: true });
-    // 앱이 캘린더에 등록한 회차면 앱 일정도 같은 날짜로 옮긴다
-    var mine = buildRounds(true).rounds.filter(function (g) { return g.reels.some(function (r) { return r.cal && r.steps.shoot && ids.indexOf(r.steps.shoot.id) >= 0; }); });
+    // 이 캘린더 일정과 고른 릴스를 이어 둔다. 그 뒤로는 어느 쪽에서 옮겨도 함께 바뀐다
+    var mine = buildRounds(true).rounds.filter(function (g) { return g.kind === 'round' && g.client && g.start && g.reels.some(function (r) { return r.steps.shoot && ids.indexOf(r.steps.shoot.id) >= 0; }); });
     try {
       for (var k = 0; k < mine.length; k += 1) await extCall('calendar', mine[k]);
-    } catch (err) { check.bad = '구글 캘린더의 앱 일정은 옮기지 못했어요: ' + err.message; }
-    endCal('릴스 ' + ids.length + '편의 촬영일을 ' + slashDate(a.date) + '로 저장했어요.');
+    } catch (err) { check.bad = '촬영일은 저장했지만 캘린더 일정과 연결하지 못했어요: ' + err.message; }
+    endCal('릴스 ' + ids.length + '편의 촬영일을 ' + slashDate(a.date) + '로 저장했어요.' + (mine.length && !check.bad ? ' 캘린더 일정과도 연결했어요.' : ''));
   }
   async function notCal() {
     var a = cal.a;
@@ -3272,17 +3279,18 @@
     $('sched-msg').className = sched.bad ? 'bad' : '';
   }
 
-  /* 앱에서 만든 회차는 캘린더 일정도 함께 옮긴다. 그 전에 손으로 넣은 회차는 캘린더를 건드리지 않는다 */
+  /* 날짜를 바꾼 회차는 캘린더 일정도 함께 맞춘다. 시작일이 없는 회차는 노션만 바꾼다 */
   function calRounds(items) {
     if (!googleOn) return [];
     return schedRounds().filter(function (g) {
-      return g.reels.some(function (r) { return r.cal && items.some(function (it) { return it.due && it.reel === r.id; }); });
+      return g.kind === 'round' && g.client && g.start && g.reels.some(function (r) { return r.cal || (r.start && items.some(function (it) { return it.due && it.reel === r.id; })); }) &&
+        g.reels.some(function (r) { return items.some(function (it) { return it.due && it.reel === r.id; }); });
     });
   }
   function schedNote(items) {
     var dated = items.filter(function (it) { return it.due; });
     if (!dated.length || !googleOn) return '노션에 저장돼요.';
-    return calRounds(dated).length ? '노션에 저장하고 구글 캘린더 일정도 함께 옮겨요.' : '노션에만 저장돼요. 구글 캘린더는 따로 바꿔 주세요.';
+    return calRounds(dated).length ? '노션에 저장하고 구글 캘린더 일정도 함께 맞춰요.' : '노션에만 저장돼요. 구글 캘린더는 따로 바꿔 주세요.';
   }
 
   function saveLabel(items) {
@@ -3574,7 +3582,7 @@
     var g = m.rounds.filter(function (x) { return x.id === el.getAttribute('data-ext-round'); })[0];
     if (!g) return;
     var view = el.getAttribute('data-ext');
-    ext = { g: g, view: view, who: {}, people: {}, count: g.reels.length, at: 'script', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null };
+    ext = { g: g, view: view, who: {}, people: {}, count: g.reels.length, at: 'script', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
     if (view === 'run') {
       ext.start = g.start; ext.end = g.end; ext.title = g.title;
       ext.jobs = { reels: 'ok', folders: unfinished(g).indexOf('드라이브 폴더') >= 0 ? '' : 'ok', calendar: unfinished(g).indexOf('구글 캘린더') >= 0 ? '' : 'ok' };
@@ -3595,6 +3603,60 @@
     renderExt();
     $('ext-title').focus();
     if (view === 'run') runExt();
+    if (view === 'ask' || view === 'form') loadSpare();
+  }
+  /* 회차가 없는 기존 릴스를 찾아 번호순으로 먼저 채운다. 쓸지 새로 만들지는 편마다 고친다 */
+  async function loadSpare() {
+    var mine = ext;
+    mine.spare = null;
+    mine.msg = '';
+    mine.bad = false;
+    try {
+      var got = await extCall('spare', { client: mine.g.client, start: mine.start, count: 1 });
+      if (ext !== mine) return;
+      mine.spare = got;
+      mine.use = [];
+      fillUse();
+    } catch (err) {
+      if (ext !== mine) return;
+      mine.bad = true;
+      mine.msg = '기존 릴스를 찾지 못했어요: ' + err.message;
+    }
+    renderExt();
+  }
+  function fillUse() {
+    if (!ext.spare) return;
+    var had = ext.use.length;
+    ext.use = ext.use.slice(0, ext.count);
+    for (var i = had; i < ext.count; i += 1) {
+      var free = ext.spare.reels.filter(function (r) { return ext.use.indexOf(r.id) < 0; })[0];
+      ext.use.push(free ? free.id : '');
+    }
+  }
+  function spareOf(id) { return ext.spare.reels.filter(function (r) { return r.id === id; })[0]; }
+  /* 편마다: 기존 릴스 중 하나 또는 새로 만들기 */
+  function slotsHtml(field) {
+    if (!ext.spare) {
+      return '<section class="sc-sec"><p class="sc-note">' + (ext.bad ? '노션에서 기존 릴스를 읽어야 등록할 수 있어요.' : '노션에서 기존 릴스를 찾고 있어요.') + '</p>' +
+        (ext.bad ? '<button class="btn small" type="button" data-ext-go="spare" style="margin-top:8px">다시 찾기</button>' : '') + '</section>';
+    }
+    var next = ext.spare.next;
+    var html = '<section class="sc-sec"><div class="sc-top"><h3>릴스와 업로드일</h3></div><ul class="ex-slots">' + ext.uploads.map(function (d, i) {
+      var id = ext.use[i];
+      var x = id && spareOf(id);
+      return '<li><label>' + (i + 1) + '편<select class="field-input" data-ext-in="use" data-key="' + i + '">' +
+        '<option value="">새로 만들기' + (x ? '' : ' (릴스' + pad2(next++) + ')') + '</option>' + ext.spare.reels.map(function (r) {
+          return '<option value="' + esc(r.id) + '"' + (r.id === id ? ' selected' : '') + '>릴스' + pad2(r.no) + ' ' + esc(r.topic || '주제 미정') + '</option>';
+        }).join('') + '</select></label>' + field('u' + i, '업로드일') + (x && x.steps.length ? '<small>' + esc(x.steps.join(' · ')) + '</small>' : '') + '</li>';
+    }).join('') + '</ul>';
+    if (ext.spare.locked.length) {
+      html += '<p class="sc-note" style="margin-top:8px">고를 수 없는 릴스: ' + ext.spare.locked.map(function (r) { return '릴스' + pad2(r.no) + ' (' + esc(r.why) + ')'; }).join(', ') + '</p>';
+    }
+    return html + '</section>';
+  }
+  function useText() {
+    var old = ext.use.filter(Boolean).length;
+    return [old ? '기존 릴스 ' + old + '편' : '', ext.count - old ? '새 릴스 ' + (ext.count - old) + '편' : ''].filter(Boolean).join(' · ');
   }
   function setExtStart(d) {
     ext.start = d;
@@ -3671,11 +3733,11 @@
         '<section class="sc-sec"><div class="sc-row">' + field('start', '시작일') + '<label>편수<select class="field-input" data-ext-in="count">' + counts + '</select></label></div></section>' +
         '<section class="sc-sec"><div class="sc-row">' + field('script', '원고 마감일') + '</div><div class="sc-row" style="margin-top:9px">' + field('shoot', '촬영일') +
           '<label>시간 (선택)<input class="field-input" type="time" data-ext-in="time" value="' + esc(ext.time) + '"></label></div></section>' +
-        '<section class="sc-sec"><div class="sc-row">' + ext.uploads.map(function (d, i) { return field('u' + i, '업로드일 ' + (i + 1)); }).join('') + '</div></section>' +
+        slotsHtml(field) +
         (warn ? '<p class="sc-warn" style="margin:0">' + esc(warn) + '</p>' : '') + '</div></div>';
-      foot = '<button class="btn" type="button" data-ext-go="close">취소</button><button class="btn primary wide" type="submit">' + ext.count + '편 등록하기</button>';
+      foot = '<button class="btn" type="button" data-ext-go="close">취소</button><button class="btn primary wide" type="submit"' + (ext.spare ? '' : ' disabled') + '>' + (ext.spare ? useText() + ' 등록하기' : ext.count + '편 등록하기') + '</button>';
     } else {
-      var names2 = { reels: '노션 릴스 ' + (ext.view === 'done' || ext.jobs.reels === 'ok' ? '' : ext.count + '편 '), folders: '드라이브 릴스 폴더', calendar: '구글 캘린더 일정' };
+      var names2 = { reels: ext.summary ? '노션 ' + ext.summary : '노션 릴스', folders: '드라이브 릴스 폴더', calendar: '구글 캘린더 일정' };
       html = '<section class="sc-sec"><ul class="ex-run">' + (googleOn ? ['reels', 'folders', 'calendar'] : ['reels']).map(function (k) {
         var v = ext.jobs[k];
         var pill = v === 'ok' ? ['완료', 'ok'] : (v === 'run' ? ['진행 중', 'blue'] : (v ? ['실패', 'bad'] : ['대기', '']));
@@ -3699,8 +3761,20 @@
   function onExtInput(e) {
     var k = e.target.getAttribute('data-ext-in');
     if (k === 'time') ext.time = e.target.value;
+    if (k === 'use') {
+      var at = Number(e.target.getAttribute('data-key'));
+      var twin = e.target.value ? ext.use.indexOf(e.target.value) : -1;
+      // 다른 편에 넣어 둔 릴스를 고르면 서로 바꾼다
+      if (twin >= 0) ext.use[twin] = ext.use[at];
+      ext.use[at] = e.target.value;
+      renderExt();
+      var again = $('ext-form').querySelector('[data-ext-in="use"][data-key="' + at + '"]');
+      if (again) again.focus({ preventScroll: true });
+      return;
+    }
     if (k !== 'count') return;
     ext.count = Number(e.target.value);
+    fillUse();
     ext.uploads = monthPlan(ext.start, ext.end, ext.count).uploads;
     if (ext.at.charAt(0) === 'u') ext.at = 'script';
     renderExt();
@@ -3713,6 +3787,7 @@
     if (go === 'form') { ext.view = 'form'; renderExt(); return; }
     if (go === 'skip' || go === 'settle' || go === 'insight') { recordExt(go); return; }
     if (go === 'retry') { runExt(); return; }
+    if (go === 'spare') { loadSpare(); renderExt(); return; }
     var at = el.getAttribute('data-ext-at');
     if (at) { ext.at = at; ext.month = ''; renderExt(); $('ext-cal').scrollIntoView({ block: 'nearest' }); focusBy('data-ext-at', at, $('ext-form')); return; }
     var move = el.getAttribute('data-cal-move');
@@ -3753,7 +3828,8 @@
   }
   function submitExt(e) {
     e.preventDefault();
-    if (!ext || ext.busy || ext.view !== 'form') return;
+    if (!ext || ext.busy || ext.view !== 'form' || !ext.spare) return;
+    ext.summary = useText();
     ext.view = 'run';
     runExt();
   }
@@ -3774,7 +3850,7 @@
       renderExt();
       return ext.jobs[k] === 'ok';
     }
-    var made = await job('reels', { end: ext.end, script: ext.script, shoot: ext.shoot, time: ext.time, uploads: ext.uploads, who: ext.who, people: ext.people });
+    var made = await job('reels', { end: ext.end, script: ext.script, shoot: ext.shoot, time: ext.time, uploads: ext.uploads, use: ext.use, who: ext.who, people: ext.people });
     var both = !made ? [false] : googleOn ? await Promise.all([job('folders'), job('calendar')]) : [true, true];
     await loadState({ silent: true });
     var all = made && both[0] && both[1];
@@ -3936,6 +4012,7 @@
     $('btn-submit-client').textContent = on ? '노션에 등록하는 중…' : '노션에 등록하고 일정 만들기';
   }
 
+  var sameName = '';  // 노션에 이미 있다고 알려 준 이름. 같은 이름으로 한 번 더 누르면 새로 만든다
   async function submitClientForm(e) {
     e.preventDefault();
     if (submittingClient) return;
@@ -3958,7 +4035,8 @@
       monthly_count: Number($('c-count').value),
       first_upload: first,
       cadence: $('c-cadence').value,
-      shoot_date: shoot || ''
+      shoot_date: shoot || '',
+      force: sameName === name
     };
 
     setClientSubmitting(true);
@@ -3969,9 +4047,11 @@
         body: JSON.stringify(payload)
       });
       var j = await safeJson(res);
+      if (j && j.exists) sameName = name;
       if (!res.ok || !j || j.ok === false) {
         throw new Error((j && j.error) || ('등록하지 못했어요 (HTTP ' + res.status + ').'));
       }
+      sameName = '';
       $('client-form').reset();
       $('c-upload').value = '2027-01-19';
       $('c-count').value = '4';

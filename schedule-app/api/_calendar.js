@@ -4,7 +4,8 @@
  * 구글 캘린더 도우미 (외부 npm 의존성 없음)
  * - 연장 등록으로 만든 회차의 일정을 넣고, 날짜가 바뀌면 앱이 넣은 일정만 옮긴다.
  * - 앱이 넣은 일정을 사람이 캘린더에서 옮기면 그 날짜를 찾아 준다(pullMoves). 노션에 쓰는 일은 부르는 쪽이 한다.
- * - 직접 넣은 일정은 고치지 않고, 어떤 일정도 지우지 않는다.
+ * - 직접 적은 촬영 일정은 릴스와 이어지면 표식(own)만 붙인다. 그 뒤로 날짜를 함께 옮기고 제목은 바꾸지 않는다.
+ * - 어떤 일정도 지우지 않는다.
  * - 규칙: schedule-system/docs/05-sync-and-data-rules.md 5절
  */
 
@@ -56,7 +57,8 @@ async function listEvents(token, step, query) {
       if (e.status === 'cancelled') return;
       out.push(Object.assign(whenOf(e), {
         id: e.id, title: String(e.summary || '').normalize('NFC'), key: ((e.extendedProperties || {}).private || {}).key || '',
-        at: ((e.extendedProperties || {}).private || {}).at || '',
+        at: ((e.extendedProperties || {}).private || {}).at || '', round: ((e.extendedProperties || {}).private || {}).round || '',
+        own: ((e.extendedProperties || {}).private || {}).own === '1',
       }));
     });
     next = r.json.nextPageToken || '';
@@ -74,7 +76,14 @@ function period(date, time) {
 
 function atOf(x) { return x.date + '|' + x.time; }
 /* 앱 일정에 붙이는 표식. at은 앱이 마지막으로 맞춘 날짜라서, 지금 날짜와 다르면 사람이 캘린더에서 옮긴 것이다 */
-function marks(round, x) { return { private: { round: round, key: x.key, at: atOf(x) } }; }
+function marks(round, x, own) { return { private: Object.assign({ round: round, key: x.key, at: atOf(x) }, own ? { own: '1' } : {}) }; }
+function todayKst() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
+/* 같은 날 이미 있는 이 대표님 일정인지. 제목에 다른 릴스 번호가 적혀 있으면 아니다 */
+function sameEvent(e, x, round) {
+  const no = /릴스\s*(\d+)/.exec(e.title);
+  return e.date === x.date && e.round !== round && e.title.indexOf(x.who) >= 0 && !/취소/.test(e.title) &&
+    (x.step === 'shoot' ? /촬영/.test(e.title) : !e.key) && (!no || !!e.key || x.nos.indexOf(Number(no[1])) >= 0);
+}
 function p2(n) { return String(n).padStart(2, '0'); }
 
 /**
@@ -93,7 +102,9 @@ function planOf(prefix, who, reels) {
     });
     Object.keys(groups).forEach(function (k) {
       const g = groups[k];
-      const nos = g.reels.map(function (r) { return r.no; });
+      const nos = g.reels.map(function (r) { return r.no; }).sort(function (a, b) { return a - b; });
+      g.nos = nos;
+      g.done = g.reels.every(function (r) { return r.steps[step].status === '완료'; });
       const run = nos.length > 1 && nos[nos.length - 1] - nos[0] === nos.length - 1;
       g.title = '[' + { script: '원고', shoot: '촬영', upload: '업로드' }[step] + '] ' + who + ' | 릴스' +
         (run ? p2(nos[0]) + '-' + p2(nos[nos.length - 1]) : nos.map(p2).join(', '));
@@ -131,7 +142,8 @@ async function ownShoots(token, from, to) {
  * 회차 1개의 일정을 노션 날짜에 맞춘다. 여러 번 불러도 결과가 같다.
  * - round: 회차 표식. 앱이 넣은 일정에만 붙고, 앱은 이 표식이 있는 일정만 고친다.
  * - plan : [{ step, date, time, title, who, key }]
- * - 직접 넣은 같은 날 같은 대표님 일정이 있으면 새로 만들지 않는다.
+ * - 직접 넣은 같은 날 같은 대표님 일정이 있으면 새로 만들지 않는다. 촬영이면 그 일정에 표식을 붙여 이어 준다.
+ * - 끝난 단계와 지난 날짜는 새로 넣지 않는다.
  * - 날짜가 합쳐져 남는 앱 일정은 지우지 않고 제목 앞에 [취소]를 붙인다.
  */
 async function syncEvents(token, round, plan) {
@@ -155,18 +167,26 @@ async function syncEvents(token, round, plan) {
       for (const x of mine) {
         const old = own[x.key];
         delete own[x.key];
-        const fresh = old && old.date === x.date && old.time === x.time && old.title === x.title;
+        const fresh = old && old.date === x.date && old.time === x.time && (old.own || old.title === x.title);
         if (fresh && old.at === atOf(x)) { out.linked += 1; continue; }
-        const body = Object.assign({ summary: x.title, extendedProperties: marks(round, x) }, period(x.date, x.time));
+        const body = Object.assign(old && old.own ? {} : { summary: x.title }, { extendedProperties: marks(round, x, old && old.own) }, period(x.date, x.time));
         if (old) {
           const m = await call(token, calendarId(step), '/' + old.id, body, 'PATCH');
           if (!m.ok) throw fail(step, m.status);
           out[fresh ? 'linked' : 'moved'] += 1;
           continue;
         }
-        const same = have.some(function (e) {
-          return !e.key && e.date === x.date && e.title.indexOf(x.who) >= 0 && !/취소/.test(e.title) && (step !== 'shoot' || /촬영/.test(e.title));
-        });
+        if (x.done || x.date < todayKst()) continue;
+        const same = have.filter(function (e) { return sameEvent(e, x, round); }).sort(function (a, b) {
+          return (a.key ? 1 : 0) - (b.key ? 1 : 0) || (a.time === x.time ? 0 : 1) - (b.time === x.time ? 0 : 1);
+        })[0];
+        if (same && step === 'shoot' && !same.key) {
+          // 시간은 노션에 있으면 노션을 따르고, 없으면 캘린더의 시간을 다음 확인 때 노션에 넣는다
+          const m = await call(token, calendarId(step), '/' + same.id, Object.assign({ extendedProperties: marks(round, x, true) }, x.time && same.time !== x.time ? period(x.date, x.time) : {}), 'PATCH');
+          if (!m.ok) throw fail(step, m.status);
+          same.key = x.key;
+          same.round = round;
+        }
         if (same) { out.linked += 1; continue; }
         const id = crypto.createHash('sha256').update(x.key).digest('hex').slice(0, 40);
         Object.assign(body, {
@@ -180,7 +200,9 @@ async function syncEvents(token, round, plan) {
       }
       for (const key of Object.keys(own)) {
         if (/^\[취소\]/.test(own[key].title)) continue;
-        const c = await call(token, calendarId(step), '/' + own[key].id, { summary: '[취소] ' + own[key].title }, 'PATCH');
+        // 직접 적은 일정은 이어 준 표식만 뗀다
+        const c = await call(token, calendarId(step), '/' + own[key].id, own[key].own
+          ? { extendedProperties: { private: { round: '', key: '', at: '', own: '' } } } : { summary: '[취소] ' + own[key].title }, 'PATCH');
         if (!c.ok) throw fail(step, c.status);
       }
     } catch (e) {

@@ -8,8 +8,11 @@
 
 const N = require('./_notion');
 const C = require('./_calendar');
+const D = require('./_drive');
 
 const P = N.P;
+
+function p2(n) { return String(n).padStart(2, '0'); }
 
 /* 노션 할 일 → 날짜 d, 시간 t(한국 시간) */
 function stepOf(t) {
@@ -25,6 +28,34 @@ async function saveDue(x, date, time) {
   await N.updatePage(x.id, patch);
   x.d = date;
   x.t = time;
+}
+
+function bare(id) { return String(id || '').replace(/-/g, '').toLowerCase(); }
+/* 노션 할 일 → 회차. 앱이 만든 회차는 생성 키로, 노션에 원래 있던 회차는 대표님과 계약 시작일로 묶는다 */
+function roundsOf(state) {
+  const names = {};
+  state.clients.forEach(function (c) { names[bare(c.id)] = D.bareName(c.name); });
+  const kids = {};
+  state.tasks.forEach(function (t) { if (t.parent_id) (kids[bare(t.parent_id)] = kids[bare(t.parent_id)] || []).push(t); });
+  const out = {};
+  state.tasks.forEach(function (t) {
+    const no = Number((/^릴스\s*_?\s*(\d+)/.exec(t.title) || [])[1] || 0);
+    const cl = bare(t.client_id);
+    if (t.parent_id || !no || !names[cl] || !t.round_start) return;
+    const m = /^(round:[0-9a-f]{32}:\d{4}-\d{2}-\d{2}:)(\d+):parent$/.exec(t.gen_key || '');
+    const prefix = m ? m[1] : 'round:' + cl + ':' + String(t.round_start).slice(0, 10) + ':';
+    const g = out[prefix] = out[prefix] || { prefix: prefix, who: names[cl], reels: [], linked: false, made: false };
+    const r = { id: t.id, slot: m ? m[2] : 'n' + p2(no), no: no, parent: stepOf(t), linked: t.calendar_linked, steps: {} };
+    if (g.reels.some(function (x) { return x.slot === r.slot; })) r.slot += bare(t.id).slice(-4);
+    (kids[bare(t.id)] || []).forEach(function (k) { if (!r.steps[k.step]) r.steps[k.step] = stepOf(k); });
+    g.reels.push(r);
+    if (m) g.made = true;
+    if (t.calendar_linked) g.linked = true;
+  });
+  return Object.keys(out).map(function (k) {
+    out[k].reels.sort(function (a, b) { return a.slot < b.slot ? -1 : 1; });
+    return out[k];
+  });
 }
 
 /* 사람이 캘린더에서 옮긴 앱 일정의 날짜를 노션에 넣는다. reels의 날짜도 함께 고친다. 바꾼 릴스 단계 수를 돌려준다 */
@@ -63,4 +94,4 @@ async function editArrived(id, sigs) {
   return go;
 }
 
-module.exports = { stepOf: stepOf, pullRound: pullRound, editArrived: editArrived };
+module.exports = { stepOf: stepOf, roundsOf: roundsOf, pullRound: pullRound, editArrived: editArrived };

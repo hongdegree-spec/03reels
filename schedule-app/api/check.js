@@ -33,32 +33,16 @@ async function checkDrive(state, cfg) {
   return changed;
 }
 
-/* 앱이 등록한 회차. 업로드까지 끝난 회차는 보지 않는다 */
-function appRounds(state) {
-  const names = {};
-  state.clients.forEach(function (c) { names[bare(c.id)] = D.bareName(c.name); });
-  const out = {};
-  state.tasks.forEach(function (t) {
-    const m = /^(round:([0-9a-f]{32}):\d{4}-\d{2}-\d{2}:)(\d+):(\w+)$/.exec(t.gen_key || '');
-    if (!m || !names[m[2]]) return;
-    const g = out[m[1]] = out[m[1]] || { prefix: m[1], who: names[m[2]], reels: {}, linked: false };
-    const r = g.reels[m[3]] = g.reels[m[3]] || { slot: m[3], no: 0, parent: null, steps: {} };
-    if (m[4] !== 'parent') { r.steps[m[4]] = Y.stepOf(t); return; }
-    r.parent = Y.stepOf(t);
-    r.no = Number((/^릴스\s*_?\s*(\d+)/.exec(t.title) || [])[1] || 0);
-    if (t.calendar_linked) g.linked = true;
-  });
-  return Object.keys(out).map(function (k) {
-    out[k].reels = Object.keys(out[k].reels).sort().map(function (s) { return out[k].reels[s]; });
-    return out[k];
-  }).filter(function (g) {
+/* 캘린더와 이어진 회차. 업로드까지 끝난 회차는 보지 않는다 */
+function linkedRounds(state) {
+  return Y.roundsOf(state).filter(function (g) {
     return g.linked && g.reels.some(function (r) { return !r.steps.upload || r.steps.upload.status !== '완료'; });
   });
 }
 async function checkRounds(state, token) {
   let changed = 0;
   const errors = [];
-  await N.runWithConcurrency(appRounds(state), 2, async function (g) {
+  await N.runWithConcurrency(linkedRounds(state), 2, async function (g) {
     const n = await Y.pullRound(token, g.prefix, g.who, g.reels);
     if (!n) return;
     changed += n;
