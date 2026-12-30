@@ -4092,27 +4092,23 @@
     }
     return d;
   }
-  /* 시작일로 원고·촬영·업로드 날짜를 추천한다. 마지노선은 촬영 = 시작일 + 9일, 원고 = 촬영 전날이고, 첫 업로드는 시작일 + 10일부터다.
-     추천일은 마지노선보다 여유 있게 잡고, 늦게 등록해 넘기게 되면 마지노선 안으로 당긴다 */
-  function monthPlan(start, end, count) {
+  /* 시작일로 날짜를 추천한다. 촬영 예정일은 마지노선(시작일 + 9일)이고 대표님과 상의해 바꾼다.
+     첫 업로드는 촬영 예정일에서 편집·피드백에 평일 3일을 둔 날이다.
+     나머지는 회차 끝까지 고르게 나누고, busy(다른 업로드가 있는 날)는 되도록 피한다 */
+  function monthPlan(start, end, count, busy) {
     var today = todayKstYmd();
     var from = start < today && today < end ? today : start;
     var script = workday(plusDays(from, 3), -1);
     if (script <= from) script = workday(plusDays(from, 1), 1);
-    var want = workday(plusDays(from, 10), 1);
-    var shoot = [workday(plusDays(from, 7), -1), workday(want, -1, 3)].sort()[0];
-    var after = workday(script, 1, 1);
-    if (shoot < after) shoot = after;
     var last = workday(plusDays(start, SHOOT_WITHIN), -1);
-    if (shoot > last && last > from) {
-      shoot = last;
-      script = [script, workday(shoot, -1, 1)].sort()[0];
-      if (script < from) script = from;
-    }
-    var first = workday(shoot, 1, 3);
-    if (first < want) first = want;
-    var days = [];
-    for (var d = first; d <= end || !days.length; d = workday(d, 1, 1)) days.push(d);
+    // 늦게 등록했으면 원고를 마지노선 전날까지 당긴다. 마지노선도 지났으면 원고 다음 평일에 찍는다고 본다
+    if (last > from && script >= last) script = workday(last, -1, 1);
+    if (script < from) script = from;
+    var shoot = last > from ? last : workday(script, 1, 1);
+    var all = [];
+    for (var d = workday(shoot, 1, 3); d <= end || !all.length; d = workday(d, 1, 1)) all.push(d);
+    var free = all.filter(function (x) { return !busy || !busy[x]; });
+    var days = free.length >= count ? free : all;
     var uploads = [];
     for (var i = 0; i < count; i += 1) uploads.push(days[Math.floor(i * days.length / count)]);
     return { script: script, shoot: shoot, uploads: uploads };
@@ -4185,7 +4181,7 @@
     var g = m.rounds.concat(m.stopped).filter(function (x) { return x.id === el.getAttribute('data-ext-round'); })[0];
     if (!g) return;
     var view = el.getAttribute('data-ext');
-    ext = { g: g, view: view, who: {}, people: {}, paid: true, count: g.reels.length, at: 'script', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
+    ext = { g: g, view: view, who: {}, people: {}, paid: true, count: g.reels.length, at: 'shoot', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
     if (view === 'run') {
       ext.start = g.start; ext.end = g.end; ext.title = g.title;
       ext.jobs = { reels: 'ok', settle: 'ok', folders: unfinished(g).indexOf('드라이브 폴더') >= 0 ? '' : 'ok', calendar: unfinished(g).indexOf('구글 캘린더') >= 0 ? '' : 'ok' };
@@ -4261,11 +4257,18 @@
     var old = ext.use.filter(Boolean).length;
     return [old ? '기존 릴스 ' + old + '편' : '', ext.count - old ? '새 릴스 ' + (ext.count - old) + '편' : ''].filter(Boolean).join(' · ');
   }
+  function extPlan() {
+    var used = {};
+    ext.use.forEach(function (id) { if (id) used[id] = ''; });
+    var busy = {};
+    uploadMarks(busy, used, ext.g.key);
+    return monthPlan(ext.start, ext.end, ext.count, busy);
+  }
   function setExtStart(d) {
     ext.start = d;
     ext.end = monthEnd(d);
     ext.title = ext.g.name + ' · ' + roundLabel('', d, todayKstYmd());
-    var p = monthPlan(ext.start, ext.end, ext.count);
+    var p = extPlan();
     ext.script = p.script; ext.shoot = p.shoot; ext.uploads = p.uploads;
     ext.month = '';
   }
@@ -4329,7 +4332,7 @@
         var v = extValue(k);
         return '<label>' + name + '<button type="button" class="field-input dfield' + (v ? '' : ' empty') + '" data-ext-at="' + k + '" data-name="' + name + '" aria-pressed="' + (ext.at === k) + '" aria-label="' + name + ' ' + dayFieldText(v) + '">' + (v ? dayFieldText(v) : '미정') + '</button></label>';
       }
-      var names = { start: '시작일', script: '원고 마감일', shoot: '촬영일' };
+      var names = { start: '시작일', script: '원고 마감일', shoot: '촬영 예정일' };
       if (!ext.month) ext.month = (extValue(ext.at) || ext.start).slice(0, 7);
       var counts = '';
       for (var n = 1; n <= 10; n += 1) counts += '<option value="' + n + '"' + (n === ext.count ? ' selected' : '') + '>' + n + '편</option>';
@@ -4340,8 +4343,9 @@
         '<section class="sc-sec ex-later"><button type="button" class="btn small" data-ext-go="' + (undecided ? 'dates' : 'later') + '">' + (undecided ? '추천 날짜 채우기' : '날짜는 나중에 정하기') + '</button>' +
           (ext.at !== 'start' && extValue(ext.at) ? '<button type="button" class="btn small" data-ext-go="blank">' + (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + ' 비우기</button>' : '') + '</section>' +
         '<section class="sc-sec"><div class="sc-row">' + field('start', '시작일') + '<label>편수<select class="field-input" data-ext-in="count">' + counts + '</select></label></div></section>' +
-        '<section class="sc-sec"><div class="sc-row">' + field('script', '원고 마감일') + '</div><div class="sc-row" style="margin-top:9px">' + field('shoot', '촬영일') +
-          '<label>시간 (선택)<input class="field-input" type="time" data-ext-in="time" value="' + esc(ext.time) + '"></label></div></section>' +
+        '<section class="sc-sec"><div class="sc-row">' + field('script', '원고 마감일') + '</div><div class="sc-row" style="margin-top:9px">' + field('shoot', '촬영 예정일') +
+          '<label>시간 (선택)<input class="field-input" type="time" data-ext-in="time" value="' + esc(ext.time) + '"></label></div>' +
+          '<p class="sc-note" style="margin-top:10px">대표님과 상의해서 바꿔 주세요. ' + (plusDays(ext.start, SHOOT_WITHIN) < todayKstYmd() ? '촬영 기한(' + slashDate(plusDays(ext.start, SHOOT_WITHIN)) + ')이 지났어요.</p>' : '늦어도 ' + slashDate(plusDays(ext.start, SHOOT_WITHIN)) + '까지는 촬영해야 해요.</p>') + '</section>' +
         slotsHtml(field) +
         (warn ? '<p class="sc-warn" style="margin:0">' + esc(warn) + '</p>' : '') + '</div></div>';
       foot = '<button class="btn" type="button" data-ext-go="close">취소</button><button class="btn primary wide" type="submit"' + (ext.spare ? '' : ' disabled') + '>' + (ext.spare ? useText() + ' 시작하기' : ext.count + '편 시작하기') + '</button>';
@@ -4384,8 +4388,8 @@
     if (k !== 'count') return;
     ext.count = Number(e.target.value);
     fillUse();
-    ext.uploads = monthPlan(ext.start, ext.end, ext.count).uploads;
-    if (ext.at.charAt(0) === 'u') ext.at = 'script';
+    ext.uploads = extPlan().uploads;
+    if (ext.at.charAt(0) === 'u') ext.at = 'shoot';
     renderExt();
   }
   function onExtClick(e) {
@@ -4395,7 +4399,7 @@
     if (go === 'close') { closeExt(); return; }
     if (go === 'form' || go === 'unpaid') { ext.paid = go === 'form'; ext.view = 'form'; renderExt(); return; }
     if (go === 'skip' || go === 'insight' || go === 'settle') { recordExt(go); return; }
-    if (go === 'later') { ext.script = ''; ext.shoot = ''; ext.time = ''; ext.uploads = ext.uploads.map(function () { return ''; }); renderExt(); return; }
+    if (go === 'later') { ext.at = 'script'; ext.month = ''; ext.script = ''; ext.shoot = ''; ext.time = ''; ext.uploads = ext.uploads.map(function () { return ''; }); renderExt(); return; }
     if (go === 'dates') { setExtStart(ext.start); renderExt(); return; }
     if (go === 'blank') { setExtValue(ext.at, ''); renderExt(); return; }
     if (go === 'retry') { runExt(); return; }
