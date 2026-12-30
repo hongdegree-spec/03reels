@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-seed-color-mode="light-only">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,24 +7,26 @@
 <meta name="description" content="홍프로듀싱 스케줄·할일 — 노션 클라이언트 DB·업무DB 실연동 웹 앱">
 <title>홍프로듀싱 스케줄·할일</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="/vendor/seed/seed.css">
 <style>
+  /* 색은 모두 SEED Design 토큰에서 가져온다 (public/vendor/seed) */
   :root {
-    --bg: #ECEEF2;
-    --surface: #FFFFFF;
-    --surface-2: #F7F8FA;
-    --line: #E5E7EB;
-    --line-strong: #D2D6DE;
-    --text: #111317;
-    --text-2: #4B5563;
-    --muted: #8A909B;
-    --accent: #2563EB;
-    --accent-ink: #1D4ED8;
-    --accent-bg: #EEF4FF;
-    --green: #0F7B4F;
-    --green-bg: #E8F6EF;
-    --red: #C02626;
-    --red-bg: #FDECEC;
-    --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 4px 12px rgba(16, 24, 40, .05);
+    --bg: var(--seed-color-palette-gray-300);
+    --surface: var(--seed-color-bg-layer-default);
+    --surface-2: var(--seed-color-bg-neutral-weak);
+    --line: var(--seed-color-stroke-neutral-muted);
+    --line-strong: var(--seed-color-palette-gray-400);
+    --text: var(--seed-color-fg-neutral);
+    --text-2: var(--seed-color-fg-neutral-muted);
+    --muted: var(--seed-color-fg-neutral-subtle);
+    --accent: var(--seed-color-bg-informative-solid);
+    --accent-ink: var(--seed-color-fg-informative);
+    --accent-bg: var(--seed-color-bg-informative-weak);
+    --green: var(--seed-color-fg-positive);
+    --green-bg: var(--seed-color-bg-positive-weak);
+    --red: var(--seed-color-fg-critical);
+    --red-bg: var(--seed-color-bg-critical-weak);
+    --shadow: none;
   }
 
   * { box-sizing: border-box; }
@@ -114,20 +116,20 @@
   .tab-count:empty { display: none; }
 
   /* ── 버튼 ────────────────────────────── */
-  .btn {
+  .btn:where(:not(.seed-action-button)) {
     display: inline-flex; align-items: center; justify-content: center; gap: 5px;
     height: 36px; padding: 0 13px; border-radius: 10px; border: 1px solid var(--line);
     background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 700;
     cursor: pointer; white-space: nowrap; text-decoration: none;
     transition: background .12s, border-color .12s, transform .1s;
   }
-  .btn:hover { background: var(--surface-2); border-color: var(--line-strong); }
+  .btn:where(:not(.seed-action-button)):hover { background: var(--surface-2); border-color: var(--line-strong); }
   .btn:active { transform: scale(.97); }
   .btn:disabled { opacity: .55; cursor: progress; }
   .btn.primary { background: #111317; border-color: #111317; color: #fff; }
   .btn.primary:hover { background: #24262B; border-color: #24262B; }
   .btn.ghost { background: var(--surface); color: var(--text-2); }
-  .btn.small { height: 30px; padding: 0 10px; font-size: 11.5px; border-radius: 8px; }
+  .btn.small:where(:not(.seed-action-button)) { height: 30px; padding: 0 10px; font-size: 11.5px; border-radius: 8px; }
   .btn.danger { color: var(--red); border-color: #F3D0D0; background: #FFF8F8; }
   .btn.danger:hover { background: var(--red-bg); border-color: #EBB6B6; }
   .btn.danger-solid { background: #C02626; border-color: #C02626; color: #fff; }
@@ -331,17 +333,9 @@
   .ur-day { font-size: 13px; font-weight: 600; color: var(--text-2); }
   .ur-say { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.4; }
   .ur-act { display: flex; gap: 6px; }
-  .ur .btn, .reel-do .btn { flex: 1 1 0; }
-  .ur .btn, .reel-do .btn { height: 40px; padding: 0 8px; color: #fff; text-decoration: none; }
-  .ur .btn.sub, .ur .btn.sub:hover, .reel-do .btn.sub, .reel-do .btn.sub:hover { font-size: 13px; background: var(--surface); border-color: var(--line-strong); color: var(--text-2); }
-  .ur .btn.bad, .ur .btn.bad:hover, .reel-do .btn.bad, .reel-do .btn.bad:hover { background: var(--red); border-color: var(--red); }
-  .ur .btn.blue, .ur .btn.blue:hover, .reel-do .btn.blue, .reel-do .btn.blue:hover { background: var(--accent); border-color: var(--accent); }
-  .ur .btn.ok, .ur .btn.ok:hover, .reel-do .btn.ok, .reel-do .btn.ok:hover { background: #0B7A53; border-color: #0B7A53; }
-  .ur .btn:hover, .reel-do .btn:hover { filter: brightness(1.08); }
   .reel-do { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 9px; }
   .reel-do .ur-say { font-size: 14px; }
   .reel-do .ur-act { flex: 0 0 250px; }
-  .reel-do .btn { height: 36px; font-size: 13px; }
   .flash { animation: flash 2.4s ease-out; border-radius: 10px; }
   @keyframes flash { 0%, 55% { background: var(--accent-bg); box-shadow: 0 0 0 6px var(--accent-bg); } }
   .cy {
@@ -667,10 +661,7 @@
     .ur-go { width: auto; font-size: 15px; }
     .ur > .ur-say { margin-top: 3px; font-size: 16.5px; font-weight: 700; }
     .ur-act { gap: 7px; margin-top: 5px; }
-    .ur .btn { height: 44px; font-size: 14.5px; }
-    .ur .btn.sub { font-size: 13.5px; }
     .reel-do { display: block; }
-    .reel-do .btn { height: 42px; }
     .cy-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 10px; }
     .cy-main { display: contents; }
     .cy-toggle { grid-area: 1 / 2; min-width: 0; }
@@ -721,9 +712,7 @@
   .chip.active { color: var(--text); font-weight: 700; }
   .chip.client-chip { color: var(--accent-ink); }
   .filter-bar { margin-bottom: 14px; }
-  .ur .btn, .reel-do .btn { flex: 0 0 auto; height: 38px; padding: 0 16px; border-radius: 10px; font-size: 14px; }
-  .ur .btn.sub, .ur .btn.sub:hover, .reel-do .btn.sub, .reel-do .btn.sub:hover { padding: 0 8px; border: 0; background: none; font-size: 13.5px; font-weight: 600; }
-  .ur-act, .reel-do .ur-act { flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: 4px; }
+  .ur-act, .reel-do .ur-act { flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: 8px; }
   .cy .tools .btn, .cy-tools .btn { padding: 0; border: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 600; }
   .cy-tools { gap: 4px 18px; }
   .cy-head { align-items: flex-start; }
@@ -740,10 +729,41 @@
     .reel-do .ur-act { margin-top: 0; }
     .ur > .ur-say { font-size: 16px; }
     .reel-do { display: flex; }
-    .reel-do .btn, .ur .btn { height: 38px; font-size: 14px; }
     .top-actions { gap: 4px; }
     .client-head { gap: 10px; }
     .brand-sub { white-space: nowrap; }
+  }
+  /* ── SEED 버튼 색 ── */
+  .seed-action-button.ok, .seed-action-button.ok:active { background: var(--seed-color-bg-positive-solid); }
+  .seed-action-button.blue, .seed-action-button.blue:active { background: var(--seed-color-bg-informative-solid); }
+  .seed-action-button.bad, .seed-action-button.bad:active { background: var(--seed-color-bg-critical-solid); }
+  .seed-action-button { border-radius: var(--seed-radius-r2); font-weight: var(--seed-font-weight-bold); }
+  .seed-action-button.sub { background: var(--surface); }
+
+  /* ── 묶음 규칙 ──
+     1단계: 회색 바닥 / 2단계: 흰 구역(긴급태스크, 할 일 추가, 회차 1개, 대표님 1명) / 3단계: 옅은 회색 카드(할 일 1건, 릴스 1편)
+     제목과 내용은 반드시 같은 흰 구역 안에 둔다. 테두리와 그림자는 쓰지 않는다 */
+  .pn.ug, .cy, .client-card, .quick-add, section.pn[aria-label="그 밖의 할 일"] { padding: 24px; margin: 0 0 12px; border-radius: var(--seed-radius-r5); background: var(--surface); }
+  .pn:not(.ug) { margin-bottom: 12px; }
+  .pn-head h2 { font-size: var(--seed-font-size-t7); }
+  .pn-head { margin-bottom: 16px; }
+  .cy-title h3 { font-size: var(--seed-font-size-t7); }
+  .ur, .reel, .pn .task { background: var(--surface-2); border-radius: var(--seed-radius-r4); }
+  .reels { margin-top: 20px; }
+  .cy-bars i { background: var(--seed-color-palette-gray-300); }
+  .filter-bar { margin: 0; padding: 22px 24px 0; border-radius: var(--seed-radius-r5) var(--seed-radius-r5) 0 0; background: var(--surface); }
+  #task-list .pn:first-child > .pn-head:first-child { margin-bottom: 12px; padding: 14px 24px 20px; border-radius: 0 0 var(--seed-radius-r5) var(--seed-radius-r5); background: var(--surface); }
+  .quick-add { padding: 12px 24px 16px; }
+  @media (max-width: 620px) {
+    .main { padding: 0 0 80px; }
+    .pn.ug, .cy, .client-card, .quick-add, section.pn[aria-label="그 밖의 할 일"] { padding: 24px 16px; border-radius: 0; margin-bottom: 10px; }
+    .quick-add { padding: 10px 16px 14px; }
+    .filter-bar { padding: 20px 16px 0; border-radius: 0; }
+    #task-list .pn:first-child > .pn-head:first-child { margin-bottom: 10px; padding: 12px 16px 18px; border-radius: 0; }
+    .client-list, #client-list { gap: 10px; }
+    .client-card { margin: 0; }
+    .banner, .empty-card { margin-left: 16px; margin-right: 16px; }
+    .fold-btn { padding: 14px 16px !important; }
   }
 </style>
 </head>
@@ -1917,9 +1937,11 @@
     return (t && t.notion_url) || r.url || '';
   }
   /* 할 일의 버튼. 보조 버튼은 그 단계의 날짜를 등록하거나 변경한다. low: 회차 카드 안 */
+  // SEED Design의 버튼. 초록과 파랑은 SEED 색 토큰으로 바꿔 입힌다
+  var SEED_BTN = 'seed-action-button seed-action-button--size_small seed-action-button--layout_withText seed-action-button--size_small-layout_withText seed-action-button--variant_';
   function actButtons(row, low) {
     var who = row.title + ' ' + (row.kind === 'extend' || row.kind === 'cal' ? '' : reelNames(row.reels) + ' ');
-    var cls = 'class="btn ' + row.cls + (low ? ' small' : '') + '" aria-label="' + esc(who + row.btn) + '"';
+    var cls = 'class="btn ' + row.cls + (low ? ' small' : '') + ' ' + SEED_BTN + 'criticalSolid" aria-label="' + esc(who + row.btn) + '"';
     if (row.kind === 'cal') return '<div class="ur-act"><button type="button" ' + cls + ' data-cal="' + esc(row.ask.id) + '">' + row.btn + '</button></div>';
     if (row.kind === 'extend') return '<div class="ur-act"><button type="button" ' + cls + ' data-ext="' + row.view + '" data-ext-round="' + esc(row.g.id) + '">' + row.btn + '</button></div>';
     var reels = esc(row.reels.map(function (r) { return r.id; }).join('\n'));
@@ -1943,7 +1965,7 @@
     // 회차 카드에서는 할 일 버튼 하나만 둔다. 날짜는 '자세히'에서 고친다
     if (!low && !row.missing && row.kind !== 'date' && row.kind !== 'redate' && row.reels.every(function (r) { return r.steps[k] && !isDone(r.steps[k]); })) {
       var name = dateLabel([k], dateVerb(row.reels, k));
-      sub = open('move', k, 'class="btn sub' + (low ? ' small' : '') + '" aria-label="' + esc(who + name) + '"', name);
+      sub = open('move', k, 'class="btn sub' + (low ? ' small' : '') + ' ' + SEED_BTN + 'neutralWeak" aria-label="' + esc(who + name) + '"', name);
     }
     return '<div class="ur-act">' + main + sub + '</div>';
   }
