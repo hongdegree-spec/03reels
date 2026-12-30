@@ -432,15 +432,60 @@ async function cancelEvents(client, start) {
   const out = await C.syncEvents(token, prefix, C.planOf(prefix, client.name, g.reels).filter(function (x) { return x.done || x.date < today; }));
   if (out.errors.length) throw bad('캘린더 일정을 취소하지 못했어요. ' + out.errors.join(' '), 502);
 }
+/* 앱에서 만든 월별 회차(cycle:)의 단계 행 */
+async function appKids(client, app) {
+  const month = String(app);
+  if (!/^\d{4}-\d{2}$/.test(month)) throw bad('회차를 다시 골라 주세요.');
+  return (await N.queryPages('task', { and: [{ property: P.taskGenKey, rich_text: { starts_with: 'cycle:' } }, { property: P.taskClientLink, relation: { contains: client.id } }] })).filter(function (p) {
+    const m = /^cycle:.+:(\d{4}-\d{2}):\d+:[^:]+$/.exec(keyOf(p));
+    return m && m[1] === month && N.hasMarker(p, P.taskRule);
+  });
+}
+/* 중지하면 진행하던 릴스와 단계를 '대기'로 바꾸고, 다시 시작하면 원래 상태로 돌린다.
+   원래 상태는 그 행의 일정 규칙에 적어 둔다. 완료한 것은 바꾸지 않는다. 중간에 멈춰도 다시 부르면 이어서 한다 */
+const HELD = / · 중지전=\[([^\]]*)\]/;
+async function hold(client, start, app, on) {
+  let rows = [];
+  if (app) rows = await appKids(client, app);
+  else {
+    const tops = (await loadTops(client, start)).all.filter(function (p) {
+      return startOf(p) === start && N.relationIds(p.properties[P.taskClientLink]).some(function (id) { return bare(id) === bare(client.id); });
+    });
+    const by = await kidsOf(tops.map(function (p) { return p.id; }));
+    rows = tops.slice();
+    tops.forEach(function (p) { rows = rows.concat((by[bare(p.id)] || []).filter(function (k) { return C.REEL_STEPS.concat('edit').indexOf(N.mapTaskPage(k).step) >= 0; })); });
+  }
+  const errors = [];
+  await N.runWithConcurrency(rows, 3, async function (p) {
+    const status = N.selectName(p.properties[P.taskStatus]);
+    const text = N.plainRichText(p.properties[P.taskRule]);
+    const held = HELD.exec(text);
+    const patch = {};
+    if (on) {
+      if (!status || status === '대기' || status === '완료') return;
+      patch[P.taskStatus] = N.selectProp('대기');
+      patch[P.taskRule] = N.richText(text.replace(HELD, '') + ' · 중지전=[' + status + ']');
+    } else {
+      if (!held) return;
+      // 중지한 동안 사람이 노션에서 바꾼 상태는 그대로 둔다
+      if (status === '대기') patch[P.taskStatus] = N.selectProp(held[1]);
+      patch[P.taskRule] = N.richText(text.replace(HELD, ''));
+    }
+    try { await N.updatePage(p.id, patch); } catch (e) { errors.push(e.message); }
+  });
+  if (errors.length) throw bad('일부 릴스의 상태를 바꾸지 못했어요. 다시 누르면 남은 것만 이어서 해요. (' + errors[0] + ')', 502);
+}
 async function stop(client, body) {
   const start = day(body.start, '시작일');
   // 일정부터 취소한다. 중지 기록이 먼저 남으면 실패했을 때 일정만 살아 있는 채로 숨는다
   await cancelEvents(client, start);
+  await hold(client, start, body.app, true);
   await keep(client, start, RECORDS.stop);
   return {};
 }
 async function resume(client, body) {
   const start = day(body.start, '시작일');
+  await hold(client, start, body.app, false);
   await keep(client, start, RECORDS.resume);
   const prefix = prefixOf(client, start);
   const g = Y.roundsOf(await N.buildState()).filter(function (x) { return x.prefix === prefix; })[0];
@@ -451,7 +496,7 @@ async function resume(client, body) {
 }
 
 function bareRule(text) {
-  return text.split(N.MARKER).join('').replace(/ · 캘린더=등록/g, '').replace(/규칙=연장등록/g, '').trim();
+  return text.split(N.MARKER).join('').replace(/ · 캘린더=등록/g, '').replace(/규칙=연장등록/g, '').replace(HELD, '').trim();
 }
 async function remove(client, body) {
   const start = day(body.start, '시작일');
@@ -459,12 +504,7 @@ async function remove(client, body) {
   let tops = [];
   let kids = [];
   if (body.app) {
-    const month = String(body.app);
-    if (!/^\d{4}-\d{2}$/.test(month)) throw bad('회차를 다시 골라 주세요.');
-    kids = (await N.queryPages('task', { and: [{ property: P.taskGenKey, rich_text: { starts_with: 'cycle:' } }, { property: P.taskClientLink, relation: { contains: client.id } }] })).filter(function (p) {
-      const m = /^cycle:.+:(\d{4}-\d{2}):\d+:[^:]+$/.exec(keyOf(p));
-      return m && m[1] === month && N.hasMarker(p, P.taskRule);
-    });
+    kids = await appKids(client, body.app);
   } else {
     tops = (await loadTops(client, start)).all.filter(function (p) {
       return startOf(p) === start && N.hasMarker(p, P.taskRule) && N.relationIds(p.properties[P.taskClientLink]).some(function (id) { return bare(id) === bare(client.id); });

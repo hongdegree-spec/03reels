@@ -117,6 +117,12 @@
     if (b['do'] === 'price') { clients.filter(function (c) { return c.id === b.client_id; })[0].price = b.amount === '' ? null : Number(b.amount); return { ok: true }; }
     if (b['do'] === 'stop' || b['do'] === 'resume') {
       tasks = tasks.filter(function (t) { return t.gen_key !== 'stop:' + b.client_id + ':' + b.start; });
+      tasks.forEach(function (t) {
+        var top = t.parent_id ? byId(t.parent_id) : t;
+        if (!top || top.client_id !== b.client_id || top.round_start !== b.start) return;
+        if (b['do'] === 'stop' && t.status !== OK && t.status !== '대기') { t.held = t.status; t.status = '대기'; }
+        if (b['do'] === 'resume' && t.held) { if (t.status === '대기') t.status = t.held; t.held = ''; }
+      });
       if (b['do'] === 'stop') record('stop', b.client_id, b.start, '대기');
       return { ok: true };
     }

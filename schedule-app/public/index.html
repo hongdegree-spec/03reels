@@ -2549,7 +2549,7 @@
           : '<div class="mg-act"><p>할 일에서 빼고 릴스는 그대로 둬요.</p><button type="button" class="btn small" data-mng-go="stop">회차 중지</button></div>') +
           '<div class="mg-act"><p>잘못 만든 회차를 지워요.</p><button type="button" class="btn small red" data-mng-go="remove">회차 삭제</button></div></section>';
     } else if (v === 'stop') {
-      html = '<ul class="mg-list"><li>긴급태스크와 할 일에서 빠져요.</li><li>앞으로 남은 구글 캘린더 일정은 ‘[취소]’로 바뀌어요.</li><li>릴스와 원고, 파일, 정산 기록은 그대로 남아요.</li><li>언제든 ‘다시 시작’할 수 있어요.</li></ul>';
+      html = '<ul class="mg-list"><li>긴급태스크와 할 일에서 빠져요.</li><li>앞으로 남은 구글 캘린더 일정은 ‘[취소]’로 바뀌어요.</li><li>노션에서 진행하던 릴스는 ‘대기’로 바뀌어요. 완료한 단계는 그대로예요.</li><li>원고, 파일, 정산 기록은 그대로 남아요.</li><li>‘다시 시작’하면 원래 상태로 돌아와요.</li></ul>';
       foot = back + '<button class="btn wide danger-solid" type="button" data-mng-do="stop">회차 중지</button>';
     } else {
       html = '<ul class="sc-each">' + g.reels.slice().sort(function (a, b) { return a.no - b.no; }).map(function (r) {
@@ -2600,7 +2600,8 @@
   }
   async function runMng(job) {
     var g = mng.g;
-    var more = { price: { amount: mng.amount }, bill: { paid: mng.paid, amount: mng.amount }, remove: { keep: mng.keep, app: g && g.reels[0].app ? g.reels[0].month : '' } }[job] || {};
+    var app = g && g.reels[0].app ? g.reels[0].month : '';
+    var more = { stop: { app: app }, resume: { app: app }, price: { amount: mng.amount }, bill: { paid: mng.paid, amount: mng.amount }, remove: { keep: mng.keep, app: app } }[job] || {};
     mng.busy = true;
     mng.msg = { stop: '중지하고 있어요.', resume: '다시 시작하고 있어요.', remove: '삭제하고 있어요. 창을 닫지 말아 주세요.' }[job] || '';
     refreshMng();
