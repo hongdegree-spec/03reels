@@ -102,7 +102,7 @@
 | 회차 단계(아티팩트) | `cycle:{name}:{YYYY-MM}:{NN}:{작업명}` | `cycle:최태영:2026-12:01:원고작성` |
 | 회차 단계(웹앱) | `cycle:{name}:{YYYY-MM}:{NN}:{step}` (step=`script`·`shoot`·`edit`·`upload`) | `cycle:최태영:2027-01:01:script` |
 | 회차 연장 | `single:extend:{name}:{YYYY-MM}` | |
-| 정산·인사이트 완료, 연장 안 함(웹앱) | `settle:`·`insight:`·`extend:` + `{대표님 행 ID}:{시작일}` | 완료 행 1개로 알림을 끈다 |
+| 정산·인사이트 완료, 연장 안 함(웹앱) | `settle:`·`insight:`·`extend:` + `{대표님 행 ID}:{시작일}` | 완료 행 1개로 알림을 끈다. `settle:`이 `대기`면 받을 때까지 알린다 |
 | 단건 할 일 | `manual:{name}:{stamp}:{rand}` | |
 
 - 같은 키가 이미 있으면 건너뛴다(재시도 멱등).

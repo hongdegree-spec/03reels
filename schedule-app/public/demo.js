@@ -82,7 +82,7 @@
   [['f', off(-30), today], ['g', off(-38), off(-8)]].forEach(function (x) {
     for (i = 1; i <= 2; i += 1) reel(x[0], i, { round: '1회차', start: x[1], end: x[2], topic: ['첫 상담 안내', '자주 받는 질문'][i - 1], script: x[1], shoot: off(5, x[1]), upload: off(12 + i, x[1]), st: { script: OK, shoot: OK, edit: OK, upload: OK } });
   });
-  function record(key, id, start) { tasks.push({ id: key + tasks.length, title: '기록', client_id: id, client_name: '', step: 'etc', status: OK, due: '', gen_key: key + ':' + id + ':' + start, parent_id: '' }); }
+  function record(key, id, start, st) { tasks.push({ id: key + tasks.length, title: '기록', client_id: id, client_name: '', step: 'etc', status: st || OK, due: '', gen_key: key + ':' + id + ':' + start, parent_id: '' }); }
   record('settle', 'g', off(-38));
   record('extend', 'g', off(-7));
   tasks.push({ id: 'one0', title: '썸네일 문구 정리', client_id: 'b', client_name: '대표님B', step: 'etc', status: '대기', due: off(2), assignee: '미배정', gen_key: 'manual:0', parent_id: '', notion_url: '' });
@@ -106,6 +106,9 @@
       record('extend', b.client_id, b.start);
       return { ok: true };
     }
+    var bill = tasks.filter(function (t) { return t.gen_key === 'settle:' + b.client_id + ':' + b.start; })[0];
+    if (b['do'] === 'unpaid') { if (!bill) record('settle', b.client_id, b.start, '대기'); return { ok: true }; }
+    if (b['do'] === 'settle' && bill) { bill.status = OK; return { ok: true }; }
     if (b['do'] === 'settle' || b['do'] === 'insight') { record(b['do'], b.client_id, b.start); return { ok: true }; }
     if (b['do'] === 'spare') {
       var tops = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
@@ -238,6 +241,5 @@
     bar.appendChild(note);
     bar.appendChild(out);
     document.body.insertBefore(bar, document.body.firstChild);
-    document.getElementById('btn-demo').hidden = true;
   });
 })();

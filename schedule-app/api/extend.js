@@ -9,6 +9,7 @@
  * - do=folders  : 대표님 드라이브 폴더 안에 릴스 번호별 폴더를 만들고 상위 릴스 `결과 링크`에 저장
  * - do=skip     : 연장하지 않기로 한 기록을 남겨 알림을 끈다
  * - do=settle·insight : 그 회차의 정산·인사이트를 끝냈다는 기록을 남겨 알림을 끈다
+ * - do=unpaid   : 정산을 받기 전에 시작한 회차라는 기록(대기)을 남긴다. settle이 이 행을 완료로 바꾼다
  * - do=notshoot : 직접 적은 캘린더 일정이 릴스 촬영이 아니라는 기록을 남겨 다시 묻지 않는다
  * 일정 생성 키: round:{대표님 행 ID}:{회차 시작일}:{순서}:{parent|단계}
  */
@@ -360,17 +361,26 @@ async function makeFolders(client, body) {
 const RECORDS = {
   skip: { key: 'extend', name: '연장 안 함', date: '다음 결제일', rule: '연장안함' },
   settle: { key: 'settle', name: '정산 완료', date: '회차 시작일', rule: '정산완료' },
+  unpaid: { key: 'settle', name: '정산 확인', date: '회차 시작일', rule: '정산확인', status: '대기' },
   insight: { key: 'insight', name: '인사이트 정리 완료', date: '회차 시작일', rule: '인사이트정리' },
 };
 async function record(client, body) {
   const start = day(body.start, '시작일');
   const x = RECORDS[body.do];
   const key = x.key + ':' + bare(client.id) + ':' + start;
-  if ((await roundRows(key)).length) return {};
+  const title = N.titleProp(x.name + ' (' + x.date + ' ' + Number(start.slice(5, 7)) + '/' + Number(start.slice(8)) + ')');
   const props = {};
-  props[P.taskTitle] = N.titleProp(x.name + ' (' + x.date + ' ' + Number(start.slice(5, 7)) + '/' + Number(start.slice(8)) + ')');
+  const had = await roundRows(key);
+  if (had.length) {
+    if (body.do !== 'settle') return {};
+    props[P.taskTitle] = title;
+    props[P.taskStatus] = N.selectProp('완료');
+    for (const p of had) await N.updatePage(p.id, props);
+    return {};
+  }
+  props[P.taskTitle] = title;
   props[P.taskClientLink] = N.relationProp([client.id]);
-  props[P.taskStatus] = N.selectProp('완료');
+  props[P.taskStatus] = N.selectProp(x.status || '완료');
   props[P.taskGenKey] = N.richText(key);
   props[P.taskRule] = N.richText(N.MARKER + ' 규칙=' + x.rule);
   await N.createPage('task', props);
@@ -393,7 +403,7 @@ async function notShoot(client, body) {
   return {};
 }
 
-const JOBS = { spare: spare, reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, insight: record, notshoot: notShoot };
+const JOBS = { spare: spare, reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, unpaid: record, insight: record, notshoot: notShoot };
 
 module.exports = async function handler(req, res) {
   if ((req.method || 'GET').toUpperCase() !== 'POST') {
