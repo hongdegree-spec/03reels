@@ -701,7 +701,8 @@
   .act.ok, .act.ok:hover { background: var(--green-bg); color: var(--green); }
   .act.blue, .act.blue:hover { background: var(--accent-bg); color: var(--accent-ink); }
   .act.bad, .act.bad:hover { background: var(--red-bg); color: var(--red); }
-  .act .left { margin-left: 8px; font-size: 13px; font-weight: 400; opacity: .88; }
+  .reel-do .act { position: relative; }
+  .act .left { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 400; opacity: .88; }
   .reel-do .act { width: 100%; }
   .cy > .reel-do .act { height: 48px; border-radius: 14px; font-size: 15px; }
   .cy > .reel-do .act.ok, .cy > .reel-do .act.ok:hover { background: var(--green-solid); color: #fff; }
@@ -2118,7 +2119,7 @@
   function actButtons(row, low) {
     var who = row.title + ' ' + (row.kind === 'extend' || row.kind === 'cal' ? '' : reelNames(row.reels) + ' ');
     var cls = 'class="btn ' + row.cls + (low ? ' small' : '') + ' act" aria-label="' + esc(who + row.btn + (row.remain ? ', ' + row.remain + '편 남음' : '')) + '"';
-    var btn = row.btn + (row.remain ? '<span class="left">' + row.remain + '편 남음</span>' : '');
+    var btn = row.btn + (row.remain ? '<span class="left">' + row.remain + '편</span>' : '');
     if (row.kind === 'cal') return '<div class="ur-act"><button type="button" ' + cls + ' data-cal="' + esc(row.ask.id) + '">' + row.btn + '</button></div>';
     if (row.kind === 'extend') return '<div class="ur-act"><button type="button" ' + cls + ' data-ext="' + row.view + '" data-ext-round="' + esc(row.g.id) + '">' + row.btn + '</button></div>';
     var reels = esc(row.reels.map(function (r) { return r.id; }).join('\n'));
@@ -2146,7 +2147,8 @@
     }
     return '<div class="ur-act">' + main + sub + '</div>';
   }
-  /* 날짜 버튼은 날짜마다 따로 둔다. 빈 릴스가 있으면 '촬영일 등록 2편', 정한 릴스가 있으면 '촬영일 변경' */
+  /* 날짜 버튼은 날짜마다 따로 둔다. 빈 릴스가 있으면 '촬영일 등록 2편', 정한 릴스가 있으면 '업로드일 변경'.
+     촬영일은 릴스의 날짜를 누르면 모두 함께 바꿀 수 있어 변경 버튼을 두지 않고, 촬영본이 이미 있는 릴스에는 등록을 묻지 않는다 */
   function dateButtons(g) {
     function button(k, reels, act, name) {
       return !reels.length ? '' : '<button type="button" class="btn small" data-sched="' + esc(g.id) + '" data-act="' + act + '" data-sched-step="' + k + '" data-sched-reels="' + esc(reels.map(function (r) { return r.id; }).join('\n')) +
@@ -2154,9 +2156,9 @@
     }
     return DATE_STEPS.map(function (k) {
       var open = g.left.filter(function (r) { return r.steps[k] && !isDone(r.steps[k]); });
-      var none = open.filter(function (r) { return !r[k].d; });
+      var none = open.filter(function (r) { return !r[k].d && !(k === 'shoot' && footageSeen(r)); });
       return button(k, none, k + 'Date', DATE_NAME[k] + ' 등록 ' + none.length + '편') +
-        button(k, open.filter(function (r) { return r[k].d; }), 'move', DATE_NAME[k] + ' 변경');
+        button(k, k === 'shoot' ? [] : open.filter(function (r) { return r[k].d; }), 'move', DATE_NAME[k] + ' 변경');
     }).join('');
   }
   /* 같은 일을 할 릴스가 2편 이상이면 회차 위에 버튼 하나로 묶는다. 편집이 시작된 뒤로는 릴스마다 따로 한다 */
@@ -3504,10 +3506,11 @@
     return sched.ids.map(function (id) { return by[id]; }).filter(Boolean).sort(function (a, b) { return a.start < b.start ? -1 : (a.start > b.start ? 1 : 0); });
   }
   /* 릴스 1편을 직접 연 경우: 그 릴스와, 같은 회차에서 날짜가 같은(또는 똑같이 미정인) 릴스. 업로드는 그 릴스만 */
+  /* 릴스에서 촬영일을 누르면 이 회차에서 촬영이 안 끝난 릴스를 모두 보여 준다. 원고 마감은 같은 날인 릴스만 함께 고친다 */
   function schedSiblings(g, k) {
     var base = g.reels.filter(function (r) { return r.id === sched.reel; })[0];
     return g.reels.filter(function (r) {
-      return r === base || (base && k !== 'upload' && !r.fin && r.steps[k] && !isDone(r.steps[k]) && r[k].d === base[k].d && r[k].t === base[k].t);
+      return r === base || (base && k !== 'upload' && !r.fin && r.steps[k] && !isDone(r.steps[k]) && (k === 'shoot' ? !isDone(base.steps[k]) : r[k].d === base[k].d && r[k].t === base[k].t));
     });
   }
   /* 긴급태스크 줄이 가리키는 릴스 */
@@ -3603,7 +3606,7 @@
           s.open.forEach(function (r) {
             var old = { d: r[s.step].d, t: r[s.step].t };
             sched.each[r.steps[s.step].id] = old;
-            sched.same[s.key] = { d: old.d, t: old.t };
+            if (r.id === reel) sched.same[s.key] = { d: old.d, t: old.t };
             // 처음에는 누른 릴스만 고른 상태로 연다
             if (r.id !== reel) sched.skip[r.steps[s.step].id] = true;
           });
@@ -3738,7 +3741,7 @@
     });
   }
   function schedName(s, r) {
-    return '<span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + '<small data-sc-near="' + esc(r.id) + '" data-step="' + s.step + '"></small></span>';
+    return '<span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + (sched.reel && s.step === 'shoot' && s.reels.length > 1 ? '<small>지금 촬영일 ' + (r.shoot.d ? dayText(r.shoot.d) + (r.shoot.t ? ' ' + r.shoot.t : '') : '없음') + '</small>' : '') + '<small data-sc-near="' + esc(r.id) + '" data-step="' + s.step + '"></small></span>';
   }
   function schedMissing(s, r) {
     return schedName(s, r) + '<span class="sc-err">노션에 ' + STEP_SHORT[s.step] + ' 행이 없어 여기서 정할 수 없어요. ' + notionLink(r.url, '노션 열기') + '</span>';
@@ -3760,7 +3763,7 @@
     if (s.open.length > 1 && s.mode === 'same') {
       var v = sched.same[s.key];
       html += '<div class="sc-row"><label>' + name + dateField('same-d', s.key, v, name) + '</label>' + (s.step === 'shoot' ? timeField('same-t', s.key, v) : '') + '</div>' +
-        (sched.reel ? '<p class="sc-note" style="margin-top:12px">' + (s.open[0][s.step].d ? '같은 날(' + slashDate(s.open[0][s.step].d) + ')로 잡힌' : '똑같이 날짜가 없는') + ' 릴스도 체크하면 함께 저장돼요.</p>' : '') +
+        (sched.reel ? '<p class="sc-note" style="margin-top:12px">' + (s.step === 'shoot' ? '이 회차에서 촬영이 안 끝난' : s.open[0][s.step].d ? '같은 날(' + slashDate(s.open[0][s.step].d) + ')로 잡힌' : '똑같이 날짜가 없는') + ' 릴스도 체크하면 함께 저장돼요.</p>' : '') +
         '<ul class="sc-picks">' + s.reels.map(function (r) {
           var t = r.steps[s.step];
           if (!t) return '<li>' + schedMissing(s, r) + '</li>';
