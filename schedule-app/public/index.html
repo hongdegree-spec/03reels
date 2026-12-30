@@ -762,17 +762,19 @@
   .cy-bars i { height: 4px; margin: 0; background: #e5e8eb; }
   .cy-bars .full u { background: var(--green-solid); }
   .cy-tools { gap: 8px; margin-top: 14px; }
-  .reel-do { display: block; margin-top: 12px; }
+  .reel-do { display: block; margin-top: 18px; }
+  .trail.new + .reel-do, .reel-wait + .reel-do { margin-top: 2px; }
   .cy > .reel-do { margin-top: 18px; }
   .reel-do small { display: block; font-size: 13px; line-height: 20px; color: var(--muted); }
-  .reel-do .ur-say { display: block; margin: 0 0 8px; font-size: 14px; font-weight: 600; line-height: 21px; color: #333d4b; }
+  .reel-do .ur-say { display: block; margin: 0 0 8px; font-size: 15px; font-weight: 600; line-height: 22px; color: #333d4b; }
   .reel-do .ur-act { display: block; margin: 0; }
   .nx { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .nx p { margin: 2px 0 0; color: var(--muted); }
 
   /* 릴스 1편 */
   .reels { gap: 0; margin-top: 16px; }
-  .reel { display: flex; gap: 14px; padding: 16px 0; border-top: 1px solid #e5e8eb; border-radius: 0; background: none; }
+  /* 묶음: 제목·날짜 / 상태·링크는 좁게, 질문·버튼은 넓게 띄운다 */
+  .reel { display: flex; gap: 14px; padding: 20px 0; border-top: 1px solid #e5e8eb; border-radius: 0; background: none; }
   .reel:last-child { padding-bottom: 0; }
   .reel .pl.no { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; background: var(--surface-2); font-size: 14px; font-weight: 700; color: var(--text-2); }
   .reel-body { flex: 1; min-width: 0; }
@@ -800,16 +802,16 @@
   #st-form .sc-mode { display: flex; }
   #st-form .sc-mode button { flex: 1; }
   .reel-state.s-done { color: var(--green); }
-  .reel-sub .dt { margin: 0; padding: 0; font-weight: 400; color: inherit; }
-  .reel-sub em { font-style: normal; font-weight: 500; color: var(--text-2); }
-  .reel-sub em.bad { color: var(--red); }
-  .reel-sub em.ok { color: var(--green); }
-  .reel-links { gap: 0; margin-top: 6px; color: var(--muted); }
+  .reel-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 3px 0 0; font-size: 15px; font-weight: 600; line-height: 22px; color: #333d4b; }
+  .reel-when .dt { margin: 0; padding: 0; font: inherit; color: inherit; }
+  .reel-when em { font-style: normal; color: var(--muted); }
+  .reel-when em.bad { color: var(--red); }
+  .reel-links { gap: 0; margin-top: -3px; color: var(--muted); }
   .reel-links .notion-link, .reel-links .tl-open { padding: 3px 0; font-size: 13px; font-weight: 400; color: var(--muted); text-decoration: none; }
   .reel-links a { color: var(--muted); font-size: 13px; text-decoration: none; }
-  .trail { margin-top: 6px; font-size: 13px; line-height: 20px; }
+  .trail { margin-top: 16px; font-size: 13px; line-height: 20px; }
   .trail a { text-decoration: none; }
-  .reel-wait { font-size: 13px; }
+  .reel-wait { margin-top: 16px; font-size: 13px; line-height: 20px; }
   .reel-more { margin-top: 10px; padding: 0; border: 0; }
   .reel-more .reel-meta { gap: 4px 14px; margin-top: 10px; font-size: 13px; }
   .status-btn { justify-content: center; height: 38px; border: 0; border-radius: 10px; font-size: 13px; font-weight: 600; }
@@ -2308,15 +2310,15 @@
     }
     function noDate(k) { return steps[k] && !isDone(steps[k]) && !r[k].d; }
     var url = r.url || (steps.script && steps.script.notion_url) || '';
-    // 카드에는 지금 볼 날짜 하나만 적고, 나머지 날짜와 담당자는 '자세히'에 접어 둔다
+    // 카드에는 다음 날짜 하나만 적고, 나머지 날짜와 담당자는 '자세히'에 접어 둔다
     var left = DATE_STEPS.filter(function (k) { return !isDone(steps[k]); });
-    var lead = left.indexOf(due.k) >= 0 && r[due.k].d ? due.k : left.filter(noDate)[0] || left[0];
-    function dateItem(k) {
-      var n = due.k === k && due.d === r[k].d ? dayDiff(today, due.d) : null;
-      return '<span>' + (noDate(k) ? '' : STEP_SHORT[k] + ' ') + dateCell(k, r[k], DATE_NAME[k]) +
-        (n === null ? '' : ' <em class="' + (top.mark || top.cls) + '">' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>') + '</span>';
-    }
-    var dates = left.filter(noDate).map(dateItem).join('') + (!had.past && steps.edit && !isDone(steps.edit) && steps.edit.editor ? '<span>편집자 <i>' + esc(steps.edit.editor) + '</i></span>' : '');
+    var lead = left.indexOf(due.k) >= 0 && r[due.k].d ? due.k : left[0];
+    function dateItem(k) { return '<span>' + (noDate(k) ? '' : STEP_SHORT[k] + ' ') + dateCell(k, r[k], DATE_NAME[k]) + '</span>'; }
+    // 다음 날짜는 할 일 질문과 같은 크기로 제목 바로 아래에 적는다. 오늘이거나 지났으면 빨간색
+    var n = lead && r[lead].d ? dayDiff(today, r[lead].d) : 1;
+    var when = r.fin || !lead || !(steps[lead] || r[lead].d) ? '' : '<p class="reel-when">' + dateItem(lead) +
+      (r[lead].d ? '<em' + (n > 0 ? '' : ' class="bad"') + '>' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>' : '') + '</p>';
+    var dates = left.filter(function (k) { return k !== lead && noDate(k); }).map(dateItem).join('') + (!had.past && steps.edit && !isDone(steps.edit) && steps.edit.editor ? '<span>편집자 <i>' + esc(steps.edit.editor) + '</i></span>' : '');
     // 담당자는 지금 단계의 사람만 적는다. 누르면 이 릴스의 네 단계를 모두 고칠 수 있다
     var now = steps[STAGE_STEP[r.stage]];
     if (now && !r.fin) {
@@ -2336,8 +2338,7 @@
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       '<span class="pl per no"><span class="sr">릴스 </span>' + (r.no ? pad2(r.no) : '–') + '</span><div class="reel-body">' +
       '<div class="reel-top"><b>' + esc(r.topic || '주제 미정') + '</b>' + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
-      '<div class="reel-sub">' + stateTag(r, now, no) +
-        had.past + (lead && !r.fin && !on && !noDate(lead) ? dateItem(lead) : '') + '</div>' +
+      when + '<div class="reel-sub">' + stateTag(r, now, no) + had.past + '</div>' +
       '<div class="reel-links">' + (notionLink(url, '노션') + folderLink(r).replace('드라이브 폴더', '드라이브').replace('드라이브 대표님 폴더', '드라이브')).replace(/ ↗/g, '') + '<button type="button" class="tl-open" data-tl="' + esc(r.id) + '" aria-label="' + esc(no) + ' 전체 일정 보기">일정 보기</button></div>' +
       had.fresh + fixWait(r, today) + rows.map(function (row) {
         return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
