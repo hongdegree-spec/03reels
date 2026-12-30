@@ -793,10 +793,10 @@
   .day.done { color: var(--green); }
   .day.none { color: var(--muted); font-weight: 500; }
   .reel-body { flex: 1; min-width: 0; }
-  .reel-top { align-items: flex-start; gap: 8px; }
+  .reel-top { align-items: flex-start; gap: 6px; }
   .reel-top b { font-size: 16px; font-weight: 600; line-height: 24px; color: #333d4b; }
   .reel-top b span { letter-spacing: -0.02em; }
-  .more { flex: none; width: 32px; height: 32px; margin: -3px -8px 0 0; padding: 0; display: grid; place-items: center; }
+  .more { flex: none; width: 28px; height: 32px; margin: -4px -10px 0 -6px; padding: 0; display: grid; place-items: center; }
   .more i { width: 8px; height: 8px; border: solid #8b95a1; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); }
   .more[aria-expanded="true"] i { transform: rotate(-135deg) translate(-2px, -2px); }
   .reel-sub { display: flex; flex-wrap: wrap; align-items: center; margin-top: -3px; font-size: 13px; line-height: 20px; color: var(--muted); }
@@ -835,7 +835,8 @@
   .reel-rest { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; font-size: 13px; line-height: 20px; color: var(--muted); }
   .reel-rest .dt { margin: 0; padding: 3px 0; font: inherit; font-weight: 500; color: #4e5968; }
   .reel-rest .dt.none { color: var(--accent-ink); }
-  .reel-top .reel-links { flex: none; margin: 0 2px 0 auto; line-height: 24px; }
+  .reel-top .reel-links { flex: none; flex-wrap: nowrap; margin: 0; line-height: 24px; }
+  .reel-top .reel-links > :not(:last-child)::after { margin: 0 3px; }
   .reel-top .reel-links a { font-size: 12px; }
   .reel-more .reel-links { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e8eb; }
   .reel-more .plan { list-style: none; margin: 14px 0 0; padding: 6px 0 0; border-top: 1px solid #e5e8eb; }
@@ -2333,7 +2334,7 @@
     openSched(box.firstChild);
   }
   /* 노션·드라이브 링크 자리: 'more' 자세히 맨 아래, 'title' 제목 오른쪽 */
-  var LINK_AT = 'more';
+  var LINK_AT = 'title';
   /* 자세히에 단계별 날짜·담당자 목록을 보일지. 날짜와 담당자를 밖에 적으므로 지금은 숨긴다(2026-12-30 사용자 결정) */
   var PLAN_IN_MORE = false;
   function reelRow(r, today, g) {
@@ -2385,9 +2386,10 @@
     var log = reelEvents(r, today).filter(function (x) { return !x.plan; }).map(function (x) {
       return '<li><time>' + dayText(x.d) + '</time><span><b>' + esc(x.say) + '</b>' + (x.t ? ' ' + x.t : '') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span></li>';
     }).join('');
-    // 이 릴스의 폴더가 없으면 대표님 폴더를 '드라이브'라고 적어 있는 것처럼 보이지 않게 한다. 아직 확인 전이면 비워 둔다
+    // 노션은 원고 마감일이 정해지면, 드라이브는 원고가 끝나고 이 릴스의 폴더가 있으면 적는다. 대표님 폴더로 대신 열지 않는다
+    var wrote = isDone(steps.script);
     var hasFolder = r.folderUrl || (r.drv && r.drv.folder && r.drv.folder.url);
-    var links = ((notionLink(url, '노션') || '<span>노션 없음</span>') + (hasFolder ? folderLink(r).replace('드라이브 폴더', '드라이브') : r.drv ? '<span>드라이브 폴더 없음</span>' : '')).replace(/ ↗/g, '');
+    var links = ((r.script.d || wrote || !steps.script ? notionLink(url, '노션') : '') + (hasFolder && (wrote || !steps.script) ? folderLink(r).replace('드라이브 폴더', '드라이브') : '')).replace(/ ↗/g, '');
     links = links && '<div class="reel-links">' + links + '</div>';
     var more = !!(PLAN_IN_MORE || log || (LINK_AT === 'more' && links));
     var now = steps[STAGE_STEP[r.stage]];
