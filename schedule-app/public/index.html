@@ -1823,8 +1823,8 @@
     shootReady: { step: 'shoot', open: 'script', kind: 'open', say: '촬영 장비와 준비물을 체크하셨나요?', btn: '촬영 원고 보기' },
     shootCheck: { step: 'shoot', kind: 'check', say: '촬영하셨나요?', btn: '촬영 완료' },
     // 촬영이 끝나면 촬영본 업로드 → 편집자 전달 순서로 확인한다: 확인 못 함 · 올라옴 · 후보 · 없음
-    editSend: { step: 'edit', kind: 'assign', say: '촬영본을 올리고 편집자에게 전달하셨나요?', btn: '편집 넘기기', tag: '편집 할당 대기', wait: true },
-    editReady: { step: 'edit', kind: 'assign', say: '촬영본이 올라왔어요. 편집자에게 전달하셨나요?', btn: '편집 넘기기', tag: '편집 할당 대기', wait: true },
+    editSend: { step: 'edit', kind: 'assign', say: '촬영본을 올리고 편집자에게 전달하셨나요?', btn: '편집 전달하기', tag: '편집 할당 대기', wait: true },
+    editReady: { step: 'edit', kind: 'assign', say: '촬영본이 올라왔어요. 편집자에게 전달하셨나요?', btn: '편집 전달하기', tag: '편집 할당 대기', wait: true },
     footMaybe: { step: 'edit', kind: 'open', list: true, say: '이 릴스의 촬영본이 맞나요?', btn: '촬영본 확인하기', tag: '촬영본 확인 대기', wait: true },
     footNone: { step: 'edit', kind: 'open', list: true, say: '촬영본을 드라이브에 올리셨나요?', btn: '촬영본 올리기', tag: '촬영본 대기', wait: true },
     editCheck: { step: 'edit', kind: 'check', say: '편집이 끝났나요?', btn: '편집 최종 확정' },
@@ -2245,7 +2245,7 @@
       if (edit && !late.length) late = edit.files;
       var before = x.edit ? x.edit.files.filter(function (y) { return !late.some(function (z) { return z.id === y.id; }); }) : [];
       if (x.shoot) links.push(files('촬영본' + (x.shoot.sure ? '' : ' 후보'), x.shoot.files));
-      if ((e.status && e.status !== '대기') || x.editing) old.push((e.editor ? esc(e.editor) + '님에게' : '편집자에게') + ' 넘김' + day(past('s')));
+      if ((e.status && e.status !== '대기') || x.editing) old.push((e.editor ? esc(e.editor) + '님에게' : '편집자에게') + ' 전달' + day(past('s')));
       if (before.length) links.push(files(isDone(e) || (!edit && e.status === '검토 요청') ? '편집본' : '지난 편집본', before));
       if (back) old.push('피드백 전달' + day(back));
       if (isDone(e)) old.push('편집 완료' + day(past('d')));
@@ -2734,7 +2734,7 @@
   /* ─────────────────────────────────────────────
      담당자 창 — 단계별 담당자와 편집자를 골라 노션에 저장한다
      담당자(책임자)와 편집자(실제 편집하는 사람)는 서로 채워 주지 않는다 (docs/02 6절)
-     start: '원고 배정하기'·'편집 넘기기'로 열면 그 단계만 보여 주고, 저장하면 '대기'가 '진행 중'으로 바뀐다
+     start: '원고 배정하기'·'편집 전달하기'로 열면 그 단계만 보여 주고, 저장하면 '대기'가 '진행 중'으로 바뀐다
      ───────────────────────────────────────────── */
   var STAGE_STEP = { '원고': 'script', '촬영': 'shoot', '넘기기': 'edit', '편집 중': 'edit', '피드백': 'edit', '업로드': 'upload' };
   var who = null;
@@ -2849,7 +2849,7 @@
     if (!reels.length) { who.busy = false; closeWho(); return; }
     var body = $('who-form').querySelector('.sc-body');
     var top = body ? body.scrollTop : 0;
-    var title = !who.start ? '담당자 정하기' : who.step === 'edit' ? '편집 넘기기' : STEP_SHORT[who.step] + ' 배정하기';
+    var title = !who.start ? '담당자 정하기' : who.step === 'edit' ? '편집 전달하기' : STEP_SHORT[who.step] + ' 배정하기';
     var rows = whoSteps().map(function (k) {
       var tasks = whoTasks(k);
       var same = shared(tasks, 'assignee');
@@ -2955,7 +2955,7 @@
       renderWho();
       return;
     }
-    var text = !who.start ? '담당자 ' + saved.length + '건을 저장했어요.' : who.step === 'edit' ? '편집을 넘겼어요. 편집 ‘진행 중’으로 저장했어요.' : STEP_SHORT[who.step] + ' 담당자를 정하고 ‘진행 중’으로 저장했어요.';
+    var text = !who.start ? '담당자 ' + saved.length + '건을 저장했어요.' : who.step === 'edit' ? '편집자에게 전달했어요. 편집 ‘진행 중’으로 저장했어요.' : STEP_SHORT[who.step] + ' 담당자를 정하고 ‘진행 중’으로 저장했어요.';
     closeWho();
     toast(text, false, function () { undoWho(saved); });
   }
@@ -3005,7 +3005,7 @@
     dated('shoot', '촬영', '촬영', '촬영 예정');
     files('shoot', 'shoot', '촬영본', '촬영본 올라옴');
     var ed = (r.steps.edit || {}).editor;
-    log('edit', { s: ['넘김', '편집 넘김'], f: ['피드백', '편집 피드백'], d: ['편집', '편집 완료'] });
+    log('edit', { s: ['전달', '편집 전달'], f: ['피드백', '편집 피드백'], d: ['편집', '편집 완료'] });
     out.forEach(function (x) { if (x.log === 's') x.note = ed || ''; });
     // 편집본이 올라온 날은 드라이브의 날짜를 쓰고, 드라이브를 볼 수 없으면 검토 요청으로 바뀐 날을 쓴다
     if (!files('edit', 'edit', '편집본', '편집본 올라옴')) log('edit', { r: ['검수', '편집 검수 요청'] });
@@ -3056,7 +3056,7 @@
     function empty(text, btn) { rows.push('<li class="none"><time>날짜 없음</time><span><b>' + text + '</b></span>' + (btn || '') + '</li>'); }
     DATE_STEPS.forEach(function (k) { if (r.steps[k] && !r[k].d && !(k === 'script' && isDone(r.steps[k]))) empty(isDone(r.steps[k]) ? STEP_SHORT[k] + ' 완료 · 날짜 기록 없음' : DATE_NAME[k] + ' 미정', dateBtn(k)); });
     var e = r.steps.edit;
-    if (e && e.status !== '대기' && !(e.history || []).some(function (h) { return h.k === 's'; })) empty('편집 넘긴 날 · 기록 없음');
+    if (e && e.status !== '대기' && !(e.history || []).some(function (h) { return h.k === 's'; })) empty('편집 전달한 날 · 기록 없음');
     $('tl-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="tl-title" tabindex="-1" style="outline:0">' + (tl.edit ? '촬영일 ' + (r.shoot.d ? '변경' : '적기') : '릴스 일정') + '</h2><p class="sheet-sub">' + esc(tl.edit ? named : g.title + (g.start ? ' · 회차 기간 ' + slashDate(g.start) + '~' + slashDate(g.end) : '')) + '</p></div>' +
       '<button class="icon-btn" type="button" data-tl-close aria-label="닫기">✕</button></div><div class="sc-body"><section class="sc-sec' + (tl.edit ? '' : ' tl-cal') + '">' + (!tl.edit && g.kind === 'round' && g.client ? '<button type="button" class="tl-period" data-tl-period>회차 기간 변경</button>' : '') +
       calHtml({ month: tl.month, value: tl.edit ? tl.d : tl.day, ask: tl.edit ? '실제로 촬영한 날을 골라 주세요' : '', start: g.start, end: g.end, due: '', marks: marks }) +
@@ -3708,7 +3708,7 @@
   /* ── 확인하기: 했으면 완료로, 아직이면 날짜를 다시 잡는다 ── */
   var CHECKS = {
     script: { ask: '원고 작성을 완료하셨나요?', look: '원고를 확인하셨나요?', yes: '원고 최종 확정', fix: '피드백 완료', step: 'script', done: '원고를 최종 확정하면 다음 할 일은 촬영이에요.' },
-    shoot: { ask: '촬영하셨나요?', yes: '찍었어요', step: 'shoot', done: '촬영본을 아직 안 올렸어도 완료로 저장해도 돼요. 촬영본은 편집을 넘길 때 확인해요.' },
+    shoot: { ask: '촬영하셨나요?', yes: '찍었어요', step: 'shoot', done: '촬영본을 아직 안 올렸어도 완료로 저장해도 돼요. 촬영본은 편집자에게 전달할 때 확인해요.' },
     edit: { ask: '편집이 끝났나요?', look: '편집본을 확인하셨나요?', yes: '편집 최종 확정', fix: '피드백 완료', step: 'upload', done: '편집을 최종 확정하면 업로드 날에 다시 알려 드려요.' },
     upload: { ask: '업로드하셨나요?', yes: '올렸어요', step: 'upload', done: '업로드 완료로 저장하면 이 릴스는 끝나요.' }
   };
@@ -3835,7 +3835,7 @@
       function link(to, text, cls) { return to ? '<a class="btn small' + cls + '" data-out href="' + esc(safeUrl(to)) + '" target="_blank" rel="noopener noreferrer">' + text + ' ↗</a>' : ''; }
       return '<li style="grid-template-columns:1fr"><span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + '</span>' +
         (x.shoot ? '<div class="found"><div><b>드라이브 촬영본 후보</b>' + fileList(x.shoot) + '</div></div>' + (x.shoot.why ? '<p class="sc-warn ck-warn" style="margin:0">' + esc(x.shoot.why) + '</p>' : '') : '') +
-        '<div class="sc-links">' + link(none && x.folder && x.folder.url, '드라이브 폴더 열기', ' primary') + (r.steps.edit ? '<button type="button" class="btn small' + (none ? '' : ' primary') + '"' + whoAttr([r], 'edit', true) + '>편집 넘기기</button>' : link(url, '노션 열기', '')) + '</div></li>';
+        '<div class="sc-links">' + link(none && x.folder && x.folder.url, '드라이브 폴더 열기', ' primary') + (r.steps.edit ? '<button type="button" class="btn small' + (none ? '' : ' primary') + '"' + whoAttr([r], 'edit', true) + '>편집 전달하기</button>' : link(url, '노션 열기', '')) + '</div></li>';
     }).join('') + '</ul></section>' + (none ? '<p class="sc-note">촬영본을 다른 곳으로 전달했다면 바로 편집을 넘겨도 돼요.</p>' : '');
   }
 
