@@ -574,6 +574,16 @@ async function listPeople() {
   return list.sort(function (a, b) { return b.n - a.n; }).map(function (x) { return { id: x.id, name: x.name }; });
 }
 
+/* 자주 맡긴 순서대로 놓은 편집자 이름. 업무DB '편집자' 칸에서 이름만 모은다 */
+async function listEditors() {
+  const n = {};
+  (await queryPages('task', { property: P.taskEditor, rich_text: { is_not_empty: true } })).forEach(function (p) {
+    const name = plainRichText(p.properties && p.properties[P.taskEditor]).trim();
+    if (name) n[name] = (n[name] || 0) + 1;
+  });
+  return Object.keys(n).sort(function (a, b) { return n[b] - n[a] || a.localeCompare(b, 'ko'); });
+}
+
 function richText(content) {
   const s = String(content == null ? '' : content).slice(0, 1900);
   return { rich_text: s ? [{ type: 'text', text: { content: s } }] : [] };
@@ -818,6 +828,7 @@ async function buildState() {
     queryMarkedPages('client', P.clientSummary),
     queryMarkedPages('task', P.taskRule),
     listPeople().catch(function () { return []; }),
+    listEditors().catch(function () { return []; }),
   ]);
   const clientPages = both[0].filter(isLiveClient);
   const taskPages = both[1];
@@ -833,7 +844,7 @@ async function buildState() {
     if (da !== db) return da < db ? -1 : 1;
     return String(a.title).localeCompare(String(b.title), 'ko');
   });
-  return { ok: true, configured: true, clients: clients, tasks: tasks, people: both[2], fetched_at: new Date().toISOString() };
+  return { ok: true, configured: true, clients: clients, tasks: tasks, people: both[2], editors: both[3], fetched_at: new Date().toISOString() };
 }
 
 /* ------------------------------------------------------------------ */

@@ -142,7 +142,7 @@
     return { ok: true, created: mine.length + 2, linked: 0, moved: 0 };
   }
   function answer(path, method, b, query) {
-    if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, people: [{ id: 'demo-guest-1', name: '게스트1 (예시)' }, { id: 'demo-guest-2', name: '게스트2 (예시)' }], fetched_at: new Date().toISOString() };
+    if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, people: [{ id: 'demo-guest-1', name: '게스트1 (예시)' }, { id: 'demo-guest-2', name: '게스트2 (예시)' }], editors: ['편집자1', '편집자2', '편집자3'], fetched_at: new Date().toISOString() };
     if (!google && path === '/api/drive') return { ok: true, configured: false, reels: [] };
     if (!google && path === '/api/check') return { ok: true, configured: false, changed: { edit: 0, date: 0 }, errors: [], asks: [] };
     if (path === '/api/drive') return { ok: true, configured: true, reels: driveState(), missing: [] };

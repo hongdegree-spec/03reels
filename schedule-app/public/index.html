@@ -538,6 +538,7 @@
   .sc-mode.ck-pick button.no[aria-pressed="true"] { background: #4B5563; color: #fff; }
   .ck-date, .ck-warn { grid-column: 1 / -1; }
   .who-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 6px 10px; padding: 6px 0; font-size: 14px; font-weight: 600; }
+  .who-row [data-who-editor] { grid-column: 2; }
   .who-row .field-input { height: 42px; font-size: 14px; width: 100%; }
   .sc-links { display: flex; flex-wrap: wrap; gap: 6px; }
   .cy-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
@@ -1087,6 +1088,7 @@
       }
       state = {
         people: Array.isArray(j.people) ? j.people : [],
+        editors: Array.isArray(j.editors) ? j.editors : [],
         configured: j.configured !== false,
         clients: Array.isArray(j.clients) ? j.clients : [],
         tasks: Array.isArray(j.tasks) ? j.tasks : [],
@@ -2326,7 +2328,7 @@
     return ' data-who="' + esc(reels.map(function (r) { return r.id; }).join('\n')) + '" data-who-step="' + (step || '') + '"' + (start ? ' data-who-start="1"' : '');
   }
   function openWho(el) {
-    who = { ids: el.getAttribute('data-who').split('\n'), step: el.getAttribute('data-who-step'), start: el.hasAttribute('data-who-start'), off: {}, v: {}, busy: false, msg: '', bad: false };
+    who = { ids: el.getAttribute('data-who').split('\n'), step: el.getAttribute('data-who-step'), start: el.hasAttribute('data-who-start'), off: {}, v: {}, typing: false, busy: false, msg: '', bad: false };
     if (!whoReels().length) { who = null; return; }
     $('who-modal').hidden = false;
     document.body.classList.add('modal-open');
@@ -2403,7 +2405,7 @@
     var f = who.step === 'edit' ? 'editor' : 'assignee';
     var typed = who.v[f === 'editor' ? 'editor' : who.step];
     var empty = whoTasks(who.step).some(function (t) { var v = typed === undefined ? nowOf(t, f) : typed; return f === 'editor' ? !v : v.slice(0, 2) !== 'p:'; });
-    return empty ? (f === 'editor' ? '편집자를 적어 주세요' : '담당자를 골라 주세요') : '';
+    return empty ? (f === 'editor' ? '편집자를 골라 주세요' : '담당자를 골라 주세요') : '';
   }
   /* 고를 수 있는 담당자: 노션에 초대된 사람(게스트 포함)만. 이름만 적는 것은 편집자 칸에서만 한다 */
   function whoPeople() {
@@ -2423,6 +2425,19 @@
     var old = v && v !== 'n:미배정' && v.slice(0, 2) === 'n:' ? '<option value="' + esc(v) + '" selected disabled>' + esc(v.slice(2)) + ' (노션 사람 아님)</option>' : '';
     return old + [['n:미배정', '미배정']].concat(whoPeople()).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === v ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('');
   }
+  /* 편집자: 자주 맡긴 이름에서 고르고, 처음 맡기는 사람만 직접 적는다 */
+  function editorField(tasks) {
+    var now = shared(tasks, 'editor');
+    var v = who.v.editor !== undefined ? who.v.editor : now;
+    var names = (state.editors || []).slice();
+    state.tasks.map(function (t) { return t.editor; }).concat(who.typing ? [] : [v]).forEach(function (n) { if (n && names.indexOf(n) < 0) names.push(n); });
+    return '<label class="who-row"><span>편집자</span><select class="field-input" data-who-set="editor">' +
+      (now === null ? '<option value="__keep"' + (v === null ? ' selected' : '') + '>편마다 달라요 · 그대로 두기</option>' : '') +
+      '<option value=""' + (v === '' && !who.typing ? ' selected' : '') + '>' + (who.start ? '편집자를 골라 주세요' : '정하지 않음') + '</option>' +
+      names.map(function (n) { return '<option value="' + esc(n) + '"' + (n === v && !who.typing ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') +
+      '<option value="__new"' + (who.typing ? ' selected' : '') + '>새 편집자 적기…</option></select>' +
+      (who.typing ? '<input class="field-input" type="text" maxlength="30" data-who-editor aria-label="새 편집자 이름" placeholder="이름을 적어 주세요" value="' + esc(who.v.editor || '') + '">' : '') + '</label>';
+  }
   function renderWho() {
     var reels = whoReels();
     if (!reels.length) { who.busy = false; closeWho(); return; }
@@ -2434,22 +2449,17 @@
       var same = shared(tasks, 'assignee');
       var v = who.v[k] !== undefined ? who.v[k] : same;
       var html = '';
-      if (k === 'edit') {
-        var ed = who.v.editor !== undefined ? who.v.editor : shared(tasks, 'editor');
-        html += '<label class="who-row"><span>편집자</span><input class="field-input" type="text" maxlength="30" list="who-editors" data-who-set="editor" value="' + esc(ed || '') + '" placeholder="' + (ed === null ? '편마다 달라요 · 그대로 두기' : '실제로 편집하는 사람') + '"></label>';
-      }
+      if (k === 'edit') html += editorField(tasks);
       html += '<label class="who-row"><span>' + STEP_SHORT[k] + ' 담당자</span><select class="field-input" data-who-set="' + k + '">' +
         (v === null ? '<option value="" selected>편마다 달라요 · 그대로 두기</option>' : '') +
         whoOptions(v) + '</select></label>';
       return html;
     }).join('');
-    var editors = [];
-    state.tasks.forEach(function (t) { if (t.editor && editors.indexOf(t.editor) < 0) editors.push(t.editor); });
     var many = reels.length > 1;
     $('who-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="who-title" tabindex="-1" style="outline:0">' + title + '</h2><p class="sheet-sub">' + esc(reels[0].home.title + ' · ' + reelNames(reels)) + '</p></div>' +
       '<button class="icon-btn" type="button" data-who-close aria-label="닫기">✕</button></div>' +
       '<div class="sc-body"><section class="sc-sec">' + (rows || '<p class="sc-note">바꿀 단계가 없어요. 릴스를 골라 주세요.</p>') +
-      ((state.people || []).some(function (x) { return !x.name; }) ? '<p class="sc-note bad">노션 사람의 이름을 읽지 못했어요. 노션 통합 설정에서 ‘사용자 정보 읽기’를 켜 주세요.</p>' : '') + '<datalist id="who-editors">' + editors.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('') + '</datalist></section>' +
+      ((state.people || []).some(function (x) { return !x.name; }) ? '<p class="sc-note bad">노션 사람의 이름을 읽지 못했어요. 노션 통합 설정에서 ‘사용자 정보 읽기’를 켜 주세요.</p>' : '') + '</section>' +
       '<section class="sc-sec">' + (many ? '<div class="sc-top"><h3>바꿀 릴스</h3></div>' : '') + '<ul class="sc-picks" style="margin-top:0">' + reels.map(function (r) {
         var name = '<span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + '</span>';
         return '<li>' + (many ? '<label><input type="checkbox" data-who-reel="' + esc(r.id) + '"' + (who.off[r.id] ? '' : ' checked') + '>' + name + '</label>' : name + ' ' + notionLink((r.steps[who.step] || {}).notion_url || r.url, '노션 열기') + ' ' + folderLink(r)) + '</li>';
@@ -2481,14 +2491,23 @@
       renderWho();
       focusBy('data-who-reel', reel, $('who-form'));
     } else if (k && el.tagName === 'SELECT') {
-      if (!el.value) delete who.v[k];
+      if (k === 'editor') {
+        var was = who.typing;
+        who.typing = el.value === '__new';
+        if (who.typing || el.value === '__keep') delete who.v.editor;
+        else who.v.editor = el.value;
+        if (was || who.typing) {
+          renderWho();
+          $('who-form').querySelector(who.typing ? '[data-who-editor]' : '[data-who-set="editor"]').focus();
+          return;
+        }
+      } else if (!el.value) delete who.v[k];
       else who.v[k] = el.value;
       refreshWho();
-    } else if (k) {
-      var text = el.value.trim();
-      // 편마다 다른 편집자를 두었는데 칸을 비워 두면 바꾸지 않는다
-      if (!text && shared(whoTasks('edit'), 'editor') === null) delete who.v[k];
-      else who.v[k] = text;
+    } else if (el.hasAttribute('data-who-editor')) {
+      // 새 이름 칸이 비어 있으면 아무것도 바꾸지 않는다
+      if (el.value.trim()) who.v.editor = el.value.trim();
+      else delete who.v.editor;
       refreshWho();
     }
   }
