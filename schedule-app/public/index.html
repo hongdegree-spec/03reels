@@ -1723,8 +1723,8 @@
     return DATE_STEPS.filter(function (k) { return reels.some(function (r) { return r.steps[k] && !isDone(r.steps[k]) && r[k].d; }); });
   }
   var FEEDBACK_DAYS = 2;  // 피드백하고 2일이 지나도 수정본이 없으면 회차 카드에 적는다
-  /* 했는지·맞는지 확인만 하는 일. 늦어도 버튼은 초록이다 */
-  var TO_CONFIRM = /(Found|Maybe|Review|shootCheck|uploadCheck)$/;
+  /* 했는지·맞는지 확인만 하는 일. 늦어도 버튼은 초록이다. 업로드와 정산은 늦으면 빨강이다 */
+  var TO_CONFIRM = /(Found|Maybe|Review|shootCheck)$/;
   /* 앞 단계가 안 끝났는데 다음 일정이 내일까지이거나, 촬영이 다가왔는데 원고 마감일이 없으면 급한 일이다 */
   function isRush(x, today) {
     var soon = plusDays(today, 1);
@@ -1762,7 +1762,7 @@
       (row.name === 'scriptCheck' && row.reels.some(function (r) { return r.script.d && r.script.d < today; }));
     // 색: 초록 상태를 확인하는 일(늦어도 초록) · 빨강 늦었거나 급하게 진행해야 하는 일 · 파랑 일정대로 하는 일
     var rush = late || a.kind === 'redate' || (!row.later && row.items.some(function (x) { return isRush(x, today); }));
-    row.cls = TO_CONFIRM.test(row.name) ? 'ok' : rush ? 'bad' : row.name === 'editReady' ? 'ok' : 'blue';
+    row.cls = TO_CONFIRM.test(row.name) ? 'ok' : rush ? 'bad' : /^(editReady|uploadCheck)$/.test(row.name) ? 'ok' : 'blue';
     // 배지는 언제까지인지, 본문에는 기준 날짜만 적는다. 아직 먼 회차 종료일은 판단에 쓸 일이 없어 적지 않는다
     var when = d && !row.later && (k !== 'round' || near) ? dueText(row.due, today) : '';
     row.tag = a.kind === 'drive' && !/Review$/.test(row.name) && !(late && when) ? '드라이브 ' + (sure ? '감지' : '후보') : when || a.tag || DATE_NAME[a.step] + ' 미정';
@@ -3532,9 +3532,9 @@
       if (!g.client || !g.start || (g.kind !== 'round' && g.kind !== 'app') || g.end > m.today) return;
       var past = dayDiff(g.end, m.today);
       function add(view, cls, tag, say, btn) {
-        if (!recorded(view, g)) out.push({ kind: 'extend', view: view, g: g, reels: g.reels, act: { step: 'upload' }, due: { k: 'round', d: g.end }, cls: cls, mark: view === 'settle' && past ? 'bad' : cls, tag: tag, title: g.title, say: say, day: slashDate(g.end), btn: btn });
+        if (!recorded(view, g)) out.push({ kind: 'extend', view: view, g: g, reels: g.reels, act: { step: 'upload' }, due: { k: 'round', d: g.end }, cls: cls, tag: tag, title: g.title, say: say, day: slashDate(g.end), btn: btn });
       }
-      if (past <= STALE_DAYS) add('settle', 'ok', dueText({ k: 'round', d: g.end }, m.today), '정산받으셨나요?', '정산받기');
+      if (past <= STALE_DAYS) add('settle', past ? 'bad' : 'ok', dueText({ k: 'round', d: g.end }, m.today), '정산받으셨나요?', '정산받기');
       if (past >= SOON.insight && past <= SOON.insight + STALE_DAYS && g.done) add('insight', 'blue', '인사이트', '이번 회차 인사이트를 정리하셨나요?', '인사이트 정리');
     });
     return out;
