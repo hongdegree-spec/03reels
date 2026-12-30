@@ -8,6 +8,7 @@
  */
 
 const N = require('./_notion');
+const F = require('./_folder');
 
 async function handlePost(req, res) {
   const body = N.readJson(req);
@@ -228,7 +229,12 @@ async function handlePatch(req, res) {
   if (rule !== before) patch[N.P.taskRule] = N.richText(rule);
   await N.updatePage(id, patch);
 
-  return N.send(res, 200, { ok: true, id: id, status: status });
+  // 원고를 완료하면 그 릴스의 드라이브 폴더를 만든다. 실패해도 완료는 그대로 두고 까닭만 알린다
+  const out = { ok: true, id: id, status: status };
+  if (task.step === 'script' && status === '완료' && body.undo !== true) {
+    try { out.folder = await F.forScript(task.parent_id); } catch (e) { out.folder_error = N.errorPayload(e).payload.error || '드라이브 폴더를 만들지 못했어요.'; }
+  }
+  return N.send(res, 200, out);
 }
 
 module.exports = async function handler(req, res) {

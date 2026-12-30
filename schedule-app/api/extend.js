@@ -6,7 +6,7 @@
  * - do=spare    : 새 회차에 넣을 수 있는 기존 릴스 목록(읽기만)
  * - do=reels    : 편마다 고른 기존 릴스(use)를 새 회차에 넣거나, 상위 릴스 1행 + 단계별 하위 4행을 새로 만든다
  * - do=calendar : 그 회차의 원고·촬영·업로드 날짜를 구글 캘린더에 맞춤(등록하거나, 날짜가 바뀌었으면 옮김)
- * - do=folders  : 대표님 드라이브 폴더 안에 릴스 번호별 폴더를 만들고 상위 릴스 `결과 링크`에 저장
+ * - do=folders  : 원고가 끝난 릴스만 대표님 드라이브 폴더 안에 번호별 폴더를 만들고 상위 릴스 `결과 링크`에 저장
  * - do=skip     : 연장하지 않기로 한 기록을 남겨 알림을 끈다
  * - do=settle·insight : 그 회차의 정산·인사이트를 끝냈다는 기록을 남겨 알림을 끈다
  * - do=unpaid   : 정산을 받기 전에 시작한 회차라는 기록(대기)을 남긴다. settle이 이 행을 완료로 바꾼다
@@ -23,6 +23,7 @@ const N = require('./_notion');
 const D = require('./_drive');
 const C = require('./_calendar');
 const Y = require('./_sync');
+const F = require('./_folder');
 
 const P = N.P;
 function bare(id) { return String(id || '').replace(/-/g, '').toLowerCase(); }
@@ -331,34 +332,14 @@ async function makeEvents(client, body) {
   return { created: out.created, linked: out.linked, moved: out.moved };
 }
 
+/* 원고가 끝난 릴스만 만든다. 나머지는 원고를 완료할 때 api/tasks가 만든다 */
 async function makeFolders(client, body) {
   const cfg = google();
-  const reels = await loadRound(client, body);
-  const token = await D.accessToken(cfg, D.WRITE_SCOPE);
-  const root = await D.ownFolderId(token, client.folderUrl, client.name);
-  if (!root) throw bad('드라이브에서 ' + client.name + ' 대표님 폴더를 찾지 못했어요. 노션 클라이언트 DB의 ‘드라이브 폴더’에 주소를 넣어 주세요.', 502);
-  const have = await D.childFolders(token, root);
+  const reels = (await loadRound(client, body)).filter(function (r) { return r.script && N.selectName(r.script.properties[P.taskStatus]) === '완료'; });
+  if (!reels.length) return { folders: [] };
+  const box = await F.openClient(cfg, client);
   const out = [];
-  for (const r of reels) {
-    const no = reelNo(r.parent);
-    const link = r.parent.properties[P.taskResult];
-    const saved = N.folderUrl(link);
-    if (saved) {
-      const old = have.filter(function (d) { return d.id === D.folderIdOf(saved); })[0];
-      out.push({ id: r.parent.id, no: no, name: old ? old.name : '', url: saved });
-      continue;
-    }
-    if (link && link.url) throw bad('릴스' + p2(no) + '의 ‘결과 링크’에 다른 주소가 있어 바꾸지 않았어요.', 409);
-    // 번호가 같은 폴더를 미리 만들어 뒀으면 그 폴더를 잇는다
-    const same = have.filter(function (d) { return D.leadNo(d.name) === no; })[0];
-    const topic = N.plainRichText(r.parent.properties[P.taskTopic]).replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 60);
-    const dir = same || await D.createFolder(token, root, p2(no) + '_' + (topic || '주제미정'));
-    const url = 'https://drive.google.com/drive/folders/' + dir.id;
-    const patch = {};
-    patch[P.taskResult] = { url: url };
-    await N.updatePage(r.parent.id, patch);
-    out.push({ id: r.parent.id, no: no, name: dir.name, url: url, existed: !!same });
-  }
+  for (const r of reels) out.push(await F.linkFolder(box, r.parent));
   return { folders: out };
 }
 

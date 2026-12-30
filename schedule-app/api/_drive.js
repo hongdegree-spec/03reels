@@ -3,7 +3,7 @@
 /**
  * 구글 드라이브 도우미 (외부 npm 의존성 없음)
  * - 읽기 권한 범위는 drive.metadata.readonly: 파일 이름·만든 날·링크만 읽고 본문은 읽을 수 없다.
- * - 쓰기는 연장 등록 때 빈 릴스 폴더를 만드는 createFolder 하나뿐이다. 이름 변경·이동·삭제 코드는 두지 않는다.
+ * - 쓰기는 원고를 완료할 때 빈 릴스 폴더를 만드는 createFolder 하나뿐이다. 이름 변경·이동·삭제 코드는 두지 않는다.
  * - 규칙: schedule-system/docs/02-page-todo-urgent.md 2-7절, 5절
  */
 
