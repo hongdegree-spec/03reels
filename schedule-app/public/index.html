@@ -838,6 +838,10 @@
   .reel-top .reel-links { flex: none; flex-wrap: nowrap; margin: 0 0 0 4px; line-height: 24px; }
   .reel-top .reel-links > :not(:last-child)::after { margin: 0 3px; }
   .reel-top .reel-links a { font-size: 12px; }
+  .reel-when .reel-links, .reel-sub .reel-links { flex: none; flex-wrap: nowrap; margin: 0 0 0 auto; font-weight: 400; line-height: 20px; }
+  .reel-when em:not(:last-child) { margin-right: auto; }
+  .reel-when .reel-links > :not(:last-child)::after, .reel-sub .reel-links > :not(:last-child)::after { margin: 0 3px; }
+  .reel-when .reel-links a, .reel-sub .reel-links a { font-size: 12px; }
   .reel-more .reel-links { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e8eb; }
   .reel-more .plan { list-style: none; margin: 14px 0 0; padding: 6px 0 0; border-top: 1px solid #e5e8eb; }
   .reel-more .plan li { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 38px; font-size: 14px; color: #333d4b; }
@@ -2334,7 +2338,7 @@
     box.innerHTML = '<button' + wholeAttr(g, reel, step) + '></button>';
     openSched(box.firstChild);
   }
-  /* 노션·드라이브 링크 자리: 'more' 자세히 맨 아래, 'title' 제목 오른쪽 */
+  /* 노션·드라이브 링크 자리: 'more' 자세히 맨 아래, 'title' 제목 오른쪽, 'date' 가장 급한 일정 줄의 오른쪽 (시안 비교 중) */
   var LINK_AT = 'title';
   /* 자세히에 단계별 날짜·담당자 목록을 보일지. 날짜와 담당자를 밖에 적으므로 지금은 숨긴다(2026-12-30 사용자 결정) */
   var PLAN_IN_MORE = false;
@@ -2409,7 +2413,7 @@
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       tile + '<div class="reel-body">' +
       '<div class="reel-top"><b>' + (r.no ? '<span>릴스' + pad2(r.no) + '</span> ' : '') + esc(r.topic || '주제 미정') + '</b>' + (LINK_AT === 'title' ? links : '') + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
-      '<div class="reel-sub">' + stateTag(r, now, no) + whoNow + (r.fin && big ? '<span>업로드 ' + dayText(big) + '</span>' : '') + '</div>' + when +
+      '<div class="reel-sub">' + stateTag(r, now, no) + whoNow + (r.fin && big ? '<span>업로드 ' + dayText(big) + '</span>' : '') + (LINK_AT === 'date' && !when ? links : '') + '</div>' + (LINK_AT === 'date' ? when.replace('</p>', links.replace(/div/g, 'span') + '</p>') : when) +
       had.fresh + fixWait(r, today) + rows.map(function (row) {
         return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
       }).join('') +
