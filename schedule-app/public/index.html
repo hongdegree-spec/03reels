@@ -831,6 +831,7 @@
   .reel-wait { margin-top: 4px; font-size: 13px; line-height: 20px; }
   .reel-more { margin-top: 10px; padding: 0; border: 0; }
   #sched-form .tl-period { align-self: flex-start; }
+  .who-now { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; text-decoration-color: #d1d6db; text-underline-offset: 3px; cursor: pointer; }
   .reel-rest { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; font-size: 13px; line-height: 20px; color: var(--muted); }
   .reel-rest .dt { margin: 0; padding: 3px 0; font: inherit; font-weight: 500; color: #4e5968; }
   .reel-rest .dt.none { color: var(--accent-ink); }
@@ -2333,6 +2334,8 @@
   }
   /* 노션·드라이브 링크 자리: 'more' 자세히 맨 아래, 'title' 제목 오른쪽 */
   var LINK_AT = 'more';
+  /* 자세히에 단계별 날짜·담당자 목록을 보일지. 날짜와 담당자를 밖에 적으므로 지금은 숨긴다(2026-12-30 사용자 결정) */
+  var PLAN_IN_MORE = false;
   function reelRow(r, today, g) {
     var gid = g.id;
     var had = trail(r);
@@ -2382,24 +2385,28 @@
     var log = reelEvents(r, today).filter(function (x) { return !x.plan; }).map(function (x) {
       return '<li><time>' + dayText(x.d) + '</time><span><b>' + esc(x.say) + '</b>' + (x.t ? ' ' + x.t : '') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span></li>';
     }).join('');
-    var more = true;
+    var links = (notionLink(url, '노션') + folderLink(r).replace('드라이브 폴더', '드라이브').replace('드라이브 대표님 폴더', '드라이브')).replace(/ ↗/g, '');
+    links = links && '<div class="reel-links">' + links + '</div>';
+    var more = !!(PLAN_IN_MORE || log || (LINK_AT === 'more' && links));
+    var now = steps[STAGE_STEP[r.stage]];
+    // 상태 옆에는 지금 단계를 맡은 사람을 적고, 누르면 그 단계의 담당자를 정한다. 편집 단계는 편집자를 먼저 적는다
+    var person = !now ? '' : (now.step === 'edit' && now.editor) || (now.assignee && now.assignee !== '미배정' ? now.assignee : '');
+    var whoNow = !now || r.fin || isDone(now) ? '' : '<span><button type="button" class="who-now"' + whoAttr([r], now.step) +
+      ' aria-label="' + esc(no + ' ' + STEP_SHORT[now.step] + ' 담당 ' + (person || '미배정') + ', 바꾸기') + '">' + esc(person || '미배정') + '</button></span>';
     var on = more && !!reelOpen[r.id];
     var toggle = ' data-reel-state="' + esc(r.id) + '" aria-expanded="' + on + '"';
     // 가장 급한 날짜는 크게, 그 뒤의 날짜는 아래에 작게 모두 적는다. 누르면 등록하거나 바꾼다
     var rest = r.fin ? '' : left.filter(function (k) { return k !== lead && steps[k]; }).map(dateItem).join('');
-    var links = (notionLink(url, '노션') + folderLink(r).replace('드라이브 폴더', '드라이브').replace('드라이브 대표님 폴더', '드라이브')).replace(/ ↗/g, '');
-    links = links && '<div class="reel-links">' + links + '</div>';
     // 상태는 지금 단계 하나만 적는다
-    var now = steps[STAGE_STEP[r.stage]];
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       tile + '<div class="reel-body">' +
       '<div class="reel-top"><b>' + (r.no ? '<span>릴스' + pad2(r.no) + '</span> ' : '') + esc(r.topic || '주제 미정') + '</b>' + (LINK_AT === 'title' ? links : '') + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
-      '<div class="reel-sub">' + stateTag(r, now, no) + had.past + (r.fin && big ? '<span>업로드 ' + dayText(big) + '</span>' : '') + '</div>' + when +
+      '<div class="reel-sub">' + stateTag(r, now, no) + whoNow + (r.fin && big ? '<span>업로드 ' + dayText(big) + '</span>' : '') + '</div>' + when +
       had.fresh + fixWait(r, today) + rows.map(function (row) {
         return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
       }).join('') +
       (rest ? '<p class="reel-rest">' + rest + '</p>' : '') +
-      (on ? '<div class="reel-more">' + '<ul class="plan">' + plan + '</ul>' + (log ? '<h4>지난 일과</h4>' : '') + (log ? '<ul class="tl">' + log + '</ul>' : '') + (LINK_AT === 'more' ? links : '') + '</div>' : '') +
+      (on ? '<div class="reel-more">' + (PLAN_IN_MORE ? '<ul class="plan">' + plan + '</ul>' : '') + (log ? '<h4>지난 일과</h4>' : '') + (log ? '<ul class="tl">' + log + '</ul>' : '') + (LINK_AT === 'more' ? links : '') + '</div>' : '') +
     '</div></li>';
   }
 
