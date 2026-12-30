@@ -830,6 +830,12 @@
   .trail a { text-decoration: none; }
   .reel-wait { margin-top: 4px; font-size: 13px; line-height: 20px; }
   .reel-more { margin-top: 10px; padding: 0; border: 0; }
+  .reel-rest { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; font-size: 13px; line-height: 20px; color: var(--muted); }
+  .reel-rest .dt { margin: 0; padding: 3px 0; font: inherit; font-weight: 500; color: #4e5968; }
+  .reel-rest .dt.none { color: var(--accent-ink); }
+  .reel-top .reel-links { flex: none; margin: 0 2px 0 auto; line-height: 24px; }
+  .reel-top .reel-links a { font-size: 12px; }
+  .reel-more .reel-links { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e8eb; }
   .reel-more .plan { list-style: none; margin: 14px 0 0; padding: 6px 0 0; border-top: 1px solid #e5e8eb; }
   .reel-more .plan li { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 38px; font-size: 14px; color: #333d4b; }
   .reel-more .plan b { font-size: 13px; font-weight: 400; color: var(--muted); }
@@ -2313,6 +2319,8 @@
     if (r.closed || !(now || r.steps.upload)) return '<span class="' + cls + '">' + esc(say) + '</span>';
     return '<button type="button" class="' + cls + '" data-st="' + esc(r.id) + '"' + (busy ? ' disabled' : '') + ' aria-haspopup="dialog" aria-label="' + esc(no + ' ' + say + ', 상태 바꾸기') + '">' + esc(say) + '<i aria-hidden="true"></i></button>';
   }
+  /* 노션·드라이브 링크 자리: 'more' 자세히 맨 아래, 'title' 제목 오른쪽 */
+  var LINK_AT = 'more';
   function reelRow(r, today, gid) {
     var had = trail(r);
     var rows = r.fin ? [] : (r.acts || []).map(function (x) { return dress({ name: x.name, missing: x.missing, later: x.later, g: x.g, items: [x], due: x.due }, today); }).sort(rowOrder);
@@ -2342,14 +2350,14 @@
     var tile = '<button type="button" class="day' + (r.fin ? ' done' : !big ? ' none' : n > 0 ? '' : ' late') + '" data-tl="' + esc(r.id) + '" aria-label="' + esc(no + ' 전체 일정 보기' + (big ? ', ' + dayText(big) : '')) + '">' + (mark || (r.fin ? '✓' : '+')) + '</button>';
     var when = r.fin || !lead || !(steps[lead] || r[lead].d) ? '' : '<p class="reel-when">' + dateItem(lead) +
       (r[lead].d ? '<em' + (n > 0 ? '' : ' class="bad"') + '>' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>' : '') + '</p>';
-    // '자세히'에는 정해야 할 것을 단계마다 한 줄로 모두 적는다: 날짜(편집은 편집자)와 담당자. 끝난 단계는 기록으로만 남긴다
+    // '자세히'에는 단계마다 날짜(편집은 편집자)와 담당자를 한 줄로 적는다. 날짜는 밖에서 고치므로 글자로만 두고, 담당자와 편집자는 눌러 바꾼다. 끝난 단계는 기록으로만 남긴다
     var plan = STEPS.map(function (st) {
       var k = st.key;
       var t = steps[k];
       if (!t) return '<li><b>' + st.short + '</b><i>노션에 행이 없어요</i></li>';
       var done = isDone(t) || r.fin;
       var what = k === 'edit' ? (t.editor ? esc(t.editor) : done ? '편집자 기록 없음' : '<button type="button" class="dt none"' + whoAttr([r], 'edit') + ' aria-label="' + esc(no + ' 편집자 정하기') + '">편집자 정하기 +</button>') :
-        done ? (r[k].d ? dayText(r[k].d) + (r[k].t ? ' ' + r[k].t : '') : '날짜 없음') : dateCell(k, r[k], DATE_NAME[k]);
+        done ? (r[k].d ? dayText(r[k].d) + (r[k].t ? ' ' + r[k].t : '') : '날짜 없음') : r[k].d ? dayText(r[k].d) + (r[k].t ? ' ' + r[k].t : '') : '<i>미정</i>';
       if (k === 'edit' && t.editor && !done) what = '<button type="button" class="dt"' + whoAttr([r], 'edit') + ' aria-label="' + esc(no + ' 편집자 ' + t.editor + ', 바꾸기') + '">' + what + '</button>';
       var none = !t.assignee || t.assignee === '미배정';
       var whom = done ? (none ? '담당자 기록 없음' : esc(t.assignee)) : '<button type="button" class="dt' + (none ? ' none' : '') + '"' + whoAttr([r], k) +
@@ -2362,17 +2370,21 @@
     var more = true;
     var on = more && !!reelOpen[r.id];
     var toggle = ' data-reel-state="' + esc(r.id) + '" aria-expanded="' + on + '"';
+    // 가장 급한 날짜는 크게, 그 뒤의 날짜는 아래에 작게 모두 적는다. 누르면 등록하거나 바꾼다
+    var rest = r.fin ? '' : left.filter(function (k) { return k !== lead && steps[k]; }).map(dateItem).join('');
+    var links = (notionLink(url, '노션') + folderLink(r).replace('드라이브 폴더', '드라이브').replace('드라이브 대표님 폴더', '드라이브')).replace(/ ↗/g, '');
+    links = links && '<div class="reel-links">' + links + '</div>';
     // 상태는 지금 단계 하나만 적는다
     var now = steps[STAGE_STEP[r.stage]];
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       tile + '<div class="reel-body">' +
-      '<div class="reel-top"><b>' + (r.no ? '<span>릴스' + pad2(r.no) + '</span> ' : '') + esc(r.topic || '주제 미정') + '</b>' + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
+      '<div class="reel-top"><b>' + (r.no ? '<span>릴스' + pad2(r.no) + '</span> ' : '') + esc(r.topic || '주제 미정') + '</b>' + (LINK_AT === 'title' ? links : '') + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
       '<div class="reel-sub">' + stateTag(r, now, no) + had.past + (r.fin && big ? '<span>업로드 ' + dayText(big) + '</span>' : '') + '</div>' + when +
       had.fresh + fixWait(r, today) + rows.map(function (row) {
         return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
       }).join('') +
-      '<div class="reel-links">' + (notionLink(url, '노션') + folderLink(r).replace('드라이브 폴더', '드라이브').replace('드라이브 대표님 폴더', '드라이브')).replace(/ ↗/g, '') + '</div>' +
-      (on ? '<div class="reel-more">' + '<ul class="plan">' + plan + '</ul>' + (log ? '<h4>지난 일과</h4>' : '') + (log ? '<ul class="tl">' + log + '</ul>' : '') + '</div>' : '') +
+      (rest ? '<p class="reel-rest">' + rest + '</p>' : '') +
+      (on ? '<div class="reel-more">' + '<ul class="plan">' + plan + '</ul>' + (log ? '<h4>지난 일과</h4>' : '') + (log ? '<ul class="tl">' + log + '</ul>' : '') + (LINK_AT === 'more' ? links : '') + '</div>' : '') +
     '</div></li>';
   }
 
