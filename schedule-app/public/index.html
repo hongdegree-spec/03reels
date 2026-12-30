@@ -763,7 +763,8 @@
   .cy-bars .full u { background: var(--green-solid); }
   .cy-tools { gap: 8px; margin-top: 14px; }
   .reel-do { display: block; margin-top: 18px; }
-  .trail.new + .reel-do, .reel-wait + .reel-do { margin-top: 2px; }
+  .reel .reel-do { margin-top: 4px; }
+  .reel .reel-do .ur-say { margin-bottom: 12px; font-weight: 500; color: #4e5968; }
   .cy > .reel-do { margin-top: 18px; }
   .reel-do small { display: block; font-size: 13px; line-height: 20px; color: var(--muted); }
   .reel-do .ur-say { display: block; margin: 0 0 8px; font-size: 15px; font-weight: 600; line-height: 22px; color: #333d4b; }
@@ -773,17 +774,22 @@
 
   /* 릴스 1편 */
   .reels { gap: 0; margin-top: 16px; }
-  /* 묶음: 제목·날짜 / 상태·링크는 좁게, 질문·버튼은 넓게 띄운다 */
-  .reel { display: flex; gap: 14px; padding: 20px 0; border-top: 1px solid #e5e8eb; border-radius: 0; background: none; }
+  /* 묶음: 제목·상태 / 날짜·질문·버튼 / 링크. 묶음 안은 좁게, 사이는 넓게 띄운다 */
+  .reel { display: flex; gap: 10px; padding: 24px 0; border-top: 1px solid #e5e8eb; border-radius: 0; background: none; }
   .reel:last-child { padding-bottom: 0; }
-  .reel .pl.no { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; background: var(--surface-2); font-size: 14px; font-weight: 700; color: var(--text-2); }
+  .day { flex: none; width: 36px; height: 28px; padding: 0; border: 0; background: none; font: inherit; font-size: 24px; font-weight: 700; line-height: 26px; letter-spacing: -0.02em; text-align: left; font-variant-numeric: tabular-nums; color: #333d4b; }
+  button.day { cursor: pointer; }
+  .day.late { color: var(--red); }
+  .day.done { color: var(--green); }
+  .day.none { color: var(--muted); font-weight: 500; }
   .reel-body { flex: 1; min-width: 0; }
   .reel-top { align-items: flex-start; gap: 8px; }
   .reel-top b { font-size: 16px; font-weight: 600; line-height: 24px; color: #333d4b; }
+  .reel-top b span { letter-spacing: -0.02em; }
   .more { flex: none; width: 32px; height: 32px; margin: -3px -8px 0 0; padding: 0; display: grid; place-items: center; }
   .more i { width: 8px; height: 8px; border: solid #8b95a1; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); }
   .more[aria-expanded="true"] i { transform: rotate(-135deg) translate(-2px, -2px); }
-  .reel-sub { display: flex; flex-wrap: wrap; align-items: center; margin-top: 2px; font-size: 13px; line-height: 20px; color: var(--muted); }
+  .reel-sub { display: flex; flex-wrap: wrap; align-items: center; margin-top: -3px; font-size: 13px; line-height: 20px; color: var(--muted); }
   .reel-state { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text-2); }
   button.reel-state { min-height: 28px; cursor: pointer; }
   .reel-state i { display: inline-block; width: 5px; height: 5px; margin: 0 3px 0 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
@@ -802,16 +808,17 @@
   #st-form .sc-mode { display: flex; }
   #st-form .sc-mode button { flex: 1; }
   .reel-state.s-done { color: var(--green); }
-  .reel-when { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; margin: 3px 0 0; font-size: 15px; font-weight: 600; line-height: 22px; color: #333d4b; }
+  .reel-when { display: flex; align-items: baseline; justify-content: space-between; gap: 0 8px; margin: 12px 0 0; font-size: 17px; font-weight: 700; line-height: 25px; color: #191f28; }
   .reel-when .dt { margin: 0; padding: 0; font: inherit; color: inherit; }
-  .reel-when em { font-style: normal; color: var(--muted); }
+  .reel-when em { flex: none; font-style: normal; font-size: 15px; font-weight: 600; color: var(--muted); }
   .reel-when em.bad { color: var(--red); }
-  .reel-links { gap: 0; margin-top: -3px; color: var(--muted); }
+  .reel-links { gap: 0; margin-top: 10px; color: var(--muted); }
+  .reel.fin .reel-links { margin-top: -3px; }
   .reel-links .notion-link, .reel-links .tl-open { padding: 3px 0; font-size: 13px; font-weight: 400; color: var(--muted); text-decoration: none; }
   .reel-links a { color: var(--muted); font-size: 13px; text-decoration: none; }
-  .trail { margin-top: 16px; font-size: 13px; line-height: 20px; }
+  .trail { margin-top: 4px; font-size: 13px; line-height: 20px; }
   .trail a { text-decoration: none; }
-  .reel-wait { margin-top: 16px; font-size: 13px; line-height: 20px; }
+  .reel-wait { margin-top: 4px; font-size: 13px; line-height: 20px; }
   .reel-more { margin-top: 10px; padding: 0; border: 0; }
   .reel-more .reel-meta { gap: 4px 14px; margin-top: 10px; font-size: 13px; }
   .status-btn { justify-content: center; height: 38px; border: 0; border-radius: 10px; font-size: 13px; font-weight: 600; }
@@ -2316,6 +2323,11 @@
     function dateItem(k) { return '<span>' + (noDate(k) ? '' : STEP_SHORT[k] + ' ') + dateCell(k, r[k], DATE_NAME[k]) + '</span>'; }
     // 다음 날짜는 할 일 질문과 같은 크기로 제목 바로 아래에 적는다. 오늘이거나 지났으면 빨간색
     var n = lead && r[lead].d ? dayDiff(today, r[lead].d) : 1;
+    // 왼쪽에는 다음 날짜의 일자만 크게 적는다. 끝난 릴스는 올린 날을 초록색으로 적는다
+    var big = r.fin ? r.upload.d : lead && r[lead].d;
+    var mark = big ? String(Number(big.slice(8, 10))) : '';
+    var tile = r.fin || !lead || !steps[lead] ? '<span class="day' + (r.fin ? ' done' : '') + '" aria-hidden="true">' + mark + '</span>' :
+      '<button type="button" class="day' + (!big ? ' none' : n > 0 ? '' : ' late') + '" data-sched="' + esc(gid) + '" data-sched-step="' + lead + '" data-sched-reel="' + esc(r.id) + '" aria-label="' + esc(no + ' ' + DATE_NAME[lead] + (big ? ' ' + dayText(big) + ' 변경' : ' 등록')) + '">' + (mark || '+') + '</button>';
     var when = r.fin || !lead || !(steps[lead] || r[lead].d) ? '' : '<p class="reel-when">' + dateItem(lead) +
       (r[lead].d ? '<em' + (n > 0 ? '' : ' class="bad"') + '>' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>' : '') + '</p>';
     var dates = left.filter(function (k) { return k !== lead && noDate(k); }).map(dateItem).join('') + (!had.past && steps.edit && !isDone(steps.edit) && steps.edit.editor ? '<span>편집자 <i>' + esc(steps.edit.editor) + '</i></span>' : '');
@@ -2336,13 +2348,13 @@
     var toggle = ' data-reel-state="' + esc(r.id) + '" aria-expanded="' + on + '"';
     // 상태는 지금 단계 하나만 적는다. '자세히'에는 편집자와 담당자, 날짜순 일과를 둔다
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
-      '<span class="pl per no"><span class="sr">릴스 </span>' + (r.no ? pad2(r.no) : '–') + '</span><div class="reel-body">' +
-      '<div class="reel-top"><b>' + esc(r.topic || '주제 미정') + '</b>' + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
-      when + '<div class="reel-sub">' + stateTag(r, now, no) + had.past + '</div>' +
-      '<div class="reel-links">' + (notionLink(url, '노션') + folderLink(r).replace('드라이브 폴더', '드라이브').replace('드라이브 대표님 폴더', '드라이브')).replace(/ ↗/g, '') + '<button type="button" class="tl-open" data-tl="' + esc(r.id) + '" aria-label="' + esc(no) + ' 전체 일정 보기">일정 보기</button></div>' +
+      tile + '<div class="reel-body">' +
+      '<div class="reel-top"><b>' + (r.no ? '<span>릴스' + pad2(r.no) + '</span> ' : '') + esc(r.topic || '주제 미정') + '</b>' + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
+      '<div class="reel-sub">' + stateTag(r, now, no) + had.past + (r.fin && big ? '<span>업로드 ' + dayText(big) + '</span>' : '') + '</div>' + when +
       had.fresh + fixWait(r, today) + rows.map(function (row) {
         return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
       }).join('') +
+      '<div class="reel-links">' + (notionLink(url, '노션') + folderLink(r).replace('드라이브 폴더', '드라이브').replace('드라이브 대표님 폴더', '드라이브')).replace(/ ↗/g, '') + '<button type="button" class="tl-open" data-tl="' + esc(r.id) + '" aria-label="' + esc(no) + ' 전체 일정 보기">일정 보기</button></div>' +
       (on ? '<div class="reel-more">' + (dates ? '<p class="reel-meta">' + dates + '</p>' : '') + (log ? '<ul class="tl">' + log + '</ul>' : '') + '</div>' : '') +
     '</div></li>';
   }
