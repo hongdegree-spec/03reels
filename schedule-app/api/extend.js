@@ -10,6 +10,10 @@
  * - do=skip     : 연장하지 않기로 한 기록을 남겨 알림을 끈다
  * - do=settle·insight : 그 회차의 정산·인사이트를 끝냈다는 기록을 남겨 알림을 끈다
  * - do=unpaid   : 정산을 받기 전에 시작한 회차라는 기록(대기)을 남긴다. settle이 이 행을 완료로 바꾼다
+ * - do=bill     : 회차의 정산 여부(paid)와 금액(amount)을 저장한다
+ * - do=price    : 대표님의 회차당 정산 금액을 저장한다
+ * - do=stop·resume : 회차를 중지하거나 다시 시작한다. 릴스는 그대로 두고 앞으로의 캘린더 일정만 취소하거나 되살린다
+ * - do=remove   : 회차를 지운다. keep이면 릴스는 남겨 다음 회차에 쓸 수 있게 하고, 아니면 노션 휴지통으로 옮긴다
  * - do=notshoot : 직접 적은 캘린더 일정이 릴스 촬영이 아니라는 기록을 남겨 다시 묻지 않는다
  * 일정 생성 키: round:{대표님 행 ID}:{회차 시작일}:{순서}:{parent|단계}
  */
@@ -39,7 +43,7 @@ async function loadClient(id) {
   if (!/^[0-9a-f]{32}$/.test(bare(id))) throw bad('대표님 정보를 찾지 못했어요.');
   const page = await N.getPage(id);
   if (!page || page.archived || page.in_trash || !N.hasMarker(page, P.clientSummary)) throw bad('이 앱에서 관리하는 대표님이 아니에요.', 403);
-  return { id: page.id, name: D.bareName(N.pageTitle(page)), folderUrl: N.folderUrl(page.properties[P.clientFolder]) };
+  return { id: page.id, name: D.bareName(N.pageTitle(page)), folderUrl: N.folderUrl(page.properties[P.clientFolder]), price: N.priceOf(page) };
 }
 function prefixOf(client, start) { return 'round:' + bare(client.id) + ':' + start + ':'; }
 async function roundRows(prefix) {
@@ -357,34 +361,158 @@ async function makeFolders(client, body) {
   return { folders: out };
 }
 
-/* 끝난 일 1건을 완료 행으로 남겨 알림을 끈다: 연장 안 함 · 정산 완료 · 인사이트 정리 */
+/* 회차마다 1행만 두는 기록. 답한 알림을 끄거나(완료), 정산·중지처럼 아직 남은 일을 적어 둔다(대기) */
 const RECORDS = {
   skip: { key: 'extend', name: '연장 안 함', date: '다음 결제일', rule: '연장안함' },
-  settle: { key: 'settle', name: '정산 완료', date: '회차 시작일', rule: '정산완료' },
+  settle: { key: 'settle', name: '정산 완료', date: '회차 시작일', rule: '정산완료', over: true },
   unpaid: { key: 'settle', name: '정산 확인', date: '회차 시작일', rule: '정산확인', status: '대기' },
   insight: { key: 'insight', name: '인사이트 정리 완료', date: '회차 시작일', rule: '인사이트정리' },
+  stop: { key: 'stop', name: '회차 중지', date: '회차 시작일', rule: '회차중지', status: '대기', over: true },
+  resume: { key: 'stop', name: '회차 중지 해제', date: '회차 시작일', rule: '회차중지해제', over: true },
 };
-async function record(client, body) {
-  const start = day(body.start, '시작일');
-  const x = RECORDS[body.do];
+/* over: 이미 있는 기록도 새 답으로 바꾼다. amount: undefined면 적힌 금액을 그대로 둔다 */
+async function keep(client, start, x, amount, over) {
   const key = x.key + ':' + bare(client.id) + ':' + start;
-  const title = N.titleProp(x.name + ' (' + x.date + ' ' + Number(start.slice(5, 7)) + '/' + Number(start.slice(8)) + ')');
-  const props = {};
   const had = await roundRows(key);
-  if (had.length) {
-    if (body.do !== 'settle') return {};
-    props[P.taskTitle] = title;
-    props[P.taskStatus] = N.selectProp('완료');
-    for (const p of had) await N.updatePage(p.id, props);
-    return {};
-  }
-  props[P.taskTitle] = title;
-  props[P.taskClientLink] = N.relationProp([client.id]);
+  if (had.length && !x.over && !over) return;
+  const props = {};
+  props[P.taskTitle] = N.titleProp(x.name + ' (' + x.date + ' ' + Number(start.slice(5, 7)) + '/' + Number(start.slice(8)) + ')');
   props[P.taskStatus] = N.selectProp(x.status || '완료');
+  function rule(old) {
+    let n = amount;
+    if (x.key !== 'settle') n = null;
+    else if (n === undefined) { n = had.length ? N.amountOf(old) : null; if (n === null) n = client.price; }
+    return N.richText(N.MARKER + ' 규칙=' + x.rule + (n === null ? '' : ' · 금액=' + n));
+  }
+  if (had.length) {
+    for (const p of had) {
+      props[P.taskRule] = rule(N.plainRichText(p.properties[P.taskRule]));
+      await N.updatePage(p.id, props);
+    }
+    return;
+  }
+  props[P.taskRule] = rule('');
+  props[P.taskClientLink] = N.relationProp([client.id]);
   props[P.taskGenKey] = N.richText(key);
-  props[P.taskRule] = N.richText(N.MARKER + ' 규칙=' + x.rule);
   await N.createPage('task', props);
+}
+async function record(client, body) {
+  await keep(client, day(body.start, '시작일'), RECORDS[body.do]);
   return {};
+}
+
+function money(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > 1000000000) throw bad('금액은 숫자만 적어 주세요.');
+  return n;
+}
+async function bill(client, body) {
+  if (typeof body.paid !== 'boolean') throw bad('정산을 받았는지 골라 주세요.');
+  await keep(client, day(body.start, '시작일'), body.paid ? RECORDS.settle : RECORDS.unpaid, money(body.amount), true);
+  return {};
+}
+async function price(client, body) {
+  const patch = {};
+  patch[P.clientPrice] = N.numberProp(money(body.amount));
+  await N.updatePage(client.id, patch);
+  return {};
+}
+
+/* 이 회차의 앞으로 남은 캘린더 일정을 취소로 바꾼다. 이미 지났거나 끝난 일정은 기록이라 그대로 둔다 */
+async function cancelEvents(client, start) {
+  const cfg = D.driveConfig();
+  if (!cfg || !C.REEL_STEPS.some(C.calendarId)) return;
+  const prefix = prefixOf(client, start);
+  const g = Y.roundsOf(await N.buildState()).filter(function (x) { return x.prefix === prefix; })[0];
+  if (!g || !g.linked) return;
+  const token = await D.accessToken(cfg, C.SCOPE);
+  await Y.pullRound(token, prefix, client.name, g.reels);
+  const today = N.todayKst();
+  const out = await C.syncEvents(token, prefix, C.planOf(prefix, client.name, g.reels).filter(function (x) { return x.done || x.date < today; }));
+  if (out.errors.length) throw bad('캘린더 일정을 취소하지 못했어요. ' + out.errors.join(' '), 502);
+}
+async function stop(client, body) {
+  const start = day(body.start, '시작일');
+  // 일정부터 취소한다. 중지 기록이 먼저 남으면 실패했을 때 일정만 살아 있는 채로 숨는다
+  await cancelEvents(client, start);
+  await keep(client, start, RECORDS.stop);
+  return {};
+}
+async function resume(client, body) {
+  const start = day(body.start, '시작일');
+  await keep(client, start, RECORDS.resume);
+  const prefix = prefixOf(client, start);
+  const g = Y.roundsOf(await N.buildState()).filter(function (x) { return x.prefix === prefix; })[0];
+  if (g && g.linked && D.driveConfig()) {
+    try { await makeEvents(client, { start: start, count: 1 }); } catch (e) { return { warn: '회차는 다시 시작했어요. ' + e.message }; }
+  }
+  return {};
+}
+
+function bareRule(text) {
+  return text.split(N.MARKER).join('').replace(/ · 캘린더=등록/g, '').replace(/규칙=연장등록/g, '').trim();
+}
+async function remove(client, body) {
+  const start = day(body.start, '시작일');
+  const errors = [];
+  let tops = [];
+  let kids = [];
+  if (body.app) {
+    const month = String(body.app);
+    if (!/^\d{4}-\d{2}$/.test(month)) throw bad('회차를 다시 골라 주세요.');
+    kids = (await N.queryPages('task', { and: [{ property: P.taskGenKey, rich_text: { starts_with: 'cycle:' } }, { property: P.taskClientLink, relation: { contains: client.id } }] })).filter(function (p) {
+      const m = /^cycle:.+:(\d{4}-\d{2}):\d+:[^:]+$/.exec(keyOf(p));
+      return m && m[1] === month && N.hasMarker(p, P.taskRule);
+    });
+  } else {
+    tops = (await loadTops(client, start)).all.filter(function (p) {
+      return startOf(p) === start && N.hasMarker(p, P.taskRule) && N.relationIds(p.properties[P.taskClientLink]).some(function (id) { return bare(id) === bare(client.id); });
+    });
+    const by = await kidsOf(tops.map(function (p) { return p.id; }));
+    tops.forEach(function (p) { kids = kids.concat(by[bare(p.id)] || []); });
+  }
+  const records = [];
+  for (const k of ['settle', 'stop', 'insight']) records.push.apply(records, await roundRows(k + ':' + bare(client.id) + ':' + start));
+  if (!tops.length && !kids.length && !records.length) throw bad('노션에서 이 회차를 찾지 못했어요. 새로고침해서 확인해 주세요.', 404);
+  const uploaded = tops.some(function (p) { return N.selectName(p.properties[P.taskStatus]) === '완료'; }) ||
+    kids.some(function (p) { const t = N.mapTaskPage(p); return t.step === 'upload' && t.status === '완료'; });
+  if (uploaded) throw bad('이미 업로드한 릴스가 있어 지울 수 없어요. 회차 중지를 써 주세요.', 409);
+
+  if (tops.length) await cancelEvents(client, start);
+  async function each(list, job) {
+    await N.runWithConcurrency(list, 3, async function (p) { try { await job(p); } catch (e) { errors.push(e.message); } });
+    if (errors.length) throw bad('일부만 지웠어요. 다시 누르면 남은 것만 이어서 지워요. (' + errors[0] + ')', 502);
+  }
+  function trash(p) { return N.archivePage(p.id); }
+  // 상위 릴스는 단계 다음에 처리한다. 중간에 멈춰도 다시 불러 이어서 할 수 있다
+  if (body.keep === true && !body.app) {
+    await each(kids, function (p) {
+      const patch = {};
+      patch[P.taskGenKey] = N.richText('');
+      patch[P.taskRule] = N.richText(bareRule(N.plainRichText(p.properties[P.taskRule])));
+      if (N.mapTaskPage(p).status !== '완료') patch[P.taskDue] = N.dateProp('');
+      return N.updatePage(p.id, patch);
+    });
+    await each(tops, function (p) {
+      const patch = {};
+      patch[P.taskGenKey] = N.richText('');
+      patch[P.taskRule] = N.richText(bareRule(N.plainRichText(p.properties[P.taskRule])));
+      patch[P.taskStatus] = N.selectProp('대기');
+      patch[P.taskDue] = N.dateProp('');
+      patch[P.taskRound] = { select: null };
+      patch[P.taskRoundOrder] = N.numberProp(null);
+      patch[P.taskRoundStart] = N.dateProp('');
+      patch[P.taskRoundEnd] = N.dateProp('');
+      patch[P.taskGoal] = N.numberProp(null);
+      return N.updatePage(p.id, patch);
+    });
+  } else {
+    await each(kids.filter(function (p) { return N.hasMarker(p, P.taskRule); }), trash);
+    await each(tops, trash);
+  }
+  await each(records, trash);
+  return { reels: tops.length };
 }
 
 async function notShoot(client, body) {
@@ -403,7 +531,7 @@ async function notShoot(client, body) {
   return {};
 }
 
-const JOBS = { spare: spare, reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, unpaid: record, insight: record, notshoot: notShoot };
+const JOBS = { spare: spare, reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, unpaid: record, insight: record, bill: bill, price: price, stop: stop, resume: resume, remove: remove, notshoot: notShoot };
 
 module.exports = async function handler(req, res) {
   if ((req.method || 'GET').toUpperCase() !== 'POST') {

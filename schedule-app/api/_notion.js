@@ -33,6 +33,7 @@ const P = {
   clientSummary: '진행 요약', // rich_text  ← [웹앱등록] 마커
   clientTaskLink: '업무 연결', // relation
   clientFolder: '드라이브 폴더', // url (읽기 전용)
+  clientPrice: '결제금액', // number (회차 1개의 정산 금액)
   // 업무DB
   taskTitle: '작업명', // title
   taskClientLink: '클라이언트 연결', // relation
@@ -746,6 +747,17 @@ async function archivePage(pageId) {
 /* 상태(State) 변환                                                      */
 /* ------------------------------------------------------------------ */
 
+/* 회차 1개의 정산 금액. 적혀 있지 않으면 null */
+function priceOf(p) {
+  const x = p.properties && p.properties[P.clientPrice];
+  return x && typeof x.number === 'number' ? x.number : null;
+}
+/* 정산 기록 행에 적어 둔 금액. 금액을 바꿔도 지난 회차의 기록은 그대로다 */
+function amountOf(ruleText) {
+  const m = /금액=(\d+)/.exec(ruleText);
+  return m ? Number(m[1]) : null;
+}
+
 function mapClientPage(p) {
   const props = p.properties || {};
   const summaryText = plainRichText(props[P.clientSummary]);
@@ -759,6 +771,7 @@ function mapClientPage(p) {
     script_date: dateStart(props[P.clientScriptDate]),
     shoot_date: dateStart(props[P.clientShootDate]),
     contract_start: dateStart(props[P.clientContractStart]),
+    price: priceOf(p),
     period: plainRichText(props[P.clientPeriod]),
     check_status: selectName(props[P.clientCheckStatus]),
     summary: summaryText,
@@ -824,6 +837,7 @@ function mapTaskPage(p, nameById) {
     edit_seen: seenEdit(ruleText),
     feedback_at: feedbackAt(ruleText),
     history: historyOf(ruleText),
+    amount: genKey.indexOf('settle:') === 0 ? amountOf(ruleText) : null,
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
   };
@@ -1015,6 +1029,8 @@ module.exports = {
   createPage: createPage,
   getPage: getPage,
   updatePage: updatePage,
+  priceOf: priceOf,
+  amountOf: amountOf,
   archivePage: archivePage,
   mapClientPage: mapClientPage,
   mapTaskPage: mapTaskPage,

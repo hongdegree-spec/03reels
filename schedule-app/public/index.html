@@ -422,19 +422,6 @@
   .client-meta { font-size: 12px; color: var(--text-2); margin-top: 3px; line-height: 1.5; }
   .client-period { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
   .client-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
-  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .pcell {
-    background: var(--surface-2); border: 1px solid transparent; border-radius: 12px;
-    padding: 10px 8px; text-align: center; min-width: 0;
-  }
-  .pcell .pk { font-size: 11px; color: var(--muted); font-weight: 600; }
-  .pcell .pv { font-size: 14px; font-weight: 700; margin-top: 2px; letter-spacing: -0.01em; }
-  .pcell .pd {
-    font-size: 10.5px; color: var(--muted); margin-top: 2px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .pcell.all-done { background: var(--green-bg); }
-  .pcell.all-done .pk, .pcell.all-done .pd, .pcell.all-done .pv { color: var(--green); }
 
   /* ── 모달 / 시트 ─────────────────────── */
   .backdrop {
@@ -638,8 +625,6 @@
     .brand h1 { font-size: 15.5px; }
     .client-head { flex-direction: column; }
     .client-actions { width: 100%; justify-content: flex-start; }
-    .pcell { padding: 9px 4px; }
-    .pcell .pv { font-size: 13px; }
   }
   @media (max-width: 620px) {
     .ur { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 16px; }
@@ -717,10 +702,12 @@
   .act.ok, .act.ok:hover { background: var(--green-bg); color: var(--green); }
   .act.blue, .act.blue:hover { background: var(--accent-bg); color: var(--accent-ink); }
   .act.bad, .act.bad:hover { background: var(--red-bg); color: var(--red); }
-  .reel-do .act { width: 100%; height: 48px; border-radius: 14px; font-size: 16px; }
-  .reel-do .act.ok, .reel-do .act.ok:hover { background: var(--green-solid); color: #fff; }
-  .reel-do .act.blue, .reel-do .act.blue:hover { background: var(--accent); color: #fff; }
-  .reel-do .act.bad, .reel-do .act.bad:hover { background: var(--red-solid); color: #fff; }
+  .act .left { margin-left: 8px; font-size: 14px; font-weight: 400; opacity: .88; }
+  .reel-do .act { width: 100%; }
+  .cy > .reel-do .act { height: 48px; border-radius: 14px; font-size: 16px; }
+  .cy > .reel-do .act.ok, .cy > .reel-do .act.ok:hover { background: var(--green-solid); color: #fff; }
+  .cy > .reel-do .act.blue, .cy > .reel-do .act.blue:hover { background: var(--accent); color: #fff; }
+  .cy > .reel-do .act.bad, .cy > .reel-do .act.bad:hover { background: var(--red-solid); color: #fff; }
 
   /* 긴급태스크 1줄 */
   .urs { gap: 0; }
@@ -728,10 +715,10 @@
   .ur > .ur-say { grid-column: 1; margin: 0; font-size: 17px; font-weight: 600; line-height: 25px; color: #333d4b; }
   .ur-who, .ur-tag { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0; font-size: 14px; line-height: 21px; color: var(--muted); }
   .ur-go { width: auto; font-size: 14px; font-weight: 400; line-height: 21px; letter-spacing: inherit; color: inherit; }
-  .ur .pl, .cy .pl, .ur .pl.per, .cy .pl.per { padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: 14px; font-weight: 500; line-height: 21px; color: var(--muted); }
-  .ur .pl.bad, .cy .pl.bad { color: var(--red); }
-  .ur .pl.ok, .cy .pl.ok { color: var(--green); }
-  .ur .pl.blue, .cy .pl.blue { color: var(--accent-ink); }
+  .ur .pl, .cy .pl, .ur .pl.per, .cy .pl.per, .mr .pl, .mr .pl.per, #mng-form .pl { padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: 14px; font-weight: 500; line-height: 21px; color: var(--muted); }
+  .ur .pl.bad, .cy .pl.bad, .mr .pl.bad, #mng-form .pl.bad { color: var(--red); }
+  .ur .pl.ok, .cy .pl.ok, .mr .pl.ok, #mng-form .pl.ok { color: var(--green); }
+  .ur .pl.blue, .cy .pl.blue, .mr .pl.blue, #mng-form .pl.blue { color: var(--accent-ink); }
   .ur-day { font-size: 14px; font-weight: 400; color: inherit; }
   .ur-who > :not(:last-child)::after, .ur-tag > :not(:last-child)::after, .cy-sub > :not(:last-child)::after, .reel-sub > :not(:last-child)::after, .reel-links > :not(:last-child)::after { content: '·'; display: inline-block; margin: 0 6px; color: #8b95a1; text-decoration: none; }
   .ur > .ur-act { display: contents; }
@@ -827,12 +814,31 @@
   /* 대표님 */
   .client-head { display: block; margin: 0; }
   .client-meta, .client-period { margin-top: 2px; font-size: 15px; line-height: 22px; color: var(--muted); }
-  .client-actions { justify-content: flex-start; gap: 8px; margin-top: 14px; }
-  .grid4 { gap: 6px; margin-top: 18px; }
-  .pcell, .pcell.all-done { padding: 14px 0 0; border: 0; border-top: 1px solid #e5e8eb; border-radius: 0; background: none; text-align: left; }
-  .pcell .pk { font-size: 14px; font-weight: 500; color: var(--muted); }
-  .pcell .pv { margin-top: 3px; font-size: 18px; }
-  .pcell .pd { margin-top: 3px; font-size: 13px; }
+  .client-actions { justify-content: flex-start; gap: 8px; margin-top: 18px; }
+  button.client-name { padding: 0; border: 0; background: none; color: var(--text); font-family: inherit; text-align: left; cursor: pointer; }
+  .client-meta { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: center; }
+  .client-meta .link-btn { min-height: 32px; padding: 0; font-size: 15px; }
+  .mrs { margin: 14px 0 0; padding: 0; list-style: none; }
+  .mr { display: flex; align-items: center; gap: 12px; padding: 16px 0; border-top: 1px solid #e5e8eb; }
+  .mr-main { flex: 1; min-width: 0; }
+  .mr-name { display: flex; align-items: baseline; gap: 8px; }
+  .mr-name b { font-size: 17px; line-height: 25px; }
+  .mr-loose { margin: 0; padding-top: 14px; border-top: 1px solid #e5e8eb; font-size: 14px; color: var(--muted); }
+  .mr-sum { margin: 6px 0 0; font-size: 26px; font-weight: 700; line-height: 36px; letter-spacing: -0.02em; }
+  .mr-sum small { margin-left: 8px; font-size: 14px; font-weight: 500; color: var(--muted); }
+  .client-card .reel-links { margin-top: 10px; }
+  .won { display: flex; flex: 1; align-items: center; gap: 8px; }
+  .won .field-input { flex: 1; min-width: 0; text-align: right; }
+  .mg-act { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+  .mg-act p { margin: 0; font-size: 15px; line-height: 22px; color: var(--text-2); }
+  .btn.red { color: var(--red); }
+  .mg-list { margin: 0; padding-left: 18px; font-size: 16px; line-height: 28px; }
+  .mg-pick { display: grid; gap: 8px; margin: 18px 0 14px; }
+  .mg-pick label { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border-radius: 14px; background: var(--surface-2); cursor: pointer; }
+  .mg-pick input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
+  .mg-pick b, .mg-pick small { display: block; }
+  .mg-pick small { margin-top: 2px; font-size: 14px; line-height: 21px; color: var(--muted); }
+  .ex-later { display: flex; flex-wrap: wrap; gap: 8px; }
 
   /* 창 */
   .backdrop { background: rgba(0, 12, 30, .4); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -1059,11 +1065,11 @@
 <!-- ═══════════ 아카이브 확인 모달 ═══════════ -->
 <div class="backdrop" id="confirm-modal" hidden>
   <div class="sheet confirm-sheet" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-    <h2 class="sheet-title" id="confirm-title">클라이언트를 아카이브할까요?</h2>
+    <h2 class="sheet-title" id="confirm-title">대표님을 삭제할까요?</h2>
     <p class="confirm-desc" id="confirm-desc"></p>
     <div class="sheet-actions">
       <button class="btn" id="btn-confirm-cancel" type="button">취소</button>
-      <button class="btn danger-solid" id="btn-confirm-ok" type="button">아카이브</button>
+      <button class="btn danger-solid" id="btn-confirm-ok" type="button">대표님 삭제</button>
     </div>
   </div>
 </div>
@@ -1091,6 +1097,11 @@
 <!-- ═══════════ 다음 회차 시작하기 ═══════════ -->
 <div class="backdrop" id="ext-modal" hidden>
   <form class="sheet sc" id="ext-form" role="dialog" aria-modal="true" aria-labelledby="ext-title" novalidate autocomplete="off"></form>
+</div>
+
+<!-- ═══════════ 회차·정산 관리 ═══════════ -->
+<div class="backdrop" id="mng-modal" hidden>
+  <form class="sheet sc" id="mng-form" role="dialog" aria-modal="true" aria-labelledby="mng-title" novalidate autocomplete="off"></form>
 </div>
 
 <!-- ═══════════ 노션 릴스 가져오기 ═══════════ -->
@@ -1134,6 +1145,7 @@
   var quickClientTouched = false;
   var submittingClient = false;
   var archiveTarget = null;
+  var mng = null; // 회차 관리 창
   var toastTimer = null;
   var reelOpen = {};       // 릴스 id → 단계별 상태 버튼을 펼쳤는지
   var roundOpen = {};      // 회차 id → 펼침 여부 (없으면 기본값)
@@ -1544,7 +1556,7 @@
       return isDone(s.script) || !isWaiting(s.shoot) ? '촬영' : '원고';
     }
     if (s.edit && s.edit.status === '검토 요청') return '피드백';
-    if (!isWaiting(s.edit) && (r.app || s.edit.editor)) return '편집 중';
+    if (!isWaiting(s.edit)) return '편집 중';
     return '넘기기';
   }
 
@@ -1607,7 +1619,7 @@
         }, t.client_id, t.client_name);
         return;
       }
-      if (/^(extend|settle|insight|event):/.test(t.gen_key || '')) return;
+      if (/^(extend|settle|insight|event|stop):/.test(t.gen_key || '')) return;
       others.push(t);
     });
     Object.keys(app).forEach(function (k) { finish(app[k], app[k].clientId, app[k].clientName); });
@@ -1774,10 +1786,15 @@
       if (g.kind === 'app') g.main = open;
       else if (g.kind === 'round') g.main = open && (!g.start || g.start <= today);
       else g.main = open && recent;
+      g.stop = !!g.client && !!g.start && state.tasks.some(function (t) { return t.gen_key === 'stop:' + bareId(g.client.id) + ':' + g.start && t.status !== '완료'; });
+      if (g.stop) g.main = false;
       return finishRound(g, today);
     }).sort(byUrgency);
+    // 중지한 회차는 할 일에서 빼고 대표님 탭에서만 보여 준다
+    var stopped = rounds.filter(function (g) { return g.stop; });
+    if (!all) rounds = rounds.filter(function (g) { return !g.stop; });
     var others = got.others.filter(function (t) { return !only || clientKey(t.client_name) === only; }).sort(compareDue);
-    return { today: today, rounds: rounds, others: others, hiddenEnded: hiddenEnded };
+    return { today: today, rounds: rounds, stopped: stopped, others: others, hiddenEnded: hiddenEnded };
   }
 
   /* ─────────────────────────────────────────────
@@ -2062,7 +2079,8 @@
   /* 할 일의 버튼. 보조 버튼은 그 단계의 날짜를 등록하거나 변경한다. low: 회차 카드 안 */
   function actButtons(row, low) {
     var who = row.title + ' ' + (row.kind === 'extend' || row.kind === 'cal' ? '' : reelNames(row.reels) + ' ');
-    var cls = 'class="btn ' + row.cls + (low ? ' small' : '') + ' act" aria-label="' + esc(who + row.btn) + '"';
+    var cls = 'class="btn ' + row.cls + (low ? ' small' : '') + ' act" aria-label="' + esc(who + row.btn + (row.remain ? ', ' + row.remain + '편 남음' : '')) + '"';
+    var btn = row.btn + (row.remain ? '<span class="left">' + row.remain + '편 남음</span>' : '');
     if (row.kind === 'cal') return '<div class="ur-act"><button type="button" ' + cls + ' data-cal="' + esc(row.ask.id) + '">' + row.btn + '</button></div>';
     if (row.kind === 'extend') return '<div class="ur-act"><button type="button" ' + cls + ' data-ext="' + row.view + '" data-ext-round="' + esc(row.g.id) + '">' + row.btn + '</button></div>';
     var reels = esc(row.reels.map(function (r) { return r.id; }).join('\n'));
@@ -2074,13 +2092,13 @@
         (ACTS[name].kind === 'date' && !row.missing ? '' : ' data-sched-step="' + step + '" data-sched-reels="' + reels + '"') + (row.missing ? ' data-missing="1"' : '') + '>' + text + '</button>';
     }
     if (row.kind === 'assign') {
-      main = '<button type="button" ' + cls + whoAttr(row.reels, row.act.step, true) + '>' + row.btn + '</button>';
+      main = '<button type="button" ' + cls + whoAttr(row.reels, row.act.step, true) + '>' + btn + '</button>';
     } else if (row.kind === 'open' && !row.act.list && one && actUrl(row, one)) {
       main = '<a ' + cls + ' data-out href="' + esc(safeUrl(actUrl(row, one))) + '" target="_blank" rel="noopener noreferrer">' + row.btn + ' ↗</a>';
     } else if (row.kind === 'check' && one) {
       var t = one.steps[row.act.step];
       main = '<button type="button" ' + cls + ' data-finish="' + esc(t.id) + '"' + (pendingIds[t.id] ? ' disabled' : '') + '>' + (pendingIds[t.id] ? '저장 중…' : row.btn) + '</button>';
-    } else main = open(row.name, row.act.step, cls, row.btn);
+    } else main = open(row.name, row.act.step, cls, btn);
     // 편집은 날짜가 따로 없어 업로드일을 고친다
     var k = row.act.step === 'edit' ? 'upload' : row.act.step;
     // 회차 카드에서는 할 일 버튼 하나만 둔다. 날짜는 '자세히'에서 고친다
@@ -2120,7 +2138,7 @@
       by[k].forEach(function (x) { x.together = true; });
       var due = by[k].map(function (x) { return x.due; }).filter(function (d) { return d.d; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; })[0] || { k: '', d: '' };
       var row = dress({ name: k, later: by[k].every(function (x) { return x.later; }), g: g, items: by[k], due: due }, today);
-      row.btn += ' ' + by[k].length + '편';
+      row.remain = by[k].length;
       return row;
     }).sort(rowOrder);
   }
@@ -2242,6 +2260,11 @@
     // 드라이브 폴더를 볼 수 있을 때만 '없다'고 말한다
     return '<p class="reel-wait">피드백하고 ' + n + '일 지났어요. ' + (r.drv && r.drv.folder ? '수정본이 아직 없어요.' : '수정본이 올라왔는지 확인해 주세요.') + '</p>';
   }
+  /* 지금 단계의 노션 상태 하나: '촬영 대기', '원고 검토 요청' */
+  function statusText(r) {
+    var now = r.steps[STAGE_STEP[r.stage]];
+    return r.fin ? '완료' : now ? STEP_SHORT[now.step] + ' ' + (now.status || '대기') : r.stage;
+  }
   function reelRow(r, today, gid) {
     var had = trail(r);
     var rows = r.fin ? [] : (r.acts || []).map(function (x) { return dress({ name: x.name, missing: x.missing, later: x.later, g: x.g, items: [x], due: x.due }, today); }).sort(rowOrder);
@@ -2278,7 +2301,7 @@
     var on = !!reelOpen[r.id];
     var toggle = ' data-reel-state="' + esc(r.id) + '" aria-expanded="' + on + '"';
     // 상태는 지금 단계 하나만 오른쪽 위에 적는다. 누르면 '자세히'가 펼쳐진다
-    var say = r.fin ? '완료' : now ? STEP_SHORT[now.step] + ' ' + (now.status || '대기') : r.stage;
+    var say = statusText(r);
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       '<span class="pl per no"><span class="sr">릴스 </span>' + (r.no ? pad2(r.no) : '–') + '</span><div class="reel-body">' +
       '<div class="reel-top"><b>' + esc(r.topic || '주제 미정') + '</b><button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button></div>' +
@@ -2422,76 +2445,176 @@
      렌더링 — TAB 2 대표님
      ───────────────────────────────────────────── */
   /* 진행 중 회차의 단계별 완료 편수. 진행 중인 회차가 없으면 전체로 센다 */
-  function computeClientSummary(cl, rounds) {
-    var own = rounds.filter(function (g) { return g.key === clientKey(cl.name); });
-    var now = own.filter(function (g) { return g.main; });
-    var reels = [];
-    (now.length ? now : own).forEach(function (g) { reels = reels.concat(g.reels); });
-    var out = {};
-    STEPS.forEach(function (st) {
-      var sub = reels.filter(function (r) { return r.steps[st.key]; });
-      var left = sub.filter(function (r) { return !r.fin && !isDone(r.steps[st.key]); });
-      var next = left.map(function (r) { return st.key === 'edit' ? splitDue(r.steps.edit.due).d : r[st.key].d; }).filter(Boolean).sort()[0];
-      out[st.key] = { done: sub.length - left.length, total: sub.length, next_due: next || '' };
-    });
-    return out;
-  }
 
+  function won(n) { return Number(n).toLocaleString('ko-KR') + '원'; }
+  function billOf(g) {
+    var key = 'settle:' + bareId(g.client.id) + ':' + g.start;
+    return state.tasks.filter(function (t) { return t.gen_key === key; })[0] || null;
+  }
+  /* 대표님 탭: 회차와 정산을 관리한다 */
   function renderClients() {
     var isEmpty = state.clients.length === 0;
     $('clients-empty').hidden = !isEmpty || !loadedOnce;
     var box = $('client-list');
     if (isEmpty) { box.innerHTML = ''; return; }
-
-    var clients = state.clients.slice().sort(function (a, b) {
-      return String(a.name).localeCompare(String(b.name), 'ko');
-    });
-
-    var rounds = buildRounds(true).rounds;
-    box.innerHTML = clients.map(function (cl) {
-      var s = computeClientSummary(cl, rounds);
-      var cells = STEPS.map(function (st) {
-        var cell = s[st.key] || { done: 0, total: 0, next_due: '' };
-        var allDone = cell.total > 0 && cell.done === cell.total;
-        var val = cell.total > 0 ? cell.done + '/' + cell.total + '편' : '—';
-        var sub = '일정 없음';
-        if (cell.total > 0) sub = allDone ? '모두 완료' : (cell.next_due ? '다음 ' + mdDate(cell.next_due) : '—');
-        return '<div class="pcell' + (allDone ? ' all-done' : '') + '">' +
-          '<div class="pk">' + esc(st.short) + '</div>' +
-          '<div class="pv">' + esc(val) + '</div>' +
-          '<div class="pd">' + esc(sub) + '</div>' +
-        '</div>';
+    var m = buildRounds(true);
+    var last = lastRounds(m);
+    var wait = [];
+    var cards = state.clients.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); }).map(function (cl) {
+      var own = m.rounds.filter(function (g) { return g.client && g.client.id === cl.id; });
+      var list = own.filter(function (g) { return g.start && (g.kind === 'round' || g.kind === 'app'); }).sort(function (a, b) { return a.start < b.start ? 1 : -1; });
+      var loose = own.filter(function (g) { return list.indexOf(g) < 0; }).reduce(function (n, g) { return n + g.reels.length; }, 0);
+      var next = last.filter(function (g) { return list.indexOf(g) >= 0; })[0];
+      var rows = list.map(function (g) {
+        var b = billOf(g);
+        if (b && !isDone(b)) wait.push(b);
+        var at = g.stop ? ['중지', 'bad'] : g.done ? ['완료', 'ok'] : g.start > m.today ? ['시작 전', ''] : ['진행 중', 'blue'];
+        var up = g.reels.filter(function (r) { return r.fin; }).length;
+        return '<li class="mr"><div class="mr-main"><div class="mr-name"><b>' + esc(g.label) + '</b><span class="pl ' + at[1] + '">' + at[0] + '</span></div>' +
+          '<div class="cy-sub"><span class="pl per">' + slashDate(g.start) + '~' + slashDate(g.end) + '</span><span class="pl">업로드 ' + up + '/' + g.reels.length + '편</span></div>' +
+          '<div class="cy-sub">' + (b ? '<span class="pl ' + (isDone(b) ? 'ok' : 'bad') + '">' + (isDone(b) ? '정산 완료' : '정산 전') + '</span>' + (b.amount === null || b.amount === undefined ? '' : '<span class="pl">' + won(b.amount) + '</span>') : '<span class="pl">정산 기록 없음</span>') + '</div></div>' +
+          '<button type="button" class="btn small" data-mng="' + esc(g.id) + '" aria-label="' + esc(g.title) + ' 관리">관리</button></li>';
       }).join('');
-
-      var metaParts = [];
-      if (cl.monthly_count) metaParts.push('월 ' + cl.monthly_count + '편');
-      if (cl.cadence_label) metaParts.push(cl.cadence_label);
-      if (cl.first_upload) metaParts.push('첫 업로드 ' + shortDate(cl.first_upload));
-      if (cl.shoot_date) metaParts.push('촬영 ' + shortDate(cl.shoot_date));
-      var periodHtml = cl.period ? '<div class="client-period">제작기간 ' + esc(cl.period) + '</div>' : '';
-      var notionHtml = cl.notion_url
-        ? '<a class="btn small ghost" href="' + esc(safeUrl(cl.notion_url)) + '" target="_blank" rel="noopener noreferrer">노션에서 열기 ↗</a>'
-        : '';
-      var folderHtml = cl.folder_url
-        ? '<a class="btn small ghost" href="' + esc(safeUrl(cl.folder_url)) + '" target="_blank" rel="noopener noreferrer">드라이브 폴더 ↗</a>'
-        : '';
-
-      return '<article class="client-card" data-client-card="' + esc(cl.name) + '" data-client-id="' + esc(cl.id) + '">' +
-        '<div class="client-head">' +
-          '<div>' +
-            '<div class="client-name">' + esc(cl.name) + '</div>' +
-            '<div class="client-meta">' + esc(metaParts.join(' · ') || '월 수량 미정') + '</div>' +
-            periodHtml +
-          '</div>' +
-          '<div class="client-actions">' +
-            notionHtml + folderHtml +
-            '<button type="button" class="btn small" data-link="' + esc(cl.id) + '">노션 릴스 가져오기</button>' +
-            '<button type="button" class="btn small danger" data-archive="' + esc(cl.id) + '" data-name="' + esc(cl.name) + '">아카이브(삭제)</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="grid4">' + cells + '</div>' +
+      var has = cl.price !== null && cl.price !== undefined;
+      return '<article class="client-card" data-client-id="' + esc(cl.id) + '">' +
+        '<div class="client-head"><button type="button" class="client-name" data-client-card="' + esc(cl.name) + '" aria-label="' + esc(clientShort(cl.name)) + ' 할 일 보기">' + esc(clientShort(cl.name)) + '</button>' +
+          '<div class="client-meta">' + (cl.monthly_count ? '<span>월 ' + cl.monthly_count + '편</span>' : '') + '<button type="button" class="link-btn" data-price="' + esc(cl.id) + '">' + (has ? '회차당 ' + won(cl.price) : '회차당 정산 금액 등록') + '</button></div></div>' +
+        (rows ? '<ul class="mrs">' + rows + '</ul>' : '<p class="pn-none">등록된 회차가 없어요.</p>') +
+        (loose ? '<p class="mr-loose">회차가 정해지지 않은 릴스 ' + loose + '편</p>' : '') +
+        '<div class="client-actions">' + (next ? '<button type="button" class="btn small" data-ext="ask" data-ext-round="' + esc(next.id) + '">다음 회차 시작하기</button>' : '') +
+          '<button type="button" class="btn small" data-link="' + esc(cl.id) + '">노션 릴스 가져오기</button></div>' +
+        '<div class="reel-links">' + (cl.notion_url ? notionLink(cl.notion_url, '노션').replace(' ↗', '') : '') + (cl.folder_url ? notionLink(cl.folder_url, '드라이브').replace(' ↗', '') : '') +
+          '<button type="button" class="tl-open" data-archive="' + esc(cl.id) + '" data-name="' + esc(cl.name) + '">대표님 삭제</button></div>' +
       '</article>';
     }).join('');
+    var known = wait.filter(function (b) { return b.amount !== null && b.amount !== undefined; });
+    box.innerHTML = '<section class="pn ug"><div class="pn-head"><h2>받을 정산</h2><span class="pl' + (wait.length ? ' bad' : '') + '">' + wait.length + '건</span></div>' +
+      (wait.length ? '<p class="mr-sum">' + (known.length ? won(known.reduce(function (n, b) { return n + b.amount; }, 0)) : '금액 미등록') + (known.length && known.length < wait.length ? '<small>금액 미등록 ' + (wait.length - known.length) + '건 제외</small>' : '') + '</p>' : '<p class="pn-none">받을 정산이 없어요.</p>') + '</section>' + cards;
+  }
+
+  /* ─────────────────────────────────────────────
+     회차 관리 — 정산 여부·금액, 회차 중지·다시 시작·삭제
+     ───────────────────────────────────────────── */
+  function openMng(id) {
+    var g = buildRounds(true).rounds.filter(function (x) { return x.id === id; })[0];
+    if (!g || !g.client) return;
+    var b = billOf(g);
+    var amount = b && b.amount !== null && b.amount !== undefined ? b.amount : !b && g.client.price ? g.client.price : '';
+    mng = { g: g, client: g.client, view: 'round', paid: b ? isDone(b) : null, was: b ? isDone(b) : null, amount: String(amount), had: b ? String(amount) : '', keep: !g.reels[0].app, busy: false, msg: '' };
+    showMng();
+  }
+  function openPrice(id) {
+    var c = state.clients.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    var now = c.price === null || c.price === undefined ? '' : String(c.price);
+    mng = { client: c, view: 'price', amount: now, had: now, busy: false, msg: '' };
+    showMng();
+  }
+  function showMng() {
+    $('mng-modal').hidden = false;
+    document.body.classList.add('modal-open');
+    renderMng();
+    $('mng-title').focus();
+  }
+  function closeMng() {
+    if (mng && mng.busy) return;
+    mng = null;
+    $('mng-modal').hidden = true;
+    $('mng-form').innerHTML = '';
+    document.body.classList.remove('modal-open');
+  }
+  function mngChanged() { return mng.view === 'price' ? mng.amount !== mng.had : mng.paid !== null && (mng.paid !== mng.was || mng.amount !== mng.had); }
+  function amountField(name) {
+    return '<label class="who-row"><span>' + name + '</span><span class="won"><input class="field-input" type="text" inputmode="numeric" maxlength="13" data-mng-amount aria-label="' + name + '" placeholder="0" value="' + (mng.amount ? Number(mng.amount).toLocaleString('ko-KR') : '') + '">원</span></label>';
+  }
+  function renderMng() {
+    var g = mng.g;
+    var v = mng.view;
+    var html = '';
+    var back = '<button class="btn" type="button" data-mng-go="round">취소</button>';
+    var foot = '';
+    var title = v === 'price' ? '회차당 정산 금액' : g.label + { round: ' 관리', stop: ' 회차를 중지할까요?', remove: ' 회차를 삭제할까요?' }[v];
+    var fin = v === 'remove' && g.reels.some(function (r) { return r.fin; });
+    if (v === 'price') {
+      html = '<section class="sc-sec">' + amountField('금액') + '<p class="sc-note" style="margin-top:10px">앞으로 시작하는 회차에 이 금액이 들어가요. 이미 적힌 회차의 금액은 바뀌지 않아요.</p></section>';
+    } else if (v === 'round') {
+      html = '<section class="sc-sec"><div class="sc-top"><h3>정산</h3></div><ul class="sc-each"><li class="ck"><span class="sc-name">정산을 받으셨나요?</span><div class="sc-mode ck-pick" role="group" aria-label="정산 여부">' +
+        [['yes', '받았어요', true], ['no', '아직이에요', false]].map(function (o) { return '<button type="button" class="' + o[0] + '" data-mng-paid="' + o[0] + '" aria-pressed="' + (mng.paid === o[2]) + '">' + o[1] + '</button>'; }).join('') + '</div></li></ul>' + amountField('정산 금액') + '</section>' +
+        '<section class="sc-sec"><div class="sc-top"><h3>회차</h3></div>' + (g.stop
+          ? '<div class="mg-act"><p>할 일과 캘린더 일정을 다시 살려요.</p><button type="button" class="btn small" data-mng-do="resume">다시 시작</button></div>'
+          : '<div class="mg-act"><p>할 일에서 빼고 릴스는 그대로 둬요.</p><button type="button" class="btn small" data-mng-go="stop">회차 중지</button></div>') +
+          '<div class="mg-act"><p>잘못 만든 회차를 지워요.</p><button type="button" class="btn small red" data-mng-go="remove">회차 삭제</button></div></section>';
+    } else if (v === 'stop') {
+      html = '<ul class="mg-list"><li>긴급태스크와 할 일에서 빠져요.</li><li>앞으로 남은 구글 캘린더 일정은 ‘[취소]’로 바뀌어요.</li><li>릴스와 원고, 파일, 정산 기록은 그대로 남아요.</li><li>언제든 ‘다시 시작’할 수 있어요.</li></ul>';
+      foot = back + '<button class="btn wide danger-solid" type="button" data-mng-do="stop">회차 중지</button>';
+    } else {
+      html = '<ul class="sc-each">' + g.reels.slice().sort(function (a, b) { return a.no - b.no; }).map(function (r) {
+        return '<li class="ck"><span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + '</span><span class="pl' + (r.fin ? ' ok' : '') + '">' + esc(r.fin ? '업로드 완료' : statusText(r)) + '</span></li>';
+      }).join('') + '</ul>';
+      if (fin) {
+        html += '<p class="sc-warn">이미 업로드한 릴스가 있어 삭제할 수 없어요. 대신 회차를 중지할 수 있어요.</p>';
+        foot = back + (g.stop ? '' : '<button class="btn primary wide" type="button" data-mng-go="stop">회차 중지로 가기</button>');
+      } else {
+        html += '<div class="mg-pick" role="radiogroup" aria-label="릴스 처리">' + (g.reels[0].app ? [] : [['1', '릴스는 남기기', '원고와 주제는 노션에 남고, 다음 회차에 다시 넣을 수 있어요.']]).concat([['', '릴스까지 삭제', '노션 휴지통으로 옮겨요. 노션에서 되돌릴 수 있어요.']]).map(function (o) {
+          return '<label><input type="radio" name="mng-keep" value="' + o[0] + '"' + (!!o[0] === mng.keep ? ' checked' : '') + '><span><b>' + o[1] + '</b><small>' + o[2] + '</small></span></label>';
+        }).join('') + '</div><p class="sc-note">이 회차의 정산 기록도 지워지고, 남은 캘린더 일정은 ‘[취소]’로 바뀌어요. 드라이브 폴더는 그대로 둬요.</p>';
+        foot = back + '<button class="btn wide danger-solid" type="button" data-mng-do="remove">' + (mng.keep ? '회차만 삭제' : '회차와 릴스 ' + g.reels.length + '편 삭제') + '</button>';
+      }
+    }
+    if (!foot) foot = '<button class="btn" type="button" data-mng-go="close">닫기</button><button class="btn primary wide" type="submit" id="mng-save"></button>';
+    $('mng-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="mng-title" tabindex="-1" style="outline:0">' + esc(title) + '</h2><p class="sheet-sub">' +
+      esc(clientShort(mng.client.name) + (g ? ' · ' + slashDate(g.start) + '~' + slashDate(g.end) + ' · ' + g.reels.length + '편' : '')) + '</p></div><button class="icon-btn" type="button" data-mng-go="close" aria-label="닫기">✕</button></div>' +
+      '<div class="sc-body">' + html + '</div><div class="sc-foot"><p role="status" id="mng-msg"></p><div class="sheet-actions">' + foot + '</div></div>';
+    refreshMng();
+  }
+  function refreshMng() {
+    var btn = $('mng-save');
+    if (btn) { btn.disabled = mng.busy || !mngChanged(); btn.textContent = mng.busy ? '저장 중…' : '저장'; }
+    if (mng.busy) $('mng-form').querySelectorAll('button, input').forEach(function (x) { x.disabled = true; });
+    $('mng-msg').textContent = mng.msg;
+    $('mng-msg').hidden = !mng.msg;
+    $('mng-msg').className = mng.msg && !mng.busy ? 'bad' : '';
+  }
+  function onMngClick(e) {
+    var el = e.target.closest('button');
+    if (!el || !mng || mng.busy) return;
+    var go = el.getAttribute('data-mng-go');
+    if (go === 'close') { closeMng(); return; }
+    if (go) { mng.view = go; mng.msg = ''; renderMng(); $('mng-title').focus(); return; }
+    var paid = el.getAttribute('data-mng-paid');
+    if (paid) { mng.paid = paid === 'yes'; renderMng(); focusBy('data-mng-paid', paid, $('mng-form')); return; }
+    var job = el.getAttribute('data-mng-do');
+    if (job) runMng(job);
+  }
+  function onMngInput(e) {
+    if (!mng || mng.busy) return;
+    if (e.target.name === 'mng-keep') { mng.keep = !!e.target.value; renderMng(); $('mng-form').querySelector('[name="mng-keep"]:checked').focus(); return; }
+    if (!e.target.hasAttribute('data-mng-amount')) return;
+    mng.amount = e.target.value.replace(/\D/g, '').slice(0, 9).replace(/^0+(?=\d)/, '');
+    e.target.value = mng.amount ? Number(mng.amount).toLocaleString('ko-KR') : '';
+    refreshMng();
+  }
+  async function runMng(job) {
+    var g = mng.g;
+    var more = { price: { amount: mng.amount }, bill: { paid: mng.paid, amount: mng.amount }, remove: { keep: mng.keep, app: g && g.reels[0].app ? g.reels[0].month : '' } }[job] || {};
+    mng.busy = true;
+    mng.msg = { stop: '중지하고 있어요.', resume: '다시 시작하고 있어요.', remove: '삭제하고 있어요. 창을 닫지 말아 주세요.' }[job] || '';
+    refreshMng();
+    try {
+      var got = await extCall(job, { client: mng.client, start: g ? g.start : '', count: 1 }, more);
+      await loadState({ silent: true });
+      var name = g ? g.title : '';
+      mng.busy = false;
+      closeMng();
+      toast(got.warn || { price: '정산 금액을 저장했어요.', bill: '정산을 저장했어요.', stop: name + ' 회차를 중지했어요.', resume: name + ' 회차를 다시 시작했어요.', remove: name + ' 회차를 삭제했어요.' }[job], !!got.warn);
+      loadDrive();
+    } catch (err) {
+      if (!mng) return;
+      mng.busy = false;
+      renderMng();
+      mng.msg = err.message;
+      refreshMng();
+    }
   }
 
   function render() {
@@ -2630,14 +2753,6 @@
     });
     return out;
   }
-  /* 배정하기는 담당자가, 편집 넘기기는 편집자가 있어야 저장한다 */
-  function whoNeed() {
-    if (!who.start) return '';
-    var f = who.step === 'edit' ? 'editor' : 'assignee';
-    var typed = who.v[f === 'editor' ? 'editor' : who.step];
-    var empty = whoTasks(who.step).some(function (t) { var v = typed === undefined ? nowOf(t, f) : typed; return f === 'editor' ? !v : v.slice(0, 2) !== 'p:'; });
-    return empty ? (f === 'editor' ? '편집자를 골라 주세요' : '담당자를 골라 주세요') : '';
-  }
   /* 고를 수 있는 담당자: 노션에 초대된 사람(게스트 포함)만. 이름만 적는 것은 편집자 칸에서만 한다 */
   function whoPeople() {
     var people = (state.people || []).filter(function (x) { return x.name; }).map(function (x) { return ['p:' + x.id, x.name]; });
@@ -2664,7 +2779,7 @@
     state.tasks.map(function (t) { return t.editor; }).concat(who.typing ? [] : [v]).forEach(function (n) { if (n && names.indexOf(n) < 0) names.push(n); });
     return '<label class="who-row"><span>편집자</span><select class="field-input" data-who-set="editor">' +
       (now === null ? '<option value="__keep"' + (v === null ? ' selected' : '') + '>편마다 달라요 · 그대로 두기</option>' : '') +
-      '<option value=""' + (v === '' && !who.typing ? ' selected' : '') + '>' + (who.start ? '편집자를 골라 주세요' : '정하지 않음') + '</option>' +
+      '<option value=""' + (v === '' && !who.typing ? ' selected' : '') + '>' + '정하지 않음' + '</option>' +
       names.map(function (n) { return '<option value="' + esc(n) + '"' + (n === v && !who.typing ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') +
       '<option value="__new"' + (who.typing ? ' selected' : '') + '>새 편집자 적기…</option></select>' +
       (who.typing ? '<input class="field-input" type="text" maxlength="30" data-who-editor aria-label="새 편집자 이름" placeholder="이름을 적어 주세요" value="' + esc(who.v.editor || '') + '">' : '') + '</label>';
@@ -2702,12 +2817,12 @@
   /* 입력 중에는 칸을 다시 그리지 않고 안내와 저장 버튼만 고친다 */
   function refreshWho() {
     var n = whoItems().length;
-    var need = whoNeed();
     var btn = $('who-save');
-    btn.disabled = who.busy || !n || !!need;
-    btn.textContent = who.busy ? '저장 중…' : need || (n ? n + '건 저장' : '바꿀 사람을 골라 주세요');
+    var blank = who.typing && !who.v.editor;
+    btn.disabled = who.busy || !n || blank;
+    btn.textContent = who.busy ? '저장 중…' : blank ? '편집자 이름을 적어 주세요' : (n ? n + '건 저장' : '바꿀 사람을 골라 주세요');
     $('who-form').querySelectorAll('input, select, [data-who-close]').forEach(function (x) { x.disabled = who.busy; });
-    $('who-msg').textContent = who.msg || (who.start ? '저장하면 ' + STEP_SHORT[who.step] + ' 상태가 ‘진행 중’으로 바뀌어요.' : '바꾼 단계만 저장돼요. 완료된 단계는 그대로 둬요.');
+    $('who-msg').textContent = who.msg || (who.start ? '사람은 나중에 정해도 돼요. 저장하면 ' + STEP_SHORT[who.step] + ' 상태가 ‘진행 중’으로 바뀌어요.' : '바꾼 단계만 저장돼요. 완료된 단계는 그대로 둬요.');
     $('who-msg').className = who.bad ? 'bad' : '';
   }
   function onWhoInput(e) {
@@ -2749,7 +2864,7 @@
   }
   async function saveWho(e) {
     e.preventDefault();
-    if (!who || who.busy || whoNeed()) return;
+    if (!who || who.busy || (who.typing && !who.v.editor)) return;
     var items = whoItems();
     if (!items.length) return;
     var queue = items.slice();
@@ -3934,11 +4049,11 @@
   /* 대표님마다 가장 마지막 회차. 이 회차 다음에 새 회차를 잇는다 */
   function lastRounds(m) {
     var by = {};
-    m.rounds.forEach(function (g) {
+    m.rounds.concat(m.stopped).forEach(function (g) {
       if (!g.client || !g.start || (g.kind !== 'round' && g.kind !== 'app')) return;
       if (!by[g.key] || by[g.key].end < g.end) by[g.key] = g;
     });
-    return Object.keys(by).map(function (k) { return by[k]; });
+    return Object.keys(by).map(function (k) { return by[k]; }).filter(function (g) { return !g.stop; });
   }
   function nextPeriod(g) {
     var start = plusDays(g.end, 1);
@@ -4144,8 +4259,11 @@
       var counts = '';
       for (var n = 1; n <= 10; n += 1) counts += '<option value="' + n + '"' + (n === ext.count ? ' selected' : '') + '>' + n + '편</option>';
       var warn = extWarning();
+      var undecided = !ext.script && !ext.shoot && !ext.uploads.some(Boolean);
       html = '<div class="sc-cols"><div class="cal" id="ext-cal">' + calHtml({ month: ext.month, value: extValue(ext.at), ask: (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + '을 골라 주세요',
         start: ext.start, end: ext.end, due: plusDays(ext.start, SHOOT_WITHIN), marks: marks }) + '</div><div class="sc-main">' +
+        '<section class="sc-sec ex-later"><button type="button" class="btn small" data-ext-go="' + (undecided ? 'dates' : 'later') + '">' + (undecided ? '추천 날짜 채우기' : '날짜는 나중에 정하기') + '</button>' +
+          (ext.at !== 'start' && extValue(ext.at) ? '<button type="button" class="btn small" data-ext-go="blank">' + (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + ' 비우기</button>' : '') + '</section>' +
         '<section class="sc-sec"><div class="sc-row">' + field('start', '시작일') + '<label>편수<select class="field-input" data-ext-in="count">' + counts + '</select></label></div></section>' +
         '<section class="sc-sec"><div class="sc-row">' + field('script', '원고 마감일') + '</div><div class="sc-row" style="margin-top:9px">' + field('shoot', '촬영일') +
           '<label>시간 (선택)<input class="field-input" type="time" data-ext-in="time" value="' + esc(ext.time) + '"></label></div></section>' +
@@ -4202,6 +4320,9 @@
     if (go === 'close') { closeExt(); return; }
     if (go === 'form' || go === 'unpaid') { ext.paid = go === 'form'; ext.view = 'form'; renderExt(); return; }
     if (go === 'skip' || go === 'insight' || go === 'settle') { recordExt(go); return; }
+    if (go === 'later') { ext.script = ''; ext.shoot = ''; ext.time = ''; ext.uploads = ext.uploads.map(function () { return ''; }); renderExt(); return; }
+    if (go === 'dates') { setExtStart(ext.start); renderExt(); return; }
+    if (go === 'blank') { setExtValue(ext.at, ''); renderExt(); return; }
     if (go === 'retry') { runExt(); return; }
     if (go === 'spare') { loadSpare(); renderExt(); return; }
     var at = el.getAttribute('data-ext-at');
@@ -4545,8 +4666,8 @@
      ───────────────────────────────────────────── */
   function openArchiveConfirm(id, name) {
     archiveTarget = { id: id, name: name };
-    $('confirm-title').textContent = '‘' + name + '’ 클라이언트를 아카이브할까요?';
-    $('confirm-desc').textContent = '노션 클라이언트 DB 행과 이 웹 앱에서 만든 업무DB 할 일이 모두 노션 휴지통(archived)으로 이동해요. 노션에 원래 있던 다른 행은 건드리지 않아요.';
+    $('confirm-title').textContent = '‘' + clientShort(name) + '’ 대표님을 삭제할까요?';
+    $('confirm-desc').textContent = '노션 클라이언트 DB 행과 이 웹 앱에서 만든 업무DB 할 일이 모두 노션 휴지통으로 이동해요. 노션에 원래 있던 다른 행은 건드리지 않아요.';
     $('confirm-modal').hidden = false;
     document.body.classList.add('modal-open');
     setTimeout(function () { $('btn-confirm-ok').focus(); }, 40);
@@ -4563,19 +4684,19 @@
     if (btn.disabled) return;
     btn.disabled = true;
     var oldLabel = btn.textContent;
-    btn.textContent = '아카이브 중…';
+    btn.textContent = '삭제 중…';
     try {
       var res = await fetch('/api/clients?id=' + encodeURIComponent(target.id), { method: 'DELETE' });
       var j = await safeJson(res);
       if (!res.ok || !j || j.ok === false) {
-        throw new Error((j && j.error) || ('아카이브하지 못했어요 (HTTP ' + res.status + ').'));
+        throw new Error((j && j.error) || ('삭제하지 못했어요 (HTTP ' + res.status + ').'));
       }
       closeArchiveConfirm();
       if (clientFilter === target.name) clientFilter = '';
       await loadState({ silent: true });
-      toast('‘' + target.name + '’ 아카이브 완료 · 노션에서 휴지통으로 이동했어요.');
+      toast('‘' + target.name + '’ 대표님을 삭제했어요. 노션 휴지통에서 되돌릴 수 있어요.');
     } catch (err) {
-      toast((err && err.message) || '아카이브하지 못했어요.', true);
+      toast((err && err.message) || '삭제하지 못했어요.', true);
     } finally {
       btn.disabled = false;
       btn.textContent = oldLabel;
@@ -4767,6 +4888,9 @@
     $('cal-modal').addEventListener('click', function (e) { if (e.target === $('cal-modal') && !calPicked().length) closeCal(); });
 
     // 다음 회차 시작하기 창
+    $('mng-form').addEventListener('click', onMngClick);
+    $('mng-form').addEventListener('input', onMngInput);
+    $('mng-form').addEventListener('submit', function (e) { e.preventDefault(); if (mng && !mng.busy && mngChanged()) runMng(mng.view === 'price' ? 'price' : 'bill'); });
     $('ext-form').addEventListener('click', onExtClick);
     $('ext-form').addEventListener('change', onExtInput);
     $('ext-form').addEventListener('submit', submitExt);
@@ -4792,7 +4916,12 @@
       }
       var li = e.target.closest('[data-link]');
       if (li) { openLink(li.getAttribute('data-link')); return; }
-      if (e.target.closest('a, button')) return;
+      var mg = e.target.closest('[data-mng]');
+      if (mg) { openMng(mg.getAttribute('data-mng')); return; }
+      var pr = e.target.closest('[data-price]');
+      if (pr) { openPrice(pr.getAttribute('data-price')); return; }
+      var nx = e.target.closest('[data-ext]');
+      if (nx) { openExt(nx); return; }
       var card = e.target.closest('[data-client-card]');
       if (!card) return;
       clientFilter = card.getAttribute('data-client-card');
@@ -4828,6 +4957,7 @@
       if (!$('confirm-modal').hidden) { closeArchiveConfirm(); return; }
       if (!$('client-modal').hidden) { closeClientModal(); return; }
       if (link) { closeLink(); return; }
+      if (mng) { if (mng.view !== 'round' && mng.view !== 'price' || !mngChanged()) closeMng(); return; }
       if (tl) { if (!tl.edit) closeTl(); return; }
       if (cal) { if (!calPicked().length) closeCal(); return; }
       if (who) { if (!Object.keys(who.v).length) closeWho(); return; }

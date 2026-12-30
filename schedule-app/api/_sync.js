@@ -58,6 +58,23 @@ function roundsOf(state) {
   });
 }
 
+/* 중지한 회차의 릴스를 뺀 상태. 중지한 동안에는 파일과 일정이 바뀌어도 노션을 고치지 않는다 */
+function withoutStopped(state) {
+  const off = {};
+  state.tasks.forEach(function (t) { if (/^stop:/.test(t.gen_key || '') && t.status !== '완료') off[t.gen_key.slice(5)] = true; });
+  if (!Object.keys(off).length) return state;
+  const first = {};
+  state.clients.forEach(function (c) { first[bare(c.id)] = String(c.contract_start || '').slice(0, 10); });
+  const gone = {};
+  state.tasks.forEach(function (t) {
+    const cl = bare(t.client_id);
+    const app = /^cycle:.+:(\d{4}-\d{2}):\d+:[^:]+$/.exec(t.gen_key || '');
+    const start = app ? first[cl] || app[1] + '-01' : String(t.round_start || '').slice(0, 10);
+    if (start && !t.parent_id && off[cl + ':' + start]) gone[bare(t.id)] = true;
+  });
+  return Object.assign({}, state, { tasks: state.tasks.filter(function (t) { return !gone[bare(t.id)] && !gone[bare(t.parent_id)]; }) });
+}
+
 /* 사람이 캘린더에서 옮긴 앱 일정의 날짜를 노션에 넣는다. reels의 날짜도 함께 고친다. 바꾼 릴스 단계 수를 돌려준다 */
 async function pullRound(token, prefix, who, reels) {
   let n = 0;
@@ -95,4 +112,4 @@ async function editArrived(id, sigs) {
   return go;
 }
 
-module.exports = { stepOf: stepOf, roundsOf: roundsOf, pullRound: pullRound, editArrived: editArrived };
+module.exports = { withoutStopped: withoutStopped, stepOf: stepOf, roundsOf: roundsOf, pullRound: pullRound, editArrived: editArrived };

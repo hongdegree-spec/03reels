@@ -109,6 +109,23 @@
     var bill = tasks.filter(function (t) { return t.gen_key === 'settle:' + b.client_id + ':' + b.start; })[0];
     if (b['do'] === 'unpaid') { if (!bill) record('settle', b.client_id, b.start, '대기'); return { ok: true }; }
     if (b['do'] === 'settle' && bill) { bill.status = OK; return { ok: true }; }
+    if (b['do'] === 'bill') {
+      if (!bill) { record('settle', b.client_id, b.start, '대기'); bill = tasks[tasks.length - 1]; }
+      bill.status = b.paid ? OK : '대기'; bill.amount = b.amount === '' ? null : Number(b.amount);
+      return { ok: true };
+    }
+    if (b['do'] === 'price') { clients.filter(function (c) { return c.id === b.client_id; })[0].price = b.amount === '' ? null : Number(b.amount); return { ok: true }; }
+    if (b['do'] === 'stop' || b['do'] === 'resume') {
+      tasks = tasks.filter(function (t) { return t.gen_key !== 'stop:' + b.client_id + ':' + b.start; });
+      if (b['do'] === 'stop') record('stop', b.client_id, b.start, '대기');
+      return { ok: true };
+    }
+    if (b['do'] === 'remove') {
+      var gone = tasks.filter(function (t) { return t.client_id === b.client_id && t.round_start === b.start && /_마감$/.test(t.title); });
+      tasks = tasks.filter(function (t) { return !gone.some(function (g) { return !b.keep && (g === t || g.id === t.parent_id); }) && !/^(settle|stop|insight):/.test(t.gen_key) || !/^(settle|stop|insight):/.test(t.gen_key) && !gone.length || /^(settle|stop|insight):/.test(t.gen_key) && t.gen_key.split(':').slice(1).join(':') !== b.client_id + ':' + b.start; });
+      if (b.keep) gone.forEach(function (g) { Object.assign(g, { round: '', round_start: '', round_end: '', due: '', gen_key: '' }); });
+      return { ok: true, reels: gone.length };
+    }
     if (b['do'] === 'settle' || b['do'] === 'insight') { record(b['do'], b.client_id, b.start); return { ok: true }; }
     if (b['do'] === 'spare') {
       var tops = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });

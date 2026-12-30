@@ -116,7 +116,7 @@ module.exports = async function handler(req, res) {
   try {
     const cfg = D.driveConfig();
     if (!cfg || !N.notionConfig().token) return N.send(res, 200, { ok: true, configured: false, changed: { edit: 0, date: 0 }, asks: [], errors: [] });
-    const state = await N.buildState();
+    const state = Y.withoutStopped(await N.buildState());
     const errors = [];
     const changed = { edit: 0, date: 0 };
     let asks = [];
