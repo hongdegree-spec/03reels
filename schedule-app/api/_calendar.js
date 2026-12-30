@@ -11,8 +11,10 @@
 const crypto = require('crypto');
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
-const NAMES = { script: '원고', shoot: '약속', upload: '회사업무' };
-const ENVS = { script: 'GOOGLE_CALENDAR_SCRIPT_ID', shoot: 'GOOGLE_CALENDAR_SHOOT_ID', upload: 'GOOGLE_CALENDAR_UPLOAD_ID' };
+const NAMES = { script: '원고', shoot: '약속', upload: '업로드', short: '단기플젝' };
+const ENVS = { script: 'GOOGLE_CALENDAR_SCRIPT_ID', shoot: 'GOOGLE_CALENDAR_SHOOT_ID', upload: 'GOOGLE_CALENDAR_UPLOAD_ID', short: 'GOOGLE_CALENDAR_SHORT_ID' };
+/* 릴스 3단계만 자동 일정을 만들고 옮긴다. short(단기플젝)는 연결 확인만 하고 릴스 일정과 섞지 않는다 */
+const REEL_STEPS = ['script', 'shoot', 'upload'];
 
 function calendarId(step) { return String(process.env[ENVS[step]] || '').trim(); }
 
@@ -83,7 +85,7 @@ function p2(n) { return String(n).padStart(2, '0'); }
  */
 function planOf(prefix, who, reels) {
   const plan = [];
-  Object.keys(NAMES).forEach(function (step) {
+  REEL_STEPS.forEach(function (step) {
     const groups = {};
     reels.forEach(function (r) {
       const x = r.steps[step];
@@ -109,7 +111,7 @@ function planOf(prefix, who, reels) {
  */
 async function pullMoves(token, round, plan) {
   const out = [];
-  await Promise.all(Object.keys(NAMES).filter(calendarId).map(async function (step) {
+  await Promise.all(REEL_STEPS.filter(calendarId).map(async function (step) {
     (await listEvents(token, step, { privateExtendedProperty: 'round=' + round })).forEach(function (e) {
       const x = plan.filter(function (p) { return p.step === step && p.key === e.key; })[0];
       if (!x || !e.at || !e.date || /^\[취소\]/.test(e.title)) return;
@@ -137,7 +139,7 @@ async function ownShoots(token, from, to) {
 async function syncEvents(token, round, plan) {
   const out = { created: 0, linked: 0, moved: 0, errors: [] };
   const calendars = {};
-  Object.keys(NAMES).forEach(function (step) { calendars[step] = plan.filter(function (x) { return x.step === step; }); });
+  REEL_STEPS.forEach(function (step) { calendars[step] = plan.filter(function (x) { return x.step === step; }); });
   await Promise.all(Object.keys(calendars).map(async function (step) {
     const mine = calendars[step];
     if (!calendarId(step)) {
@@ -191,4 +193,4 @@ async function syncEvents(token, round, plan) {
 }
 
 module.exports = {
-  problem: problem, SCOPE: SCOPE, NAMES: NAMES, calendarId: calendarId, planOf: planOf, pullMoves: pullMoves, ownShoots: ownShoots, syncEvents: syncEvents };
+  problem: problem, SCOPE: SCOPE, NAMES: NAMES, REEL_STEPS: REEL_STEPS, calendarId: calendarId, planOf: planOf, pullMoves: pullMoves, ownShoots: ownShoots, syncEvents: syncEvents };

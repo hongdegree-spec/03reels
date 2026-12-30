@@ -95,7 +95,7 @@ function byParent(state, t) {
   return p ? bare(p.client_id) : '';
 }
 
-/* 연결 6가지를 하나씩 확인해 무엇을 고쳐야 하는지 알려 준다 */
+/* 연결 항목을 하나씩 확인해 무엇을 고쳐야 하는지 알려 준다 */
 async function connections() {
   const items = [];
   async function test(name, job) {
@@ -116,7 +116,7 @@ async function connections() {
     if (!key) return wait;
     return await D.canAddFolder(await D.accessToken(cfg, D.WRITE_SCOPE)) ? '' : '폴더를 ‘편집자’로 공유해 주세요.';
   });
-  for (const step of ['script', 'shoot', 'upload']) {
+  for (const step of Object.keys(C.NAMES)) {
     await test('캘린더 ' + C.NAMES[step], async function () { return key ? C.problem(await D.accessToken(cfg, C.SCOPE), step) : wait; });
   }
   return { ok: true, ready: items.every(function (x) { return x.ok; }), items: items };
@@ -141,7 +141,7 @@ module.exports = async function handler(req, res) {
     await Promise.all([
       safe(async function () { changed.edit = await checkDrive(state, cfg); }),
       safe(async function () {
-        if (!Object.keys(C.NAMES).some(C.calendarId)) return;
+        if (!C.REEL_STEPS.some(C.calendarId)) return;
         const token = await D.accessToken(cfg, C.SCOPE);
         const e = await safe(async function () { changed.date = await checkRounds(state, token); });
         if (e && e.changed) changed.date = e.changed;

@@ -167,7 +167,7 @@
 - 허용 상태: `대기` · `진행 중` · `검토 요청` · `수정 중` · `완료`
 - `[웹앱등록]` 마커가 없는 행은 403.
 
-연결 상태 확인: `GET /api/check` → `{ ready, items: [{ name, ok, note }] }`. 노션, 구글 키, 드라이브, 캘린더 3개를 확인만 합니다.
+연결 상태 확인: `GET /api/check` → `{ ready, items: [{ name, ok, note }] }`. 노션, 구글 키, 드라이브, 캘린더 4개를 확인만 합니다.
 
 자동 확인: `POST /api/check` → `{ changed: { edit, date }, asks, errors }`. 드라이브의 새 편집본은 `검토 요청`으로, 캘린더에서 옮긴 앱 일정은 노션 날짜로 반영합니다. 구글 연결 키가 없으면 아무것도 하지 않습니다. 규칙은 `schedule-system/docs/05-sync-and-data-rules.md` 3-4, 10분 자동 실행은 `google/auto-check.gs`입니다.
 
@@ -216,7 +216,7 @@ Root Directory는 이 폴더(`schedule-app`)입니다. Build Command·Install Co
 | `NOTION_CLIENT_DATA_SOURCE_ID` / `NOTION_TASK_DATA_SOURCE_ID` | 선택 | 기본값 = 확정된 데이터 소스 ID |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | 선택 | 구글 서비스 계정 키 JSON 전체. 넣으면 드라이브 파일 확인과 릴스 폴더·캘린더 등록이 켜진다 |
 | `DRIVE_CLIENTS_FOLDER_ID` | 선택 | 기본은 이름이 `01클라이언트`인 폴더를 찾는다. 못 찾을 때만 폴더 ID를 넣는다 |
-| `GOOGLE_CALENDAR_SCRIPT_ID` / `_SHOOT_ID` / `_UPLOAD_ID` | 선택 | 원고·약속(촬영)·회사업무(업로드) 캘린더 ID |
+| `GOOGLE_CALENDAR_SCRIPT_ID` / `_SHOOT_ID` / `_UPLOAD_ID` / `_SHORT_ID` | 선택 | 원고·약속(촬영)·업로드·단기플젝 캘린더 ID. 단기플젝은 연결 확인만 하고 릴스 일정과 섞지 않는다 |
 | `NOTION_API_VERSION` | 선택 | 기본 `2022-06-28`. 데이터 소스 API로 운영하려면 `2025-09-03` |
 
 > 토큰만 넣으면 바로 실제 노션 쓰기가 됩니다. 토큰을 아직 넣지 않아도 앱은 `configured:false`로 안전하게 뜨고, 상단에 `NOTION_TOKEN` 안내 배너를 보여 줍니다.
@@ -226,7 +226,7 @@ Root Directory는 이 폴더(`schedule-app`)입니다. Build Command·Install Co
 > 2026-12-29 사용자 결정으로 보류했다. 키를 넣지 않는다. 키가 없으면 드라이브·캘린더 기능은 화면에 나오지 않고 다음 달 등록도 노션에만 한다. 설계는 `schedule-system/docs/06-google-on-hold.md`.
 
 1. 구글 클라우드에서 서비스 계정을 만들고 Google Drive API와 Google Calendar API를 켠다.
-2. 드라이브의 `01클라이언트` 폴더를 서비스 계정 이메일에 **편집자**로, `원고`·`약속`·`회사업무` 캘린더를 **일정 변경** 권한으로 공유한다.
+2. 드라이브의 `01클라이언트` 폴더를 서비스 계정 이메일에 **편집자**로, `원고`·`약속`·`업로드`·`단기플젝` 캘린더를 **일정 변경** 권한으로 공유한다.
 3. 서비스 계정 키 JSON을 Vercel 환경변수 `GOOGLE_SERVICE_ACCOUNT_JSON`에 넣고 다시 배포한다. 코드·문서·커밋·대화에는 넣지 않는다.
 
 화면의 파일 확인은 `drive.metadata.readonly` 권한만 써서 이름·만든 날·링크만 읽는다. 폴더 만들기와 캘린더 등록은 다음 달을 등록하거나 날짜를 바꿀 때만 쓰기 권한을 쓴다.
