@@ -214,5 +214,19 @@ async function syncEvents(token, round, plan) {
   return out;
 }
 
+/* 회차 시작일이 바뀌면 표식도 바뀐다. 이미 넣은 일정의 표식만 새 회차로 옮긴다. 날짜와 제목은 그대로 둔다 */
+async function retag(token, from, to) {
+  await Promise.all(REEL_STEPS.filter(calendarId).map(async function (step) {
+    for (const e of await listEvents(token, step, { privateExtendedProperty: 'round=' + from })) {
+      if (e.key.indexOf(from) !== 0) continue;
+      const mark = { round: to, key: to + e.key.slice(from.length), at: e.at };
+      if (e.own) mark.own = '1';
+      const r = await call(token, calendarId(step), '/' + e.id, { extendedProperties: { private: mark } }, 'PATCH');
+      if (!r.ok) throw fail(step, r.status);
+    }
+  }));
+}
+
 module.exports = {
+  retag: retag,
   problem: problem, SCOPE: SCOPE, NAMES: NAMES, REEL_STEPS: REEL_STEPS, calendarId: calendarId, planOf: planOf, pullMoves: pullMoves, ownShoots: ownShoots, syncEvents: syncEvents };

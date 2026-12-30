@@ -2507,6 +2507,11 @@
     mng = { g: g, client: g.client, view: 'round', paid: b ? isDone(b) : null, was: b ? isDone(b) : null, amount: String(amount), had: b ? String(amount) : '', keep: !g.reels[0].app, busy: false, msg: '' };
     showMng();
   }
+  /* 일정 보기에서 연다. 취소하거나 저장하면 보던 릴스의 일정으로 돌아간다 */
+  function openPeriod(hit) {
+    mng = { g: hit.g, client: hit.g.client, view: 'period', reel: hit.r.id, from: hit.g.start, to: hit.g.end, at: 'from', month: '', busy: false, msg: '' };
+    showMng();
+  }
   function openPrice(id) {
     var c = state.clients.filter(function (x) { return x.id === id; })[0];
     if (!c) return;
@@ -2527,7 +2532,7 @@
     $('mng-form').innerHTML = '';
     document.body.classList.remove('modal-open');
   }
-  function mngChanged() { return mng.view === 'price' ? mng.amount !== mng.had : mng.paid !== null && (mng.paid !== mng.was || mng.amount !== mng.had); }
+  function mngChanged() { if (mng.view === 'period') return !!mng.to && mng.to > mng.from && (mng.from !== mng.g.start || mng.to !== mng.g.end); return mng.view === 'price' ? mng.amount !== mng.had : mng.paid !== null && (mng.paid !== mng.was || mng.amount !== mng.had); }
   function amountField(name) {
     return '<label class="who-row"><span>' + name + '</span><span class="won"><input class="field-input" type="text" inputmode="numeric" maxlength="13" data-mng-amount aria-label="' + name + '" placeholder="미등록" value="' + (mng.amount ? Number(mng.amount).toLocaleString('ko-KR') : '') + '">원</span></label>';
   }
@@ -2537,7 +2542,7 @@
     var html = '';
     var back = '<button class="btn" type="button" data-mng-go="round">취소</button>';
     var foot = '';
-    var title = v === 'price' ? '회차당 정산 금액' : g.label + { round: ' 관리', stop: ' 회차를 중지할까요?', remove: ' 회차를 삭제할까요?' }[v];
+    var title = v === 'price' ? '회차당 정산 금액' : g.label + { round: ' 관리', period: ' 회차 기간 변경', stop: ' 회차를 중지할까요?', remove: ' 회차를 삭제할까요?' }[v];
     var fin = v === 'remove' && g.reels.some(function (r) { return r.fin; });
     if (v === 'price') {
       html = '<section class="sc-sec">' + amountField('금액') + '<p class="sc-note" style="margin-top:10px">앞으로 시작하는 회차에 이 금액이 들어가요. 이미 적힌 회차의 금액은 바뀌지 않아요.</p></section>';
@@ -2548,6 +2553,22 @@
           ? '<div class="mg-act"><p>할 일과 캘린더 일정을 다시 살려요.</p><button type="button" class="btn small" data-mng-do="resume">다시 시작</button></div>'
           : '<div class="mg-act"><p>할 일에서 빼고 릴스는 그대로 둬요.</p><button type="button" class="btn small" data-mng-go="stop">회차 중지</button></div>') +
           '<div class="mg-act"><p>잘못 만든 회차를 지워요.</p><button type="button" class="btn small red" data-mng-go="remove">회차 삭제</button></div></section>';
+    } else if (v === 'period') {
+      if (!mng.month) mng.month = (mng[mng.at] || mng.from).slice(0, 7);
+      html = '<div class="cal" id="mng-cal">' + calHtml({ month: mng.month, value: mng[mng.at], ask: (mng.at === 'from' ? '시작일을' : '종료일을') + ' 골라 주세요', start: mng.from, end: mng.to, busy: false, marks: roundMarks(g, []) }) + '</div>' +
+        '<section class="sc-sec"><div class="sc-row">' + [['from', '시작일'], ['to', '종료일']].map(function (o) {
+          return '<label>' + o[1] + '<button type="button" class="field-input dfield" data-mng-at="' + o[0] + '" aria-pressed="' + (mng.at === o[0]) + '" aria-label="' + o[1] + ' ' + dayFieldText(mng[o[0]]) + '">' + dayFieldText(mng[o[0]]) + '</button></label>';
+        }).join('') + '</div></section>';
+      var warn = [];
+      if (mng.to <= mng.from) warn.push('종료일은 시작일보다 뒤여야 해요');
+      else {
+        ['script', 'shoot', 'upload'].forEach(function (k) {
+          var out = g.reels.filter(function (r) { return r[k].d && !isDone(r.steps[k]) && (r[k].d < mng.from || r[k].d > mng.to); });
+          if (out.length) warn.push('새 기간 밖에 있는 ' + DATE_NAME[k] + ': ' + out.map(function (r) { return '릴스' + pad2(r.no); }).join('·'));
+        });
+      }
+      html += (warn.length ? '<p class="sc-warn" style="margin:0">' + esc(warn.join('\n')) + '</p>' : '') + '<p class="sc-note">회차 기간만 바뀌어요. 원고·촬영·업로드 날짜는 그대로 둬요.</p>';
+      foot = '<button class="btn" type="button" data-mng-go="reel">취소</button><button class="btn primary wide" type="submit" id="mng-save"></button>';
     } else if (v === 'stop') {
       var today = todayKstYmd();
       var cut = g.kind === 'round' && g.end > today;
@@ -2587,7 +2608,21 @@
     if (!el || !mng || mng.busy) return;
     var go = el.getAttribute('data-mng-go');
     if (go === 'close') { closeMng(); return; }
+    if (go === 'reel') { var reel = mng.reel; closeMng(); openTl(reel); return; }
     if (go) { mng.view = go; mng.msg = ''; renderMng(); $('mng-title').focus(); return; }
+    var at = el.getAttribute('data-mng-at');
+    if (at) { mng.at = at; mng.month = ''; renderMng(); focusBy('data-mng-at', at, $('mng-form')); return; }
+    var move = el.getAttribute('data-cal-move');
+    if (move) { mng.month = monthMove(mng.month, Number(move)); renderMng(); focusBy('data-cal-move', move, $('mng-form')); return; }
+    var d = el.getAttribute('data-cal-day');
+    if (d) {
+      mng.msg = '';
+      // 시작일을 고르면 종료일을 한 달 뒤로 맞추고 종료일 칸으로 넘어간다
+      if (mng.at === 'from') { mng.from = d; mng.to = monthEnd(d); mng.at = 'to'; } else mng.to = d;
+      renderMng();
+      focusBy('data-cal-day', d, $('mng-form'));
+      return;
+    }
     var paid = el.getAttribute('data-mng-paid');
     if (paid) { mng.paid = paid === 'yes'; renderMng(); focusBy('data-mng-paid', paid, $('mng-form')); return; }
     var job = el.getAttribute('data-mng-do');
@@ -2604,17 +2639,19 @@
   async function runMng(job) {
     var g = mng.g;
     var app = g && g.reels[0].app ? g.reels[0].month : '';
-    var more = { stop: { app: app }, resume: { app: app }, price: { amount: mng.amount }, bill: { paid: mng.paid, amount: mng.amount }, remove: { keep: mng.keep, app: app } }[job] || {};
+    var more = { stop: { app: app }, resume: { app: app }, price: { amount: mng.amount }, period: { from: mng.from, to: mng.to }, bill: { paid: mng.paid, amount: mng.amount }, remove: { keep: mng.keep, app: app } }[job] || {};
     mng.busy = true;
-    mng.msg = { stop: '중지하고 있어요.', resume: '다시 시작하고 있어요.', remove: '삭제하고 있어요. 창을 닫지 말아 주세요.' }[job] || '';
+    mng.msg = { period: '기간을 바꾸고 있어요. 창을 닫지 말아 주세요.', stop: '중지하고 있어요.', resume: '다시 시작하고 있어요.', remove: '삭제하고 있어요. 창을 닫지 말아 주세요.' }[job] || '';
     refreshMng();
     try {
       var got = await extCall(job, { client: mng.client, start: g ? g.start : '', count: 1 }, more);
       await loadState({ silent: true });
       var name = g ? g.title : '';
+      var reel = mng.reel;
       mng.busy = false;
       closeMng();
-      toast(got.warn || { price: '정산 금액을 저장했어요.', bill: '정산을 저장했어요.', stop: name + ' 회차를 중지했어요.', resume: name + ' 회차를 다시 시작했어요.', remove: name + ' 회차를 삭제했어요.' }[job], !!got.warn);
+      if (reel) openTl(reel);
+      toast(got.warn || { price: '정산 금액을 저장했어요.', period: '회차 기간을 바꿨어요.', bill: '정산을 저장했어요.', stop: name + ' 회차를 중지했어요.', resume: name + ' 회차를 다시 시작했어요.', remove: name + ' 회차를 삭제했어요.' }[job], !!got.warn);
       loadDrive();
     } catch (err) {
       if (!mng) return;
@@ -2984,10 +3021,12 @@
     var body = $('tl-form').querySelector('.sc-body');
     var top = body ? body.scrollTop : 0;
     var list = reelEvents(r, today);
+    var rowsTop = '';
     if (!tl.month) {
       var near = list.filter(function (x) { return x.d.slice(0, 7) === today.slice(0, 7); })[0] || list.filter(function (x) { return x.d >= today; })[0] || list[list.length - 1];
       tl.month = (near ? near.d : today).slice(0, 7);
     }
+    if (g.kind === 'round' && g.client) rowsTop = '<li class="period"><time>회차 기간</time><span><b>' + slashDate(g.start) + '~' + slashDate(g.end) + '</b></span><button type="button" class="btn" data-tl-period>회차 기간 변경</button></li>';
     var marks = {};
     list.forEach(function (x) { (marks[x.d] = marks[x.d] || []).push({ step: x.step, done: !x.plan, text: x.text, say: x.say }); });
     function dateBtn(k) {
@@ -3008,7 +3047,7 @@
       '<button class="icon-btn" type="button" data-tl-close aria-label="닫기">✕</button></div><div class="sc-body"><section class="sc-sec">' +
       calHtml({ month: tl.month, value: tl.edit ? tl.d : tl.day, ask: tl.edit ? '실제로 촬영한 날을 골라 주세요' : '지난 일과 예정', start: g.start, end: g.end, due: '', marks: marks }) +
       (tl.edit ? '<label class="who-row" style="margin-top:8px"><span>시간 (선택)</span><input class="field-input" type="time" data-tl-time value="' + esc(tl.time) + '"></label>' : '') + '</section>' +
-      (tl.edit ? '' : '<section class="sc-sec"><ul class="tl">' + rows.join('') + '</ul></section>') + '</div>' +
+      (tl.edit ? '' : '<section class="sc-sec"><ul class="tl">' + rowsTop + rows.join('') + '</ul></section>') + '</div>' +
       (tl.edit ? '<div class="sc-foot"><p id="tl-msg" role="status"></p><div class="sheet-actions"><button class="btn" type="button" data-tl-back>취소</button><button class="btn primary wide" type="submit" id="tl-save"></button></div></div>' : '');
     $('tl-form').querySelector('.sc-body').scrollTop = top;
     refreshTl(r);
@@ -3029,6 +3068,7 @@
     var go = e.target.closest('[data-sched]');
     if (e.target.closest('[data-tl-close]')) { closeTl(); return; }
     if (go) { closeTl(); openSched(go); return; }
+    if (e.target.closest('[data-tl-period]')) { var hit = tlReel(); closeTl(); openPeriod(hit); return; }
     if (e.target.closest('[data-tl-shoot]') || e.target.closest('[data-tl-back]')) {
       var r = tlReel().r;
       Object.assign(tl, { edit: !tl.edit, d: r.shoot.d, time: r.shoot.t, msg: '', bad: false });
@@ -4974,7 +5014,7 @@
     // 다음 회차 시작하기 창
     $('mng-form').addEventListener('click', onMngClick);
     $('mng-form').addEventListener('input', onMngInput);
-    $('mng-form').addEventListener('submit', function (e) { e.preventDefault(); if (mng && !mng.busy && mngChanged()) runMng(mng.view === 'price' ? 'price' : 'bill'); });
+    $('mng-form').addEventListener('submit', function (e) { e.preventDefault(); if (mng && !mng.busy && mngChanged()) runMng(mng.view === 'round' ? 'bill' : mng.view); });
     $('ext-form').addEventListener('click', onExtClick);
     $('ext-form').addEventListener('change', onExtInput);
     $('ext-form').addEventListener('submit', submitExt);

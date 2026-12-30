@@ -114,6 +114,14 @@
       bill.status = b.paid ? OK : '대기'; bill.amount = b.amount === '' ? null : Number(b.amount);
       return { ok: true };
     }
+    if (b['do'] === 'period') {
+      if (tasks.some(function (t) { return t.client_id === b.client_id && t.round_start && t.round_start !== b.start && t.round_start <= b.to && t.round_end >= b.from; })) return fail('바꾸려는 기간이 다른 회차와 겹쳐요.');
+      tasks.forEach(function (t) {
+        if (t.client_id === b.client_id && t.round_start === b.start) { t.round_start = b.from; t.round_end = b.to; }
+        t.gen_key = t.gen_key.replace(new RegExp('^(settle|stop|insight|round):' + b.client_id + ':' + b.start), '$1:' + b.client_id + ':' + b.from);
+      });
+      return { ok: true };
+    }
     if (b['do'] === 'price') { clients.filter(function (c) { return c.id === b.client_id; })[0].price = b.amount === '' ? null : Number(b.amount); return { ok: true }; }
     if (b['do'] === 'stop' || b['do'] === 'resume') {
       tasks = tasks.filter(function (t) { return t.gen_key !== 'stop:' + b.client_id + ':' + b.start; });

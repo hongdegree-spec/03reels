@@ -11,6 +11,7 @@
  * - do=settle·insight : 그 회차의 정산·인사이트를 끝냈다는 기록을 남겨 알림을 끈다
  * - do=unpaid   : 정산을 받기 전에 시작한 회차라는 기록(대기)을 남긴다. settle이 이 행을 완료로 바꾼다
  * - do=bill     : 회차의 정산 여부(paid)와 금액(amount)을 저장한다
+ * - do=period   : 회차의 시작일(from)과 종료일(to)을 바꾼다. 원고·촬영·업로드 날짜는 그대로 둔다
  * - do=price    : 대표님의 회차당 정산 금액을 저장한다
  * - do=stop·resume : 회차를 중지하거나 다시 시작한다. 릴스는 그대로 두고 앞으로의 캘린더 일정만 취소하거나 되살린다
  * - do=remove   : 회차를 지운다. keep이면 릴스는 남겨 다음 회차에 쓸 수 있게 하고, 아니면 노션 휴지통으로 옮긴다
@@ -513,6 +514,65 @@ async function resume(client, body) {
   return {};
 }
 
+/* 회차 기간 바꾸기. 시작일은 생성 키와 캘린더 표식에도 들어 있어 함께 바꾼다.
+   상위 릴스를 마지막에 바꾸므로, 중간에 멈춰도 같은 값으로 다시 부르면 남은 것만 이어서 한다 */
+async function period(client, body) {
+  const start = day(body.start, '시작일');
+  const from = day(body.from, '새 시작일');
+  const to = day(body.to, '새 종료일');
+  if (days(from, to) < 1 || days(from, to) > 62) throw bad('종료일은 시작일 다음 날부터 62일 안에서 골라 주세요.');
+  const all = (await loadTops(client, start)).all;
+  const old = all.filter(function (p) {
+    return startOf(p) === start && N.relationIds(p.properties[P.taskClientLink]).some(function (id) { return bare(id) === bare(client.id); });
+  });
+  if (!old.length) throw bad('노션에서 이 회차를 찾지 못했어요. 새로고침해서 확인해 주세요.', 404);
+  const name = N.selectName(old[0].properties[P.taskRound]);
+  // 앞선 시도에서 이미 바뀐 릴스
+  const moved = all.filter(function (p) { return old.indexOf(p) < 0 && startOf(p) === from && endOf(p) === to && N.selectName(p.properties[P.taskRound]) === name; });
+  if (all.some(function (p) { return old.indexOf(p) < 0 && moved.indexOf(p) < 0 && startOf(p) && startOf(p) <= to && endOf(p) >= from; })) {
+    throw bad('바꾸려는 기간이 다른 회차와 겹쳐요.', 409);
+  }
+  const who = bare(client.id) + ':';
+  if ((await roundRows('stop:' + who + start)).some(function (p) { return N.selectName(p.properties[P.taskStatus]) !== '완료'; })) throw bad('중지한 회차예요. 다시 시작한 뒤 바꿔 주세요.', 409);
+  const errors = [];
+  async function each(list, job) {
+    await N.runWithConcurrency(list, 3, async function (p) {
+      const patch = job(p);
+      try { if (Object.keys(patch).length) await N.updatePage(p.id, patch); } catch (e) { errors.push(e.message); }
+    });
+    if (errors.length) throw bad('일부만 바꿨어요. 다시 저장하면 남은 것만 이어서 바꿔요. (' + errors[0] + ')', 502);
+  }
+  function rekey(p, a, b) {
+    const patch = {};
+    if (a !== b && keyOf(p).indexOf(a) === 0) patch[P.taskGenKey] = N.richText(b + keyOf(p).slice(a.length));
+    return patch;
+  }
+  const a = prefixOf(client, start);
+  const b = prefixOf(client, from);
+  if (a !== b) {
+    const cfg = D.driveConfig();
+    if (cfg && C.REEL_STEPS.some(C.calendarId)) await C.retag(await D.accessToken(cfg, C.SCOPE), a, b);
+    const by = await kidsOf(old.map(function (p) { return p.id; }));
+    let kids = [];
+    old.forEach(function (p) { kids = kids.concat(by[bare(p.id)] || []); });
+    await each(kids, function (p) { return rekey(p, a, b); });
+    for (const k of ['settle', 'stop', 'insight']) {
+      await each(await roundRows(k + ':' + who + start), function (p) {
+        const patch = rekey(p, k + ':' + who + start, k + ':' + who + from);
+        patch[P.taskTitle] = N.titleProp(N.pageTitle(p).replace(/\(회차 시작일 [^)]*\)/, '(회차 시작일 ' + Number(from.slice(5, 7)) + '/' + Number(from.slice(8)) + ')'));
+        return patch;
+      });
+    }
+  }
+  await each(old, function (p) {
+    const patch = rekey(p, a, b);
+    patch[P.taskRoundStart] = N.dateProp(from);
+    patch[P.taskRoundEnd] = N.dateProp(to);
+    return patch;
+  });
+  return {};
+}
+
 function bareRule(text) {
   return text.split(N.MARKER).join('').replace(/ · 캘린더=등록/g, '').replace(/규칙=연장등록/g, '').replace(HELD, '').replace(ENDED, '').trim();
 }
@@ -589,7 +649,7 @@ async function notShoot(client, body) {
   return {};
 }
 
-const JOBS = { spare: spare, reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, unpaid: record, insight: record, bill: bill, price: price, stop: stop, resume: resume, remove: remove, notshoot: notShoot };
+const JOBS = { spare: spare, reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, unpaid: record, insight: record, bill: bill, period: period, price: price, stop: stop, resume: resume, remove: remove, notshoot: notShoot };
 
 module.exports = async function handler(req, res) {
   if ((req.method || 'GET').toUpperCase() !== 'POST') {
