@@ -1727,6 +1727,8 @@
     return x.folder && !x.maybe && !x.edit && !x['final'] ? 'none' : '';
   }
   /* 파일이나 폴더로 이미 진행된 것이 확인된 릴스는 지난 단계의 날짜를 정하게 하지 않는다 */
+  /* 촬영 완료를 누르기 전에 드라이브에서 촬영본을 확실히 찾은 릴스 */
+  function footageSeen(r) { return !!(r.drv && r.drv.shoot && r.drv.shoot.sure && r.drv.shoot.files.length); }
   function needsDate(r) { return !(r.found && r.found.step === 'upload') && !wasShot(r); }
 
   /* 회차 카드에 필요한 값: 지남·임박·미정, 상태 배지, 정렬 등급 */
@@ -2041,7 +2043,8 @@
       row.tag = step + ' 행 없음';
       row.say = '노션에 ' + step + ' 행을 만들까요?';
       row.btn = '노션에서 만들기';
-    } else if (row.name === 'shootCheck' && !late && d === today) row.say = '촬영을 마치셨나요?';
+    } else if (row.name === 'shootCheck' && row.reels.every(footageSeen)) row.say = '드라이브에 촬영본이 ' + (row.reels.length > 1 ? '모두 ' : '') + '확인되었습니다. 촬영본이 맞나요?';
+    else if (row.name === 'shootCheck' && !late && d === today) row.say = '촬영을 마치셨나요?';
     else if (row.name === 'uploadCheck' && d === today) row.say = '오늘 업로드하셨나요?';
     else if (row.name === 'uploadRedate' && d < today) row.say = '업로드일이 지났어요. 언제로 바꿀까요?';
     return row;
@@ -2143,23 +2146,17 @@
     }
     return '<div class="ur-act">' + main + sub + '</div>';
   }
-  /* 회차에서 이미 정한 날짜를 한 창에서 고치는 버튼. 바꿀 날짜가 하나도 없으면 두지 않는다 */
-  function moveButton(g) {
-    var steps = datedSteps(g.left);
-    if (!steps.length) return '';
-    // 날짜가 있는 릴스와 없는 릴스가 섞였으면 한 버튼에서 함께 정한다
-    var empty = undated(g);
-    var name = dateLabel(steps, steps.some(function (k) { return empty[k].length; }) ? '등록·변경' : '변경');
-    return '<button type="button" class="btn small" data-sched="' + esc(g.id) + '" data-act="move" data-sched-reels="' + esc(g.left.map(function (r) { return r.id; }).join('\n')) +
-      '" aria-label="' + esc(g.title + ' ' + name) + '">' + name + '</button>';
-  }
-  /* 날짜가 하나도 없는 단계만 따로 등록하게 한다. 촬영본이 이미 있는 릴스의 촬영일은 묻지 않는다 */
+  /* 날짜 버튼은 날짜마다 따로 둔다. 빈 릴스가 있으면 '촬영일 등록 2편', 정한 릴스가 있으면 '촬영일 변경' */
   function dateButtons(g) {
-    var empty = undated(g);
-    var dated = datedSteps(g.left);
-    return DATE_STEPS.filter(function (k) { return empty[k].length && dated.indexOf(k) < 0; }).map(function (k) {
-      var name = DATE_NAME[k] + ' 등록 ' + empty[k].length + '편';
-      return '<button type="button" class="btn small" data-sched="' + esc(g.id) + '" data-act="' + k + 'Date" data-sched-step="' + k + '" aria-label="' + esc(g.title + ' ' + name) + '">' + name + '</button>';
+    function button(k, reels, act, name) {
+      return !reels.length ? '' : '<button type="button" class="btn small" data-sched="' + esc(g.id) + '" data-act="' + act + '" data-sched-step="' + k + '" data-sched-reels="' + esc(reels.map(function (r) { return r.id; }).join('\n')) +
+        '" aria-label="' + esc(g.title + ' ' + name) + '">' + name + '</button>';
+    }
+    return DATE_STEPS.map(function (k) {
+      var open = g.left.filter(function (r) { return r.steps[k] && !isDone(r.steps[k]); });
+      var none = open.filter(function (r) { return !r[k].d; });
+      return button(k, none, k + 'Date', DATE_NAME[k] + ' 등록 ' + none.length + '편') +
+        button(k, open.filter(function (r) { return r[k].d; }), 'move', DATE_NAME[k] + ' 변경');
     }).join('');
   }
   /* 같은 일을 할 릴스가 2편 이상이면 회차 위에 버튼 하나로 묶는다. 편집이 시작된 뒤로는 릴스마다 따로 한다 */
@@ -2272,9 +2269,11 @@
       if (e.editor && ((e.status && e.status !== '대기') || x.editing)) old.push(esc(e.editor));
       if (edit) fresh = files((back ? '새 수정본' : '새 편집본') + (edit.sure ? '' : ' 후보'), late, true) + day(late[0].at.slice(0, 10));
     }
-    if (f && f.kind !== 'edit') fresh = f.kind ? files('드라이브 ' + FILE_NAME[f.kind] + (f.sure ? '' : ' 후보'), f.files, true) : '드라이브 폴더가 ‘업완’이에요';
+    // 촬영 완료를 누르기 전이면 올라온 촬영본을 바로 열어 보게 한다
+    if ((r.stage === '원고' || r.stage === '촬영') && footageSeen(r)) fresh = files('촬영본', x.shoot.files, true) + day(x.shoot.files[0].at.slice(0, 10));
+    else if (f && f.kind !== 'edit') fresh = f.kind ? files('드라이브 ' + FILE_NAME[f.kind] + (f.sure ? '' : ' 후보'), f.files, true) : '드라이브 폴더가 ‘업완’이에요';
     out.past = old.map(function (t) { return '<span>' + t + '</span>'; }).join('');
-    out.fresh = fresh ? '<p class="trail new' + (f.sure ? '' : ' maybe') + '">' + fresh + '</p>' : '';
+    out.fresh = fresh ? '<p class="trail new' + (!f || f.sure ? '' : ' maybe') + '">' + fresh + '</p>' : '';
     return out;
   }
 
@@ -2392,7 +2391,7 @@
 
   /* 회차를 펼쳤을 때: 남은 일정 한꺼번에 바꾸기, 다음 회차는 nextCard가 맡는다 */
   function cardTools(g, m, group) {
-    var html = dateButtons(g) + moveButton(g) + (g.left.length ? '<button type="button" class="btn small"' + whoAttr(g.left) + ' aria-label="' + esc(g.title) + ' 담당자 정하기">담당자 정하기</button>' : '');
+    var html = dateButtons(g) + (g.left.length ? '<button type="button" class="btn small"' + whoAttr(g.left) + ' aria-label="' + esc(g.title) + ' 담당자 정하기">담당자 정하기</button>' : '');
     // 다음 회차는 이 회차의 일이 아니므로 아래에 따로 둔다 (nextCard)
     var more = (g.more || []).filter(function (row) { return row.view !== 'ask'; });
     return (html ? '<div class="cy-tools">' + html + '</div>' : '') + group.map(function (row) {
@@ -3844,9 +3843,11 @@
     var c = CHECKS[sched.step];
     var reels = schedPicked(g, sched.step);
     if (sched.found) return foundBody(c, reels);
-    var html = '<section class="sc-sec"><div class="sc-top"><h3>' + c.ask + '</h3>';
+    var seen = c.step === 'shoot' && reels.length > 0 && reels.every(footageSeen);
+    var yes = seen ? '맞아요' : c.yes, no = seen ? '아니에요' : '아직이에요', ask = seen ? '촬영본이 맞나요?' : c.ask;
+    var html = '<section class="sc-sec"><div class="sc-top"><h3>' + ask + '</h3>';
     if (reels.length > 1) {
-      html += '<div class="sc-all"><button type="button" class="btn small" data-ck-all="yes">모두 ' + c.yes + '</button><button type="button" class="btn small" data-ck-all="no">모두 아직이에요</button></div>';
+      html += '<div class="sc-all"><button type="button" class="btn small" data-ck-all="yes">모두 ' + yes + '</button><button type="button" class="btn small" data-ck-all="no">모두 ' + no + '</button></div>';
     }
     html += '</div><ul class="sc-each">' + reels.map(function (r) {
       var pick = sched.pick[r.id];
@@ -3854,9 +3855,9 @@
       var t = r.steps[c.step];
       var row = '<li class="ck"><span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') +
         '<small>' + DATE_NAME[c.step] + ' ' + (x.d ? dayText(x.d) + (x.t ? ' ' + x.t : '') + ' · ' + relDue(x.d, '') : '미정') + '</small></span>' +
-        '<div class="sc-mode ck-pick" role="group" aria-label="릴스' + pad2(r.no) + ' ' + c.ask + '">' + [['yes', c.yes], ['no', '아직이에요']].map(function (o) {
+        '<div class="sc-mode ck-pick" role="group" aria-label="릴스' + pad2(r.no) + ' ' + ask + '">' + [['yes', yes], ['no', no]].map(function (o) {
           return '<button type="button" class="' + o[0] + '" data-ck="' + o[0] + '" data-key="' + esc(r.id) + '" aria-pressed="' + (pick === o[0]) + '">' + o[1] + '</button>';
-        }).join('') + '</div>';
+        }).join('') + '</div>' + (c.step === 'shoot' && footageSeen(r) ? '<div class="found sure"><div><b>드라이브 촬영본</b>' + fileList(r.drv.shoot) + '</div></div>' : '');
       if (pick === 'no' && c.step === 'upload') {
         row += t ? '<div class="sc-row ck-date"><label>새 업로드일' + (x.d >= todayKstYmd() ? ' (바꿀 때만)' : '') + dateField('each-d', t.id, sched.each[t.id], '릴스' + pad2(r.no) + ' 새 업로드일') + '</label></div>' +
           '<p class="sc-warn ck-warn" data-ck-warn="' + esc(t.id) + '" hidden></p>'
@@ -3871,7 +3872,7 @@
         '<p class="sc-warn" data-ck-warn="check" hidden></p></section>';
     }
     if (html.indexOf('data-day-kind') >= 0) html += '<div class="cal" id="sched-cal"></div>';
-    if (reels.some(function (r) { return sched.pick[r.id] === 'yes'; })) html += '<p class="sc-note">' + c.done + '</p>';
+    if (reels.some(function (r) { return sched.pick[r.id] === 'yes'; })) html += '<p class="sc-note">' + (seen ? '맞으면 촬영을 완료로 저장하고, 다음 할 일은 편집 전달이에요.' : c.done) + '</p>';
     return html;
   }
 
