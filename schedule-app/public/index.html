@@ -839,6 +839,9 @@
   .mg-pick { display: grid; gap: 8px; margin: 18px 0 14px; }
   .mg-pick label { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border-radius: 14px; background: var(--surface-2); cursor: pointer; }
   .mg-pick input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
+  .mg-auto { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; font-size: 15px; font-weight: 500; cursor: pointer; }
+  .mg-auto input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+  .dfield.fixed { display: flex; align-items: center; background: none; color: var(--muted); cursor: default; }
   .mg-pick b, .mg-pick small { display: block; }
   .mg-pick small { margin-top: 2px; font-size: 14px; line-height: 21px; color: var(--muted); }
   .ex-later { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -2517,7 +2520,7 @@
   }
   /* 일정 보기에서 연다. 취소하거나 저장하면 보던 릴스의 일정으로 돌아간다 */
   function openPeriod(hit) {
-    mng = { g: hit.g, client: hit.g.client, view: 'period', reel: hit.r.id, from: hit.g.start, to: hit.g.end, at: 'from', month: '', busy: false, msg: '' };
+    mng = { g: hit.g, client: hit.g.client, view: 'period', reel: hit.r.id, from: hit.g.start, to: hit.g.end, auto: hit.g.end === monthEnd(hit.g.start), at: 'from', month: '', busy: false, msg: '' };
     showMng();
   }
   function openPrice(id) {
@@ -2565,8 +2568,9 @@
       if (!mng.month) mng.month = (mng[mng.at] || mng.from).slice(0, 7);
       html = '<div class="cal" id="mng-cal">' + calHtml({ month: mng.month, value: mng[mng.at], ask: (mng.at === 'from' ? '시작일을' : '종료일을') + ' 골라 주세요', start: mng.from, end: mng.to, busy: false, marks: roundMarks(g, []) }) + '</div>' +
         '<section class="sc-sec"><div class="sc-row">' + [['from', '시작일'], ['to', '종료일']].map(function (o) {
+          if (o[0] === 'to' && mng.auto) return '<label>' + o[1] + '<span class="field-input dfield fixed">' + dayFieldText(mng.to) + '</span></label>';
           return '<label>' + o[1] + '<button type="button" class="field-input dfield" data-mng-at="' + o[0] + '" aria-pressed="' + (mng.at === o[0]) + '" aria-label="' + o[1] + ' ' + dayFieldText(mng[o[0]]) + '">' + dayFieldText(mng[o[0]]) + '</button></label>';
-        }).join('') + '</div></section>';
+        }).join('') + '</div><label class="mg-auto"><input type="checkbox" data-mng-auto' + (mng.auto ? ' checked' : '') + '>종료일을 한 달 뒤로 자동 설정</label></section>';
       var warn = [];
       if (mng.to <= mng.from) warn.push('종료일은 시작일보다 뒤여야 해요');
       else {
@@ -2625,8 +2629,8 @@
     var d = el.getAttribute('data-cal-day');
     if (d) {
       mng.msg = '';
-      // 시작일을 고르면 종료일을 한 달 뒤로 맞추고 종료일 칸으로 넘어간다
-      if (mng.at === 'from') { mng.from = d; mng.to = monthEnd(d); mng.at = 'to'; } else mng.to = d;
+      // 자동 설정이 켜져 있으면 시작일만 고르고 종료일은 한 달 뒤로 맞춘다
+      if (mng.at === 'from') { mng.from = d; if (mng.auto) mng.to = monthEnd(d); else mng.at = 'to'; } else mng.to = d;
       renderMng();
       focusBy('data-cal-day', d, $('mng-form'));
       return;
@@ -2637,6 +2641,15 @@
     if (job) runMng(job);
   }
   function onMngInput(e) {
+    if (mng && !mng.busy && e.target.hasAttribute('data-mng-auto')) {
+      mng.auto = e.target.checked;
+      if (mng.auto) mng.to = monthEnd(mng.from);
+      mng.at = mng.auto ? 'from' : 'to';
+      mng.month = '';
+      renderMng();
+      focusBy('data-mng-auto', '', $('mng-form'));
+      return;
+    }
     if (!mng || mng.busy) return;
     if (e.target.name === 'mng-keep') { mng.keep = !!e.target.value; renderMng(); $('mng-form').querySelector('[name="mng-keep"]:checked').focus(); return; }
     if (!e.target.hasAttribute('data-mng-amount')) return;
