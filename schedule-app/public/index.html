@@ -372,7 +372,8 @@
   .reel-top { display: flex; align-items: center; gap: 8px; }
   .reel-top b { flex: 1; min-width: 0; }
   .reel-top .per { flex-shrink: 0; }
-  .reel-top .status-btn { flex-shrink: 0; height: 30px; padding: 0 10px; font-size: 12px; }
+  /* 지금 상태는 배경 없이 글자만 */
+  .reel-top .status-btn, .reel-top .status-btn:hover { flex-shrink: 0; height: 30px; padding: 0; border: 0; background: none; box-shadow: none; font-size: 13px; }
   .trail { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
   .trail span + span::before { content: '·'; margin: 0 6px; }
   .trail a { color: var(--text-2); }
@@ -2065,7 +2066,7 @@
     var say = r.fin ? '완료' : now ? STEP_SHORT[now.step] + ' ' + (now.status || '대기') : r.stage;
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       '<div class="reel-top"><span class="pl per">' + no + '</span><b>' + esc(r.topic || '주제 미정') + '</b>' +
-        '<button type="button" class="status-btn reel-state ' + statusClass(r.fin ? '완료' : now ? now.status : '대기') + '"' + toggle + ' aria-label="' + esc(no + ' ' + say + ', 자세히 보기') + '"><i class="sdot"></i>' + esc(say) + '</button></div>' +
+        '<button type="button" class="status-btn reel-state ' + statusClass(r.fin ? '완료' : now ? now.status : '대기') + '"' + toggle + ' aria-label="' + esc(no + ' ' + say + ', 자세히 보기') + '">' + esc(say) + '</button></div>' +
       '<div class="reel-links">' + notionLink(url, '노션 열기') + folderLink(r) + '<button type="button" class="tl-open" data-tl="' + esc(r.id) + '" aria-label="' + esc(no) + ' 전체 일정 보기">일정 보기</button></div>' +
       trail(r) + fixWait(r, today) + rows.filter(function (row) { return row.missing || row.kind !== 'date'; }).map(function (row) {
         return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
