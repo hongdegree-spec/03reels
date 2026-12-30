@@ -444,13 +444,22 @@ async function appKids(client, app) {
 /* 중지하면 진행하던 릴스와 단계를 '대기'로 바꾸고, 다시 시작하면 원래 상태로 돌린다.
    원래 상태는 그 행의 일정 규칙에 적어 둔다. 완료한 것은 바꾸지 않는다. 중간에 멈춰도 다시 부르면 이어서 한다 */
 const HELD = / · 중지전=\[([^\]]*)\]/;
+const ENDED = / · 원래종료=(\d{4}-\d{2}-\d{2})/;
 async function hold(client, start, app, on) {
   let rows = [];
+  // 회차는 중지한 날 끝난 것으로 적는다. 그래야 다음 회차가 그다음 날부터 이어진다
+  const today = N.todayKst();
+  const last = today > start ? today : start;
   if (app) rows = await appKids(client, app);
   else {
-    const tops = (await loadTops(client, start)).all.filter(function (p) {
+    const all = (await loadTops(client, start)).all;
+    const tops = all.filter(function (p) {
       return startOf(p) === start && N.relationIds(p.properties[P.taskClientLink]).some(function (id) { return bare(id) === bare(client.id); });
     });
+    if (!on) {
+      const end = tops.map(function (p) { const x = ENDED.exec(N.plainRichText(p.properties[P.taskRule])); return x ? x[1] : endOf(p); }).sort().pop() || '';
+      if (all.some(function (p) { return startOf(p) && startOf(p) !== start && startOf(p) <= end && endOf(p) >= start; })) throw bad('이 회차 다음에 새 회차가 이미 있어 다시 시작할 수 없어요.', 409);
+    }
     const by = await kidsOf(tops.map(function (p) { return p.id; }));
     rows = tops.slice();
     tops.forEach(function (p) { rows = rows.concat((by[bare(p.id)] || []).filter(function (k) { return C.REEL_STEPS.concat('edit').indexOf(N.mapTaskPage(k).step) >= 0; })); });
@@ -458,19 +467,28 @@ async function hold(client, start, app, on) {
   const errors = [];
   await N.runWithConcurrency(rows, 3, async function (p) {
     const status = N.selectName(p.properties[P.taskStatus]);
-    const text = N.plainRichText(p.properties[P.taskRule]);
-    const held = HELD.exec(text);
+    const old = N.plainRichText(p.properties[P.taskRule]);
+    let text = old;
     const patch = {};
     if (on) {
-      if (!status || status === '대기' || status === '완료') return;
-      patch[P.taskStatus] = N.selectProp('대기');
-      patch[P.taskRule] = N.richText(text.replace(HELD, '') + ' · 중지전=[' + status + ']');
+      if (status && status !== '대기' && status !== '완료') {
+        patch[P.taskStatus] = N.selectProp('대기');
+        text = text.replace(HELD, '') + ' · 중지전=[' + status + ']';
+      }
+      if (startOf(p) === start && endOf(p) > last && !ENDED.test(text)) {
+        patch[P.taskRoundEnd] = N.dateProp(last);
+        text += ' · 원래종료=' + endOf(p);
+      }
     } else {
-      if (!held) return;
+      const held = HELD.exec(text);
+      const ended = ENDED.exec(text);
       // 중지한 동안 사람이 노션에서 바꾼 상태는 그대로 둔다
-      if (status === '대기') patch[P.taskStatus] = N.selectProp(held[1]);
-      patch[P.taskRule] = N.richText(text.replace(HELD, ''));
+      if (held && status === '대기') patch[P.taskStatus] = N.selectProp(held[1]);
+      if (ended) patch[P.taskRoundEnd] = N.dateProp(ended[1]);
+      text = text.replace(HELD, '').replace(ENDED, '');
     }
+    if (text === old) return;
+    patch[P.taskRule] = N.richText(text);
     try { await N.updatePage(p.id, patch); } catch (e) { errors.push(e.message); }
   });
   if (errors.length) throw bad('일부 릴스의 상태를 바꾸지 못했어요. 다시 누르면 남은 것만 이어서 해요. (' + errors[0] + ')', 502);
@@ -496,7 +514,7 @@ async function resume(client, body) {
 }
 
 function bareRule(text) {
-  return text.split(N.MARKER).join('').replace(/ · 캘린더=등록/g, '').replace(/규칙=연장등록/g, '').replace(HELD, '').trim();
+  return text.split(N.MARKER).join('').replace(/ · 캘린더=등록/g, '').replace(/규칙=연장등록/g, '').replace(HELD, '').replace(ENDED, '').trim();
 }
 async function remove(client, body) {
   const start = day(body.start, '시작일');

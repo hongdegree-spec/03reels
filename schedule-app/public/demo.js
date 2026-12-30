@@ -121,6 +121,8 @@
         var top = t.parent_id ? byId(t.parent_id) : t;
         if (!top || top.client_id !== b.client_id || top.round_start !== b.start) return;
         if (b['do'] === 'stop' && t.status !== OK && t.status !== '대기') { t.held = t.status; t.status = '대기'; }
+        if (b['do'] === 'stop' && t === top && t.round_end > off(0)) { t.ended = t.round_end; t.round_end = b.start > off(0) ? b.start : off(0); }
+        if (b['do'] === 'resume' && t.ended) { t.round_end = t.ended; t.ended = ''; }
         if (b['do'] === 'resume' && t.held) { if (t.status === '대기') t.status = t.held; t.held = ''; }
       });
       if (b['do'] === 'stop') record('stop', b.client_id, b.start, '대기');
