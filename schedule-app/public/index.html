@@ -1695,6 +1695,7 @@
     // 드라이브 제안: 번호와 주제가 맞은 파일 (감지)
     scriptFound: { step: 'script', kind: 'drive', say: '원고 파일이 있어요. 다 쓰셨나요?', btn: '원고 확인하기' },
     editFound: { step: 'edit', kind: 'drive', say: '편집본이 올라왔어요. 보고 피드백하셨나요?', btn: '편집본 검수하기' },
+    editFixFound: { step: 'edit', kind: 'drive', say: '수정본이 올라왔어요. 확인하셨나요?', btn: '편집본 검수하기' },
     uploadFound: { step: 'upload', kind: 'drive', say: '폴더 이름이 업로드 완료예요. 올리셨나요?', btn: '업로드 확인하기' },
     // 드라이브 제안: 비슷하지만 사람이 먼저 열어 봐야 하는 파일 (후보)
     scriptMaybe: { step: 'script', kind: 'drive', say: '이 릴스의 원고가 맞나요?', btn: '원고 파일 확인하기' },
@@ -1765,6 +1766,9 @@
   }
 
   /* 드라이브에서 찾은 파일이 있으면 지금 뜬 할 일을 그 파일 확인으로 바꾼다 */
+  function feedbackDay(e) {
+    return ((((e || {}).history || []).filter(function (h) { return h.k === 'f'; }).pop() || {}).d) || (e || {}).feedback_at || '';
+  }
   function withFound(r, g, acts) {
     var f = r.found;
     var rest = [];
@@ -1777,7 +1781,10 @@
     // 후보는 확실하지 않으므로 새로 띄우지 않고 급한 정도도 그대로 둔다
     if (!from.length && (!f.sure || f.step === 'script')) return acts;
     var due = from.length ? from[0].due : { k: '', d: '' };
-    return rest.concat([{ name: f.step + (f.sure ? 'Found' : 'Maybe'), r: r, g: g, due: due, missing: false, later: !f.sure && !!from[0].later }]);
+    // 피드백한 뒤에 올라온 편집본은 수정본이라고 말한다
+    var back = f.kind === 'edit' ? feedbackDay(r.steps.edit) : '';
+    var fixed = !!back && f.files.some(function (y) { return y.at.slice(0, 10) >= back; });
+    return rest.concat([{ name: f.step + (f.sure ? (fixed ? 'FixFound' : 'Found') : 'Maybe'), r: r, g: g, due: due, missing: false, later: !f.sure && !!from[0].later }]);
   }
 
   /* 회차에서 날짜가 비어 있는 릴스 */
@@ -2065,7 +2072,7 @@
       return url ? '<a href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + text + ' ↗</a>' : text;
     }
     if (['넘기기', '편집 중', '피드백', '업로드'].indexOf(r.stage) >= 0) {
-      var back = past('f') || e.feedback_at || '';
+      var back = feedbackDay(e);
       var edit = f && f.kind === 'edit' ? f : null;
       // 피드백한 뒤에 올라온 파일만 새 수정본으로 보고, 그 전 파일은 지난 편집본으로 남긴다
       var late = edit ? edit.files.filter(function (y) { return y.at.slice(0, 10) >= back; }) : [];
