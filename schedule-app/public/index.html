@@ -960,7 +960,7 @@
   <form class="sheet sc" id="cal-form" role="dialog" aria-modal="true" aria-labelledby="cal-title" novalidate autocomplete="off"></form>
 </div>
 
-<!-- ═══════════ 연장 확인 · 다음 달 등록 ═══════════ -->
+<!-- ═══════════ 다음 회차 시작하기 ═══════════ -->
 <div class="backdrop" id="ext-modal" hidden>
   <form class="sheet sc" id="ext-form" role="dialog" aria-modal="true" aria-labelledby="ext-title" novalidate autocomplete="off"></form>
 </div>
@@ -1009,7 +1009,7 @@
   var toastTimer = null;
   var reelOpen = {};       // 릴스 id → 단계별 상태 버튼을 펼쳤는지
   var roundOpen = {};      // 회차 id → 펼침 여부 (없으면 기본값)
-  var ext = null;          // 연장 확인 · 다음 달 등록 창 상태 (닫혀 있으면 null)
+  var ext = null;          // 다음 회차 시작하기 창 상태 (닫혀 있으면 null)
   var sched = null;        // 날짜 창 상태 (닫혀 있으면 null)
   var wentOut = false;     // 긴급태스크에서 노션을 연 뒤 아직 돌아오지 않았는지
   var drive = { state: '', map: {} };  // 드라이브 확인 결과: 노션 행 id → 찾은 파일
@@ -1820,7 +1820,7 @@
     return DATE_STEPS.filter(function (k) { return reels.some(function (r) { return r.steps[k] && !isDone(r.steps[k]) && r[k].d; }); });
   }
   var FEEDBACK_DAYS = 2;  // 피드백하고 2일이 지나도 수정본이 없으면 회차 카드에 적는다
-  /* 했는지·맞는지 확인만 하는 일. 늦어도 버튼은 초록이다. 업로드와 정산은 늦으면 빨강이다 */
+  /* 했는지·맞는지 확인만 하는 일. 늦어도 버튼은 초록이다. 업로드는 늦으면 빨강이다 */
   var TO_CONFIRM = /(Found|Maybe|Review|shootCheck)$/;
   /* 앞 단계가 안 끝났는데 다음 일정이 내일까지이거나, 촬영이 다가왔는데 원고 마감일이 없으면 급한 일이다 */
   function isRush(x, today) {
@@ -1913,7 +1913,7 @@
       if (row.kind !== 'date') return;
       list.forEach(function (o) { if (o !== row && o.g.key === row.g.key && o.kind === 'date') row.ids.push(o.g.id); });
     });
-    // 정산·재연장·인사이트는 회차 카드에도 같은 배지와 버튼으로 보여 준다
+    // 다음 회차 시작·인사이트는 회차 카드에도 같은 배지와 버튼으로 보여 준다
     var more = extendRows(m).concat(recordRows(m), unfinishedRows(m));
     more.sort(rowOrder).forEach(function (row) {
       if (!row.g.more && !row.g.done && !row.g.rows.some(function (x) { return !x.later; })) row.g.badge = [row.tag, row.mark || row.cls];
@@ -2209,11 +2209,11 @@
     '</article>';
   }
 
-  /* 회차를 펼쳤을 때: 남은 일정 한꺼번에 바꾸기, 마지막 회차면 다음 달 등록 */
+  /* 회차를 펼쳤을 때: 남은 일정 한꺼번에 바꾸기, 마지막 회차면 다음 회차 시작하기 */
   function cardTools(g, m) {
     var html = moveButton(g) + (g.left.length ? '<button type="button" class="btn small"' + whoAttr(g.left) + ' aria-label="' + esc(g.title) + ' 담당자 정하기">담당자 정하기</button>' : '');
     var more = g.more || [];
-    if (!more.some(function (row) { return row.view === 'ask'; }) && g.start <= m.today && lastRounds(m).indexOf(g) >= 0) html += '<button type="button" class="btn small" data-ext="form" data-ext-round="' + esc(g.id) + '">다음 달 등록</button>';
+    if (!more.some(function (row) { return row.view === 'ask'; }) && g.start <= m.today && lastRounds(m).indexOf(g) >= 0) html += '<button type="button" class="btn small" data-ext="ask" data-ext-round="' + esc(g.id) + '">다음 회차 시작하기</button>';
     return (html ? '<div class="cy-tools">' + html + '</div>' : '') + more.map(function (row) {
       return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
     }).join('');
@@ -3764,9 +3764,9 @@
   }
 
   /* ─────────────────────────────────────────────
-     연장 — 회차 끝나기 2일 전부터 재연장을 묻고 다음 달을 등록한다. 끝난 날부터는 정산, 7일 뒤부터는 인사이트를 묻는다
+     연장 — 정산은 회차를 시작하기 전에 받는다. 회차 끝나기 2일 전부터 다음 회차를 시작할지 묻고, 정산을 받았다고 답하면 등록한다. 끝나고 7일 뒤부터는 인사이트를 묻는다
      규정: schedule-system/docs/04-modals-and-flows.md 6절
-     등록 순서: 노션 릴스 → 드라이브 릴스 폴더 · 구글 캘린더. 중간에 멈춰도 이어서 할 수 있다
+     등록 순서: 노션 릴스 → 정산 확인 기록 → 드라이브 릴스 폴더 · 구글 캘린더. 중간에 멈춰도 이어서 할 수 있다
      ───────────────────────────────────────────── */
   // 업로드·원고·촬영일을 자동으로 잡을 때 피하는 공휴일(대체공휴일 포함)
   var HOLIDAYS = ['2026-12-25', '2027-01-01', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-07-19', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-04', '2027-10-11', '2027-12-27'];
@@ -3820,7 +3820,7 @@
   }
   function hasKey(key) { return state.tasks.some(function (t) { return t.gen_key === key; }); }
   function recorded(kind, g) { return hasKey(kind + ':' + bareId(g.client.id) + ':' + g.start); }
-  /* 회차가 끝난 날부터 정산, 7일 뒤부터 인사이트. 회차마다 1줄이다. 올릴 릴스가 남았으면 인사이트는 기다린다 */
+  /* 회차가 끝나고 7일 뒤부터 인사이트. 회차마다 1줄이다. 올릴 릴스가 남았으면 인사이트는 기다린다 */
   function recordRows(m) {
     var out = [];
     m.rounds.forEach(function (g) {
@@ -3829,7 +3829,6 @@
       function add(view, cls, tag, say, btn) {
         if (!recorded(view, g)) out.push({ kind: 'extend', view: view, g: g, reels: g.reels, act: { step: 'upload' }, due: { k: 'round', d: g.end }, cls: cls, tag: tag, title: g.title, say: say, day: slashDate(g.end), btn: btn });
       }
-      if (past <= STALE_DAYS) add('settle', past ? 'bad' : 'ok', dueText({ k: 'round', d: g.end }, m.today), '정산받으셨나요?', '정산받기');
       if (past >= SOON.insight && past <= SOON.insight + STALE_DAYS && g.done) add('insight', 'blue', '인사이트', '이번 회차 인사이트를 정리하셨나요?', '인사이트 정리');
     });
     return out;
@@ -3837,12 +3836,11 @@
   function extendRows(m) {
     return lastRounds(m).filter(function (g) {
       var no = 'extend:' + bareId(g.client.id) + ':' + nextPeriod(g).start;
-      // 끝나는 날부터는 정산이 먼저다. 정산을 마치면 연장 확인으로 이어진다
-      return m.today >= plusDays(g.end, -SOON.extend) && m.today <= plusDays(g.end, STALE_DAYS) && !hasKey(no) && (m.today < g.end || recorded('settle', g));
+      return m.today >= plusDays(g.end, -SOON.extend) && m.today <= plusDays(g.end, STALE_DAYS) && !hasKey(no);
     }).map(function (g) {
       var due = { k: 'round', d: g.end };
       return { kind: 'extend', view: 'ask', g: g, reels: g.reels, act: { step: 'upload' }, due: due, cls: g.end < m.today ? 'bad' : 'blue', tag: dueText(due, m.today), title: g.title,
-        say: '다음 달도 연장하시나요?', day: slashDate(g.end), btn: '재연장 확인' };
+        say: '다음 회차를 시작할까요?', day: slashDate(g.end), btn: '다음 회차 시작하기' };
     });
   }
   /* 등록하다 멈춘 회차: 노션 릴스는 있는데 폴더나 캘린더가 아직인 것 */
@@ -3866,8 +3864,8 @@
     ext = { g: g, view: view, who: {}, people: {}, count: g.reels.length, at: 'script', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
     if (view === 'run') {
       ext.start = g.start; ext.end = g.end; ext.title = g.title;
-      ext.jobs = { reels: 'ok', folders: unfinished(g).indexOf('드라이브 폴더') >= 0 ? '' : 'ok', calendar: unfinished(g).indexOf('구글 캘린더') >= 0 ? '' : 'ok' };
-    } else if (view === 'settle' || view === 'insight') {
+      ext.jobs = { reels: 'ok', settle: 'ok', folders: unfinished(g).indexOf('드라이브 폴더') >= 0 ? '' : 'ok', calendar: unfinished(g).indexOf('구글 캘린더') >= 0 ? '' : 'ok' };
+    } else if (view === 'insight') {
       ext.start = g.start; ext.end = g.end; ext.title = g.title;
     } else {
       var next = nextPeriod(g);
@@ -3975,14 +3973,11 @@
     var g = ext.g;
     var html = '';
     var foot = '';
-    var title = { ask: '재연장 확인', settle: '정산받기', insight: '인사이트 정리', form: '다음 달 등록', run: '다음 달 등록', done: '다음 달 등록 완료' }[ext.view];
+    var title = { ask: '다음 회차 시작하기', insight: '인사이트 정리', form: '다음 회차 시작하기', run: '회차 등록', done: '회차를 시작했어요' }[ext.view];
     var period = slashDate(ext.start) + '~' + slashDate(ext.end);
     if (ext.view === 'ask') {
-      html = '<p class="ex-ask">' + esc(g.name) + ' 대표님, 다음 달도 이어서 하나요?</p><p class="sc-note">연장하면 ' + period + ' 회차를 ' + ext.count + '편으로 등록해요.</p>';
-      foot = '<button class="btn" type="button" data-ext-go="skip">연장 안 해요</button><button class="btn primary wide" type="button" data-ext-go="form">연장됐어요</button>';
-    } else if (ext.view === 'settle') {
-      html = '<p class="ex-ask">' + esc(g.title) + ' 정산을 받으셨나요?</p>';
-      foot = '<button class="btn" type="button" data-ext-go="close">아직이에요</button><button class="btn primary wide" type="button" data-ext-go="settle">정산받았어요</button>';
+      html = '<p class="ex-ask">' + esc(g.name) + ' 대표님 ' + period + ' 회차 정산을 받으셨나요?</p><p class="sc-note">정산을 받았으면 ' + ext.count + '편 일정을 정하고 회차를 시작해요.</p><button class="link-btn" type="button" data-ext-go="skip">연장 안 해요</button>';
+      foot = '<button class="btn" type="button" data-ext-go="close">아직이에요</button><button class="btn primary wide" type="button" data-ext-go="form">정산받았어요</button>';
     } else if (ext.view === 'insight') {
       html = '<p class="ex-ask">' + esc(g.title) + ' 인사이트를 모두 정리하셨나요?</p><section class="sc-sec"><ul class="sc-each">' + g.reels.slice().sort(function (a, b) { return a.no - b.no; }).map(function (r) {
         return '<li class="ck"><span class="sc-name"><em>릴스 ' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + '</span>' + notionLink(r.url, '노션 열기') + '</li>';
@@ -4016,10 +4011,10 @@
           '<label>시간 (선택)<input class="field-input" type="time" data-ext-in="time" value="' + esc(ext.time) + '"></label></div></section>' +
         slotsHtml(field) +
         (warn ? '<p class="sc-warn" style="margin:0">' + esc(warn) + '</p>' : '') + '</div></div>';
-      foot = '<button class="btn" type="button" data-ext-go="close">취소</button><button class="btn primary wide" type="submit"' + (ext.spare ? '' : ' disabled') + '>' + (ext.spare ? useText() + ' 등록하기' : ext.count + '편 등록하기') + '</button>';
+      foot = '<button class="btn" type="button" data-ext-go="close">취소</button><button class="btn primary wide" type="submit"' + (ext.spare ? '' : ' disabled') + '>' + (ext.spare ? useText() + ' 시작하기' : ext.count + '편 시작하기') + '</button>';
     } else {
-      var names2 = { reels: ext.summary ? '노션 ' + ext.summary : '노션 릴스', folders: '드라이브 릴스 폴더', calendar: '구글 캘린더 일정' };
-      html = '<section class="sc-sec"><ul class="ex-run">' + (googleOn ? ['reels', 'folders', 'calendar'] : ['reels']).map(function (k) {
+      var names2 = { reels: ext.summary ? '노션 ' + ext.summary : '노션 릴스', settle: '정산 받음 기록', folders: '드라이브 릴스 폴더', calendar: '구글 캘린더 일정' };
+      html = '<section class="sc-sec"><ul class="ex-run">' + (googleOn ? ['reels', 'settle', 'folders', 'calendar'] : ['reels', 'settle']).map(function (k) {
         var v = ext.jobs[k];
         var pill = v === 'ok' ? ['완료', 'ok'] : (v === 'run' ? ['진행 중', 'blue'] : (v ? ['실패', 'bad'] : ['대기', '']));
         return '<li><span>' + names2[k] + '</span><span class="pl ' + pill[1] + '">' + pill[0] + '</span>' + (v && v !== 'ok' && v !== 'run' ? '<small>' + esc(v) + '</small>' : '') + '</li>';
@@ -4066,7 +4061,7 @@
     var go = el.getAttribute('data-ext-go');
     if (go === 'close') { closeExt(); return; }
     if (go === 'form') { ext.view = 'form'; renderExt(); return; }
-    if (go === 'skip' || go === 'settle' || go === 'insight') { recordExt(go); return; }
+    if (go === 'skip' || go === 'insight') { recordExt(go); return; }
     if (go === 'retry') { runExt(); return; }
     if (go === 'spare') { loadSpare(); renderExt(); return; }
     var at = el.getAttribute('data-ext-at');
@@ -4099,7 +4094,7 @@
       await loadState({ silent: true });
       ext.busy = false;
       closeExt();
-      toast({ skip: '연장 안 함으로 저장했어요. 바뀌면 회차 카드의 ‘다음 달 등록’으로 이어갈 수 있어요.', settle: '정산 완료로 저장했어요.', insight: '인사이트 정리 완료로 저장했어요.' }[go]);
+      toast({ skip: '연장 안 함으로 저장했어요. 바뀌면 회차 카드의 ‘다음 회차 시작하기’로 이어갈 수 있어요.', insight: '인사이트 정리 완료로 저장했어요.' }[go]);
     } catch (err) {
       ext.busy = false;
       ext.msg = err.message;
@@ -4132,9 +4127,11 @@
       return ext.jobs[k] === 'ok';
     }
     var made = await job('reels', { end: ext.end, script: ext.script, shoot: ext.shoot, time: ext.time, uploads: ext.uploads, use: ext.use, who: ext.who, people: ext.people });
+    // 창을 시작할 때 정산을 받았다고 답했으므로 새 회차에 기록한다
+    var paid = made && await job('settle');
     var both = !made ? [false] : googleOn ? await Promise.all([job('folders'), job('calendar')]) : [true, true];
     await loadState({ silent: true });
-    var all = made && both[0] && both[1];
+    var all = made && paid && both[0] && both[1];
     ext.busy = false;
     ext.view = all ? 'done' : 'run';
     ext.bad = !all;
@@ -4626,7 +4623,7 @@
     $('cal-form').addEventListener('submit', saveCal);
     $('cal-modal').addEventListener('click', function (e) { if (e.target === $('cal-modal') && !calPicked().length) closeCal(); });
 
-    // 연장 확인 · 다음 달 등록 창
+    // 다음 회차 시작하기 창
     $('ext-form').addEventListener('click', onExtClick);
     $('ext-form').addEventListener('change', onExtInput);
     $('ext-form').addEventListener('submit', submitExt);

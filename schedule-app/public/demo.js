@@ -47,7 +47,7 @@
   ['환절기 건강 습관', '아침 공복 루틴', '물 마시는 시간', '수면 전 습관'].forEach(function (t, n) {
     reel('a', 36 + n, { round: '2회차', start: off(-29), end: off(1), topic: t, script: off(-26), shoot: off(-21), upload: off(-14 + n * 5), folder: link('a' + n), st: { script: OK, shoot: OK, edit: OK, upload: n < 3 ? OK : '대기' } });
   });
-  // 회차가 없는 기존 릴스: 다음 달 등록에서 고를 수 있다. 42번은 이미 진행 중이라 고를 수 없다
+  // 회차가 없는 기존 릴스: 다음 회차 시작하기에서 고를 수 있다. 42번은 이미 진행 중이라 고를 수 없다
   ['겨울 보습 루틴', '카페인 줄이기', '장 건강 음식'].forEach(function (t, n) { reel('a', 40 + n, { topic: t, script: '', st: n === 1 ? { script: OK } : {} }); });
   tasks.forEach(function (t) { if (t.id === 'a-r42') t.status = '진행 중'; });
   // 대표님B: 원고·촬영 단계
@@ -76,7 +76,7 @@
   // 대표님E: 날짜를 아직 정하지 않은 새 회차
   client('e', '대표님E');
   for (i = 1; i <= 4; i += 1) reel('e', i, { round: '1회차', start: off(-2), end: off(28), topic: '' });
-  // 대표님F: 회차가 오늘 끝나 정산 · 대표님G: 끝난 지 7일이 지나 인사이트
+  // 대표님F: 회차가 오늘 끝나 다음 회차 시작 · 대표님G: 끝난 지 7일이 지나 인사이트
   client('f', '대표님F');
   client('g', '대표님G');
   [['f', off(-30), today], ['g', off(-38), off(-8)]].forEach(function (x) {
