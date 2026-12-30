@@ -783,7 +783,22 @@
   .more[aria-expanded="true"] i { transform: rotate(-135deg) translate(-2px, -2px); }
   .reel-sub { display: flex; flex-wrap: wrap; align-items: center; margin-top: 2px; font-size: 13px; line-height: 20px; color: var(--muted); }
   .reel-state { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text-2); }
-  .reel-state.s-run { color: var(--text); }
+  button.reel-state { min-height: 28px; cursor: pointer; }
+  .reel-state i { display: inline-block; width: 5px; height: 5px; margin: 0 3px 0 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
+  button.reel-state.s-run { color: var(--accent-ink); }
+  .reel-more .tl { margin-top: 12px; border-top: 1px solid #e5e8eb; padding-top: 4px; }
+  .reel-more .tl li { grid-template-columns: 70px minmax(0, 1fr) auto; padding: 8px 0; border: 0; font-size: 14px; }
+  .reel-more .tl time { font-size: 13px; font-weight: 400; color: var(--muted); }
+  .reel-more .tl b { font-weight: 500; }
+  .reel-more .tl li.plan b { font-weight: 600; }
+  .st-list { list-style: none; margin: 0; padding: 0; }
+  .st-list button { display: flex; align-items: center; width: 100%; min-height: 50px; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; color: var(--text-2); }
+  .st-list li + li button { border-top: 1px solid #e5e8eb; }
+  .st-list .s-run { color: var(--accent-ink); }
+  .st-list .s-done { color: var(--green); }
+  .st-list span { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); }
+  #st-form .sc-mode { display: flex; }
+  #st-form .sc-mode button { flex: 1; }
   .reel-state.s-done { color: var(--green); }
   .reel-sub .dt { margin: 0; padding: 0; font-weight: 400; color: inherit; }
   .reel-sub em { font-style: normal; font-weight: 500; color: var(--text-2); }
@@ -1092,6 +1107,10 @@
 </div>
 
 <!-- ═══════════ 릴스 1편의 전체 일정 ═══════════ -->
+<div class="backdrop" id="st-modal" hidden>
+  <form class="sheet sc" id="st-form" role="dialog" aria-modal="true" aria-labelledby="st-title" novalidate autocomplete="off"></form>
+</div>
+
 <div class="backdrop" id="tl-modal" hidden>
   <form class="sheet sc" id="tl-form" role="dialog" aria-modal="true" aria-labelledby="tl-title" novalidate autocomplete="off"></form>
 </div>
@@ -2220,17 +2239,15 @@
     if (!rows.length && f.folder) rows.push('<li>' + (f.folder.url ? '<a href="' + esc(safeUrl(f.folder.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(f.folder.name) + ' 폴더 ↗</a>' : esc(f.folder.name)) + '</li>');
     return '<ul class="files">' + rows.join('') + '</ul>';
   }
-  /* 지금까지의 상황을 한 줄로 이어 적고(촬영본 · 넘긴 사람 · 피드백), 새로 올라온 파일만 초록색 줄로 덧붙인다 */
+  /* 상태 옆에는 편집자 이름만 적고(지난 날짜는 '자세히'의 일과 목록에 있다), 새로 올라온 파일만 초록색 줄로 덧붙인다 */
   function trail(r) {
-    var out = { past: '', files: '', fresh: '' };
+    var out = { past: '', fresh: '' };
     if (r.fin) return out;
     var e = r.steps.edit || {};
     var x = r.drv || {};
     var f = r.found;
     var old = [];
-    var links = [];
     var fresh = '';
-    function past(k) { return ((e.history || []).filter(function (h) { return h.k === k; }).pop() || {}).d || ''; }
     function day(d) { return d ? ' ' + slashDate(d) : ''; }
     function files(name, list, full) {
       var url = list.length === 1 ? list[0].url : x.folder && x.folder.url;
@@ -2243,17 +2260,11 @@
       // 피드백한 뒤에 올라온 파일만 새 수정본으로 보고, 그 전 파일은 지난 편집본으로 남긴다
       var late = edit ? edit.files.filter(function (y) { return y.at.slice(0, 10) >= back; }) : [];
       if (edit && !late.length) late = edit.files;
-      var before = x.edit ? x.edit.files.filter(function (y) { return !late.some(function (z) { return z.id === y.id; }); }) : [];
-      if (x.shoot) links.push(files('촬영본' + (x.shoot.sure ? '' : ' 후보'), x.shoot.files));
-      if ((e.status && e.status !== '대기') || x.editing) old.push((e.editor ? esc(e.editor) + '님에게' : '편집자에게') + ' 전달' + day(past('s')));
-      if (before.length) links.push(files(isDone(e) || (!edit && e.status === '검토 요청') ? '편집본' : '지난 편집본', before));
-      if (back) old.push('피드백 전달' + day(back));
-      if (isDone(e)) old.push('편집 완료' + day(past('d')));
+      if (e.editor && ((e.status && e.status !== '대기') || x.editing)) old.push(esc(e.editor));
       if (edit) fresh = files((back ? '새 수정본' : '새 편집본') + (edit.sure ? '' : ' 후보'), late, true) + day(late[0].at.slice(0, 10));
     }
     if (f && f.kind !== 'edit') fresh = f.kind ? files('드라이브 ' + FILE_NAME[f.kind] + (f.sure ? '' : ' 후보'), f.files, true) : '드라이브 폴더가 ‘업완’이에요';
     out.past = old.map(function (t) { return '<span>' + t + '</span>'; }).join('');
-    out.files = links.join('');
     out.fresh = fresh ? '<p class="trail new' + (f.sure ? '' : ' maybe') + '">' + fresh + '</p>' : '';
     return out;
   }
@@ -2270,7 +2281,16 @@
   /* 지금 단계의 노션 상태 하나: '촬영 대기', '원고 검토 요청' */
   function statusText(r) {
     var now = r.steps[STAGE_STEP[r.stage]];
-    return r.fin ? '완료' : now ? STEP_SHORT[now.step] + ' ' + (now.status || '대기') : r.stage;
+    return r.fin ? '완료' : now ? stepSay(now.step, now.status) : r.stage;
+  }
+  // 촬영과 업로드는 하는 날이 정해진 일이라 '대기'를 '예정'으로 부른다. 노션에는 그대로 '대기'로 저장한다
+  function stepSay(step, status) { return STEP_SHORT[step] + ' ' + (status && status !== '대기' ? status : step === 'shoot' || step === 'upload' ? '예정' : '대기'); }
+  function stateTag(r, now, no) {
+    var cls = 'reel-state ' + statusClass(r.fin ? '완료' : now ? now.status : '대기');
+    var busy = STEPS.some(function (st) { return r.steps[st.key] && pendingIds[r.steps[st.key].id]; });
+    var say = busy ? '저장 중…' : statusText(r);
+    if (r.closed || !(now || r.steps.upload)) return '<span class="' + cls + '">' + esc(say) + '</span>';
+    return '<button type="button" class="' + cls + '" data-st="' + esc(r.id) + '"' + (busy ? ' disabled' : '') + ' aria-haspopup="dialog" aria-label="' + esc(no + ' ' + say + ', 상태 바꾸기') + '">' + esc(say) + '<i aria-hidden="true"></i></button>';
   }
   function reelRow(r, today, gid) {
     var had = trail(r);
@@ -2296,7 +2316,7 @@
       return '<span>' + (noDate(k) ? '' : STEP_SHORT[k] + ' ') + dateCell(k, r[k], DATE_NAME[k]) +
         (n === null ? '' : ' <em class="' + (top.mark || top.cls) + '">' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>') + '</span>';
     }
-    var dates = left.map(dateItem).join('') + (steps.edit && !isDone(steps.edit) && steps.edit.editor ? '<span>편집자 <i>' + esc(steps.edit.editor) + '</i></span>' : '');
+    var dates = left.filter(noDate).map(dateItem).join('') + (!had.past && steps.edit && !isDone(steps.edit) && steps.edit.editor ? '<span>편집자 <i>' + esc(steps.edit.editor) + '</i></span>' : '');
     // 담당자는 지금 단계의 사람만 적는다. 누르면 이 릴스의 네 단계를 모두 고칠 수 있다
     var now = steps[STAGE_STEP[r.stage]];
     if (now && !r.fin) {
@@ -2304,21 +2324,25 @@
       dates += '<span>' + (none ? '' : STEP_SHORT[now.step] + ' 담당 ') + '<button type="button" class="dt' + (none ? ' none' : '') + '"' + whoAttr([r]) +
         ' aria-label="' + esc(no + ' ' + STEP_SHORT[now.step] + ' 담당 ' + (none ? '미배정' : now.assignee) + ', 바꾸기') + '">' + (none ? STEP_SHORT[now.step] + ' 담당자 정하기 +' : esc(now.assignee)) + '</button></span>';
     }
-    var more = !r.fin && !!dates;
+    var log = reelEvents(r, today).map(function (x) {
+      return '<li class="' + (x.plan ? 'plan' : '') + '"><time>' + dayText(x.d) + '</time><span><b>' + esc(x.say) + '</b>' + (x.t ? ' ' + x.t : '') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span>' +
+        (x.plan && !r.closed ? '<button type="button" class="btn" data-sched="' + esc(gid) + '" data-sched-step="' + x.date + '" data-sched-reel="' + esc(r.id) + '" aria-label="' + esc(no + ' ' + DATE_NAME[x.date] + ' 변경') + '">' + DATE_NAME[x.date] + ' 변경</button>' : '') + '</li>';
+    }).join('');
+    if (r.fin) dates = '';
+    var more = !!(dates || log);
     var on = more && !!reelOpen[r.id];
     var toggle = ' data-reel-state="' + esc(r.id) + '" aria-expanded="' + on + '"';
-    // 상태는 지금 단계 하나만 적는다. '자세히'에는 날짜와 담당자만 둔다
-    var say = statusText(r);
+    // 상태는 지금 단계 하나만 적는다. '자세히'에는 편집자와 담당자, 날짜순 일과를 둔다
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       '<span class="pl per no"><span class="sr">릴스 </span>' + (r.no ? pad2(r.no) : '–') + '</span><div class="reel-body">' +
       '<div class="reel-top"><b>' + esc(r.topic || '주제 미정') + '</b>' + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
-      '<div class="reel-sub"><span class="reel-state ' + statusClass(r.fin ? '완료' : now ? now.status : '대기') + '">' + esc(say) + '</span>' +
+      '<div class="reel-sub">' + stateTag(r, now, no) +
         had.past + (lead && !r.fin && !on && !noDate(lead) ? dateItem(lead) : '') + '</div>' +
-      '<div class="reel-links">' + (notionLink(url, '노션') + folderLink(r).replace('드라이브 폴더', '드라이브').replace('드라이브 대표님 폴더', '드라이브') + had.files).replace(/ ↗/g, '') + '<button type="button" class="tl-open" data-tl="' + esc(r.id) + '" aria-label="' + esc(no) + ' 전체 일정 보기">일정 보기</button></div>' +
+      '<div class="reel-links">' + (notionLink(url, '노션') + folderLink(r).replace('드라이브 폴더', '드라이브').replace('드라이브 대표님 폴더', '드라이브')).replace(/ ↗/g, '') + '<button type="button" class="tl-open" data-tl="' + esc(r.id) + '" aria-label="' + esc(no) + ' 전체 일정 보기">일정 보기</button></div>' +
       had.fresh + fixWait(r, today) + rows.map(function (row) {
         return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
       }).join('') +
-      (on ? '<div class="reel-more"><p class="reel-meta">' + dates + '</p></div>' : '') +
+      (on ? '<div class="reel-more">' + (dates ? '<p class="reel-meta">' + dates + '</p>' : '') + (log ? '<ul class="tl">' + log + '</ul>' : '') + '</div>' : '') +
     '</div></li>';
   }
 
@@ -2976,6 +3000,57 @@
      규정: schedule-system/docs/04-modals-and-flows.md 10절
      ───────────────────────────────────────────── */
   var tl = null;
+  /* 릴스 제목 아래 상태를 누르면 여는 창. 고르면 바로 저장하고, 잘못 골랐으면 되돌리기로 돌린다 */
+  var stw = null;
+  function reelById(id) {
+    var hit = null;
+    buildRounds().rounds.forEach(function (g) { g.reels.forEach(function (r) { if (r.id === id) hit = { r: r, g: g }; }); });
+    return hit;
+  }
+  function openSt(id) {
+    var hit = reelById(id);
+    if (!hit) return;
+    var step = STAGE_STEP[hit.r.stage];
+    stw = { id: id, step: hit.r.steps[step] ? step : 'upload' };
+    $('st-modal').hidden = false;
+    document.body.classList.add('modal-open');
+    renderSt();
+    $('st-title').focus();
+  }
+  function closeSt() {
+    var id = stw && stw.id;
+    stw = null;
+    $('st-modal').hidden = true;
+    $('st-form').innerHTML = '';
+    document.body.classList.remove('modal-open');
+    if (id) focusBy('data-st', id, $('task-list'));
+  }
+  function renderSt() {
+    var hit = reelById(stw.id);
+    if (!hit) { closeSt(); return; }
+    var r = hit.r, t = r.steps[stw.step], now = t.status || '대기';
+    var list = stw.step === 'script' || stw.step === 'edit' ? ['대기', '진행 중', '검토 요청', '수정 중', '완료'] : ['대기', '완료'];
+    if (list.indexOf(now) < 0) list.splice(1, 0, now);
+    $('st-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="st-title" tabindex="-1" style="outline:0">상태 바꾸기</h2><p class="sheet-sub">' + esc('릴스 ' + pad2(r.no) + (r.topic ? ' · ' + r.topic : '')) + '</p></div>' +
+      '<button class="icon-btn" type="button" data-st-close aria-label="닫기">✕</button></div><div class="sc-body"><div class="sc-mode" role="group" aria-label="단계">' + STEPS.filter(function (st) { return r.steps[st.key]; }).map(function (st) {
+        return '<button type="button" data-st-step="' + st.key + '" aria-pressed="' + (st.key === stw.step) + '">' + st.short + '</button>';
+      }).join('') + '</div><ul class="st-list">' + list.map(function (v) {
+        return '<li><button type="button" class="' + statusClass(v) + '" data-st-set="' + v + '" aria-pressed="' + (v === now) + '">' + stepSay(stw.step, v) + (v === now ? '<span>지금</span>' : '') + '</button></li>';
+      }).join('') + '</ul></div>';
+  }
+  function onStClick(e) {
+    if (!stw) return;
+    var el = e.target.closest('button');
+    if (e.target === $('st-modal') || (el && el.hasAttribute('data-st-close'))) { closeSt(); return; }
+    if (!el) return;
+    var step = el.getAttribute('data-st-step'), set = el.getAttribute('data-st-set');
+    if (step) { stw.step = step; renderSt(); focusBy('data-st-step', step, $('st-form')); return; }
+    var hit = set && reelById(stw.id);
+    if (!hit) return;
+    var t = hit.r.steps[stw.step], say = stepSay(stw.step, set);
+    closeSt();
+    if ((t.status || '대기') !== set) setTaskStatus(t.id, set, '‘' + say + '’ 상태로 바꿨어요.');
+  }
   function tlReel() {
     var hit = null;
     if (tl) buildRounds().rounds.forEach(function (g) { g.reels.forEach(function (r) { if (r.id === tl.id) hit = { r: r, g: g }; }); });
@@ -4945,6 +5020,8 @@
       if (man) { openWho(man); return; }
       var ex = e.target.closest('[data-ext]');
       if (ex) { openExt(ex); return; }
+      var stOpen = e.target.closest('[data-st]');
+      if (stOpen) { openSt(stOpen.getAttribute('data-st')); return; }
       var chip = e.target.closest('[data-reel-state]');
       if (chip) {
         var reelId = chip.getAttribute('data-reel-state');
@@ -5054,6 +5131,7 @@
     $('cal-modal').addEventListener('click', function (e) { if (e.target === $('cal-modal') && !calPicked().length) closeCal(); });
 
     // 다음 회차 시작하기 창
+    $('st-modal').addEventListener('click', onStClick);
     $('mng-form').addEventListener('click', onMngClick);
     $('mng-form').addEventListener('input', onMngInput);
     $('mng-form').addEventListener('submit', function (e) { e.preventDefault(); if (mng && !mng.busy && mngChanged()) runMng(mng.view === 'round' ? 'bill' : mng.view); });
@@ -5124,6 +5202,7 @@
       if (!$('client-modal').hidden) { closeClientModal(); return; }
       if (link) { closeLink(); return; }
       if (mng) { if (mng.view !== 'round' && mng.view !== 'price' || !mngChanged()) closeMng(); return; }
+      if (stw) { closeSt(); return; }
       if (tl) { if (!tl.edit) closeTl(); return; }
       if (cal) { if (!calPicked().length) closeCal(); return; }
       if (who) { if (!Object.keys(who.v).length) closeWho(); return; }
