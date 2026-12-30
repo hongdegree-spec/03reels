@@ -88,7 +88,8 @@ async function editArrived(id, sigs) {
   if (!fresh || ['진행 중', '검토 요청', '수정 중'].indexOf(status) < 0) return false;
   const go = status === '진행 중' || (status === '수정 중' && !!seen);
   const patch = {};
-  patch[P.taskRule] = N.richText(N.withSeenEdit(rule, sigs));
+  const next = N.withSeenEdit(rule, sigs);
+  patch[P.taskRule] = N.richText(go ? N.withLog(next, '검토 요청', N.todayKst()) : next);
   if (go) patch[P.taskStatus] = N.selectProp('검토 요청');
   await N.updatePage(id, patch);
   return go;

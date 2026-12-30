@@ -130,7 +130,9 @@ async function handleDue(res, id, body) {
   }
   const task = N.mapTaskPage(page);
   if (task.status === '완료') {
-    return N.send(res, 409, { ok: false, error: '이미 완료된 단계라 날짜를 바꾸지 않았어요.' });
+    // 끝난 촬영은 실제로 찍은 날을 나중에도 바로잡을 수 있다. 다른 단계의 지난 날짜는 그대로 둔다
+    if (task.step !== 'shoot') return N.send(res, 409, { ok: false, error: '이미 완료된 단계라 날짜를 바꾸지 않았어요.' });
+    if (due > N.todayKst()) return N.send(res, 400, { ok: false, error: '촬영이 완료된 릴스예요. 오늘까지의 날짜를 골라 주세요.' });
   }
   const current = dueKey(task.due);
   if (current !== dueKey(body.expected) && current !== dueKey(start)) {
@@ -166,9 +168,11 @@ async function handlePeople(res, id, body) {
   const props = page.properties;
   const task = N.mapTaskPage(page);
   const patch = {};
+  let rule = N.plainRichText(props[N.P.taskRule]);
+  const before = rule;
   if (body.assignee !== undefined) {
     const ids = N.cleanIds(body.people);
-    patch[N.P.taskRule] = N.richText(N.withAssignee(N.plainRichText(props[N.P.taskRule]), clean(body.assignee) || N.NOBODY, ids.length > 0));
+    rule = N.withAssignee(rule, clean(body.assignee) || N.NOBODY, ids.length > 0);
     if (ids.length || N.personIds(props[N.P.taskPeople]).length) patch[N.P.taskPeople] = N.peopleProp(ids);
   }
   if (body.editor !== undefined) {
@@ -176,7 +180,11 @@ async function handlePeople(res, id, body) {
     patch[N.P.taskEditor] = N.richText(clean(body.editor));
   }
   const status = body.start === true && task.status === '대기' ? '진행 중' : '';
-  if (status) patch[N.P.taskStatus] = N.selectProp(status);
+  if (status) {
+    patch[N.P.taskStatus] = N.selectProp(status);
+    rule = N.withLog(rule, status, N.todayKst());
+  }
+  if (rule !== before || body.assignee !== undefined) patch[N.P.taskRule] = N.richText(rule);
   await N.updatePage(id, patch);
   return N.send(res, 200, { ok: true, id: id, status: status || task.status });
 }
@@ -210,11 +218,14 @@ async function handlePatch(req, res) {
   const patch = {};
   patch[N.P.taskStatus] = N.selectProp(status);
   // 편집 피드백 완료: 피드백한 날과 그때 있던 편집본을 적어 두고, 그 뒤에 올라온 파일만 수정본으로 본다
-  if (status === '수정 중' && N.mapTaskPage(page).step === 'edit') {
-    let rule = N.withFeedback(N.plainRichText(page.properties[N.P.taskRule]), new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10));
+  const task = N.mapTaskPage(page);
+  const before = N.plainRichText(page.properties[N.P.taskRule]);
+  let rule = body.undo === true ? N.withoutLog(before, task.status) : (status === task.status ? before : N.withLog(before, status, N.todayKst()));
+  if (status === '수정 중' && task.step === 'edit' && body.undo !== true) {
+    rule = N.withFeedback(rule, N.todayKst());
     if (Array.isArray(body.seen)) rule = N.withSeenEdit(rule, body.seen.map(String).filter(function (s) { return /^[\w-]{1,60}$/.test(s); }).slice(0, 30));
-    patch[N.P.taskRule] = N.richText(rule);
   }
+  if (rule !== before) patch[N.P.taskRule] = N.richText(rule);
   await N.updatePage(id, patch);
 
   return N.send(res, 200, { ok: true, id: id, status: status });

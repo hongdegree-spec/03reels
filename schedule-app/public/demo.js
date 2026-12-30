@@ -29,10 +29,17 @@
     if (o.files) files[id] = o.files;
     return id;
   }
-  function found(name, list, sure) {
-    return { sure: sure !== false, why: sure === false ? '번호가 달라 주제로 찾은 폴더예요.' : '', files: list.map(function (f) { return { id: name + f, sig: name + f, name: f, url: 'https://drive.google.com/file/d/demo', at: off(-1) + ' 14:20' }; }) };
+  function found(name, list, sure, day) {
+    return { sure: sure !== false, why: sure === false ? '번호가 달라 주제로 찾은 폴더예요.' : '', files: list.map(function (f) { return { id: name + f, sig: name + f, name: f, url: 'https://drive.google.com/file/d/demo', at: (day || off(-1)) + ' 14:20' }; }) };
   }
   var OK = '완료';
+  // 상태를 바꾼 날의 기록 (s 시작 · r 검토 요청 · f 피드백 · d 완료)
+  var LOG_OF = { '진행 중': 's', '검토 요청': 'r', '수정 중': 'f', '완료': 'd' };
+  function log(t, status, undo) {
+    t.history = (t.history || []).slice();
+    if (undo) { if ((t.history[t.history.length - 1] || {}).k === LOG_OF[t.status]) t.history.pop(); }
+    else if (LOG_OF[status] && status !== t.status) t.history.push({ k: LOG_OF[status], d: today });
+  }
   var i;
 
   // 대표님A: 회차가 곧 끝나 연장 확인
@@ -64,8 +71,8 @@
   reel('d', 2, { round: '1회차', start: off(-9), end: off(21), topic: '바른 자세 만들기', script: off(-8), shoot: off(-7), upload: today, editor: '편집자1', st: { script: OK, shoot: OK, edit: OK } });
   reel('d', 3, { round: '1회차', start: off(-9), end: off(21), topic: '목 풀기', script: off(-2), shoot: off(1), upload: off(10), st: { script: OK } });
   // 피드백하고 2일이 지났는데 수정본이 없는 릴스
-  reel('d', 4, { round: '1회차', start: off(-9), end: off(21), topic: '어깨 풀기', script: off(-8), shoot: off(-7), upload: off(12), editor: '편집자1', st: { script: OK, shoot: OK, edit: '수정 중' }, files: { name: '04어깨풀기', shoot: found('s5', ['IMG_2150.MOV']), edit: found('e5', ['어깨풀기_1차.mp4']) } });
-  tasks.forEach(function (t) { if (t.id === 'd-r4-edit') { t.feedback_at = off(-2); t.edit_seen = ['e5어깨풀기_1차.mp4']; } });
+  reel('d', 4, { round: '1회차', start: off(-9), end: off(21), topic: '어깨 풀기', script: off(-8), shoot: off(-7), upload: off(12), editor: '편집자1', st: { script: OK, shoot: OK, edit: '수정 중' }, files: { name: '04어깨풀기', shoot: found('s5', ['IMG_2150.MOV'], true, off(-6)), edit: found('e5', ['어깨풀기_1차.mp4'], true, off(-3)) } });
+  tasks.forEach(function (t) { if (t.id === 'd-r4-edit') { t.history = [{ k: 's', d: off(-6) }, { k: 'r', d: off(-3) }, { k: 'f', d: off(-2) }]; t.feedback_at = off(-2); t.edit_seen = ['e5어깨풀기_1차.mp4']; } });
   // 대표님E: 날짜를 아직 정하지 않은 새 회차
   client('e', '대표님E');
   for (i = 1; i <= 4; i += 1) reel('e', i, { round: '1회차', start: off(-2), end: off(28), topic: '' });
@@ -164,8 +171,8 @@
       if (b.assignee !== undefined || b.editor !== undefined) {
         if (b.assignee !== undefined) { t.assignee = b.assignee; t.assignee_ids = b.people || []; }
         if (b.editor !== undefined) t.editor = b.editor;
-        if (b.start && t.status === '대기') t.status = '진행 중';
-      } else if (b.status) { t.status = b.status; if (b.seen) t.edit_seen = b.seen; if (b.status === '수정 중') t.feedback_at = today; }
+        if (b.start && t.status === '대기') { log(t, '진행 중'); t.status = '진행 중'; }
+      } else if (b.status) { log(t, b.status, b.undo); t.status = b.status; if (b.seen) t.edit_seen = b.seen; if (b.status === '수정 중') t.feedback_at = today; }
       else {
         t.due = b.time ? b.due + 'T' + b.time + ':00+09:00' : b.due;
         if (t.step === 'upload' && byId(t.parent_id)) byId(t.parent_id).due = b.due;
