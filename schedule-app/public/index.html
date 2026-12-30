@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root {
-    --bg: #F4F5F7;
+    --bg: #ECEEF2;
     --surface: #FFFFFF;
     --surface-2: #F7F8FA;
     --line: #E5E7EB;
@@ -303,13 +303,12 @@
   .pl.ok { background: var(--green-bg); color: var(--green); }
   .pl.per { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
   .pn {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
-    padding: 18px 20px; margin-bottom: 12px;
+    /* 구역은 박스로 가두지 않고 바닥에 둔다. 흰 카드는 할 일 1건, 릴스 1편에만 쓴다 */
+    margin: 0 0 36px;
   }
-  .pn.ug { border: 2px solid var(--line-strong); padding: 17px 19px; }
   .pn-head {
     display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
-    padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line);
+    margin-bottom: 12px;
   }
   .pn-head:last-child { padding-bottom: 0; margin-bottom: 0; border-bottom: 0; }
   .pn-head .cy-toggle { margin-left: auto; }
@@ -320,10 +319,12 @@
   .urs { display: grid; gap: 8px; }
   .ur {
     display: grid; grid-template-columns: 116px minmax(0, 1fr) minmax(0, 1.25fr) 250px; gap: 4px 16px;
-    align-items: center; padding: 11px 13px; background: var(--surface-2);
-    border: 1px solid var(--line); border-radius: 13px; cursor: pointer;
+    align-items: center; padding: 14px 18px; background: var(--surface); border-radius: 16px; cursor: pointer;
   }
-  .ur > .pl { text-align: center; padding: 5px 6px; }
+  .ur > .pl { white-space: normal; }
+  /* 상태와 기간은 배경 없이 글자만 */
+  .ur .pl, .cy .pl { padding: 0; background: none; box-shadow: none; font-size: 13px; }
+  .ur .pl.per, .cy .pl.per { color: var(--text-2); }
   .ur-who { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-width: 0; }
   .ur-go { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 16px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.35; text-align: left; cursor: pointer; }
   .ur-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
@@ -344,31 +345,27 @@
   .flash { animation: flash 2.4s ease-out; border-radius: 10px; }
   @keyframes flash { 0%, 55% { background: var(--accent-bg); box-shadow: 0 0 0 6px var(--accent-bg); } }
   .cy {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-    padding: 14px 16px; margin-bottom: 9px; scroll-margin-top: 110px;
+    margin-bottom: 32px; scroll-margin-top: 110px;
   }
   .cy:last-child { margin-bottom: 0; }
-  .cy.hot { border-color: var(--line-strong); }
   .cy-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
   .cy-main { min-width: 0; flex: 1; }
-  .cy-title { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; }
-  .cy-title h3 { margin: 0 4px 0 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .cy-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; }
+  .cy-title h3 { margin: 0 4px 0 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
   .cy-sum { display: flex; flex-wrap: wrap; gap: 3px 0; margin-top: 6px; font-size: 13px; color: var(--text-2); }
   .cy-sum > span:not(:last-child)::after { content: '·'; margin: 0 8px; color: var(--muted); }
   .cy-sum .none { color: var(--accent-ink); font-weight: 600; }
   .cy-sum .late { color: var(--red); font-weight: 600; }
-  .cy-toggle { flex-shrink: 0; min-width: 84px; background: var(--surface-2); }
-  .cy-toggle[aria-expanded="true"] { background: var(--accent-bg); color: var(--accent-ink); }
+  .cy-toggle, .cy-toggle:hover { flex-shrink: 0; padding: 0; border: 0; background: none; color: var(--text-2); }
   .cy-bars {
     display: grid; grid-template-columns: repeat(4, minmax(0, 110px)); gap: 6px 20px;
     margin-top: 11px; font-size: 12px; color: var(--text-2);
   }
-  .cy-bars i { display: block; height: 7px; margin-top: 4px; border-radius: 7px; background: #EEF0F3; overflow: hidden; }
+  .cy-bars i { display: block; height: 7px; margin-top: 4px; border-radius: 7px; background: #DADDE3; overflow: hidden; }
   .cy-bars u { display: block; height: 100%; border-radius: 7px; background: var(--accent); }
   .cy-bars .full u { background: var(--green); }
-  .reels { margin-top: 13px; border-top: 1px solid var(--line); }
-  .reel { padding: 12px 0; border-bottom: 1px solid var(--line); }
-  .reel:last-child { border-bottom: 0; padding-bottom: 0; }
+  .reels { display: grid; gap: 10px; margin-top: 14px; }
+  .reel { min-width: 0; padding: 16px 18px 12px; border-radius: 16px; background: var(--surface); }
   .reel-top { display: flex; align-items: center; gap: 8px; }
   .reel-top b { flex: 1; min-width: 0; }
   .reel-top .per { flex-shrink: 0; }
@@ -381,7 +378,7 @@
   .trail.new a { color: inherit; }
   .trail.maybe { color: var(--text-2); }
   .more { margin-left: auto; padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text-2); cursor: pointer; }
-  .reel-more { margin-top: 6px; padding: 2px 12px 10px; border-radius: 11px; background: var(--surface-2); }
+  .reel-more { margin-top: 6px; padding: 4px 0 6px; border-top: 1px solid var(--line); }
   .reel-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-top: 4px; }
   .reel-links .notion-link, .reel-links .tl-open { padding: 2px 0; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
   .tl-open { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent-ink); cursor: pointer; }
@@ -420,8 +417,7 @@
     color: var(--text-2); cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px;
   }
   .dt:hover { background: var(--surface-2); }
-  .dt.none { background: var(--accent-bg); color: var(--accent-ink); padding: 2px 8px; margin: 0; border-radius: 999px; text-decoration: none; }
-  .dt.none:hover { filter: brightness(.96); }
+  .dt.none { color: var(--accent-ink); text-decoration: none; }
   .others { display: flex; flex-direction: column; gap: 8px; }
   .fold-btn {
     width: 100%; min-height: 46px; padding: 8px 16px; border: 0; border-radius: 13px; background: #E9EBEF;
@@ -665,10 +661,9 @@
     .pcell .pv { font-size: 13px; }
   }
   @media (max-width: 620px) {
-    .pn { padding: 15px 13px; border-radius: 16px; }
-    .pn.ug { padding: 14px 12px; }
-    .ur { grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 12px; }
-    .ur > .pl { justify-self: start; padding: 3px 10px; }
+    .ur { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 16px; }
+    .reel { padding: 16px 16px 10px; }
+    .ur > .pl { justify-self: start; }
     .ur-go { width: auto; font-size: 15px; }
     .ur > .ur-say { margin-top: 3px; font-size: 16.5px; font-weight: 700; }
     .ur-act { gap: 7px; margin-top: 5px; }
@@ -676,7 +671,6 @@
     .ur .btn.sub { font-size: 13.5px; }
     .reel-do { display: block; }
     .reel-do .btn { height: 42px; }
-    .cy { padding: 13px 12px; }
     .cy-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 10px; }
     .cy-main { display: contents; }
     .cy-toggle { grid-area: 1 / 2; min-width: 0; }
@@ -704,6 +698,52 @@
   @media (max-width: 380px) {
     .form-grid { grid-template-columns: 1fr; }
     .field.span-2 { grid-column: auto; }
+  }
+  /* ── 플랫 스타일 (2026-12-30 사용자 지시) ───────────────
+     회색 바닥 → 흰 카드 한 겹까지만. 카드 안에서는 박스와 배경색 대신 글자, 여백, 가는 선으로 나눈다 */
+  .badge, .badge.ok, .badge.warn, .badge.err, .badge.loading { padding: 0 6px 0 0; background: none; font-size: 12.5px; }
+  .top-actions .btn.ghost { padding: 0 8px; border: 0; background: none; font-weight: 600; }
+  .tab-count, .tab.active .tab-count { min-width: 0; padding: 0; background: none; color: var(--muted); font-size: 13px; }
+  .pn-head .pl { padding: 0; background: none; font-size: 15px; }
+  .card, .empty-card, .empty-mini, .task { border: 0; box-shadow: none; }
+  .quick-add { padding: 8px 18px 12px; margin-bottom: 28px; gap: 4px; }
+  .quick-add .field-input { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .quick-add select.field-input { -webkit-appearance: none; appearance: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a919e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right center; padding-right: 16px; text-overflow: ellipsis; }
+  .quick-add .field-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .quick-add .qa-title { height: 46px; font-size: 16px; font-weight: 500; }
+  .quick-add .qa-submit { align-self: center; height: 34px; padding: 0 14px; }
+  .qa-opts { padding-top: 10px; border-top: 1px solid var(--line); gap: 8px 18px; }
+  .quick-add .mini-field .field-input { height: 28px; font-size: 14px; }
+  .mini-field > span { padding: 0; font-size: 12px; }
+  .chips { gap: 18px; }
+  .chip, .chip:hover, .chip.active, .chip.client-chip { height: 34px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 14.5px; }
+  .chip { color: var(--muted); }
+  .chip.active { color: var(--text); font-weight: 700; }
+  .chip.client-chip { color: var(--accent-ink); }
+  .filter-bar { margin-bottom: 14px; }
+  .ur .btn, .reel-do .btn { flex: 0 0 auto; height: 38px; padding: 0 16px; border-radius: 10px; font-size: 14px; }
+  .ur .btn.sub, .ur .btn.sub:hover, .reel-do .btn.sub, .reel-do .btn.sub:hover { padding: 0 8px; border: 0; background: none; font-size: 13.5px; font-weight: 600; }
+  .ur-act, .reel-do .ur-act { flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: 4px; }
+  .cy .tools .btn, .cy-tools .btn { padding: 0; border: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 600; }
+  .cy-tools { gap: 4px 18px; }
+  .cy-head { align-items: flex-start; }
+  .cy-toggle.btn { padding: 0; justify-content: flex-end; }
+  .fold-btn, .fold-btn:hover { padding-left: 0; padding-right: 0; border: 0; background: none; }
+  .client-card { padding: 18px; border: 0; border-radius: 16px; box-shadow: none; }
+  .client-actions { gap: 4px 18px; }
+  .client-actions .btn, .client-actions .btn:hover { padding: 0; border: 0; background: none; color: var(--text-2); font-size: 13px; font-weight: 600; }
+  .client-actions .btn.danger { color: var(--red); }
+  .grid4 { gap: 0; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); background: none; }
+  .pcell, .pcell.all-done { padding: 0; border: 0; background: none; text-align: left; }
+  @media (max-width: 620px) {
+    .ur-act { justify-content: flex-start; margin-top: 8px; }
+    .reel-do .ur-act { margin-top: 0; }
+    .ur > .ur-say { font-size: 16px; }
+    .reel-do { display: flex; }
+    .reel-do .btn, .ur .btn { height: 38px; font-size: 14px; }
+    .top-actions { gap: 4px; }
+    .client-head { gap: 10px; }
+    .brand-sub { white-space: nowrap; }
   }
 </style>
 </head>
@@ -757,7 +797,7 @@
 
       <form class="card quick-add" id="quick-form" autocomplete="off">
         <div class="qa-row">
-          <input class="field-input qa-title" id="qa-title" type="text" maxlength="120" placeholder="단건 할 일 빠르게 추가 (예: 최태영 썸네일 수정)" aria-label="할 일 제목" required>
+          <input class="field-input qa-title" id="qa-title" type="text" maxlength="120" placeholder="할 일 추가 (예: 썸네일 수정)" aria-label="할 일 제목" required>
           <button class="btn primary qa-submit" id="qa-submit" type="submit">추가</button>
         </div>
         <div class="qa-opts">
