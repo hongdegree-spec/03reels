@@ -335,7 +335,7 @@
   .cy-title h3 { margin: 0 4px 0 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
   .cy-sum { display: flex; flex-wrap: wrap; gap: 3px 0; margin-top: 6px; font-size: 13px; color: var(--text-2); }
   .cy-sum > span:not(:last-child)::after { content: '·'; margin: 0 8px; color: var(--muted); }
-  .cy-sum .none { color: var(--accent-ink); font-weight: 600; }
+  .cy-sum .none { color: var(--text-2); font-weight: 600; }
   .cy-sum .late { color: var(--red); font-weight: 600; }
   .cy-toggle, .cy-toggle:hover { flex-shrink: 0; padding: 0; border: 0; background: none; color: var(--text-2); }
   .cy-bars {
@@ -368,16 +368,16 @@
   .tl li:first-child { border-top: 0; }
   .tl time { font-size: 13px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
   .tl b { font-weight: 600; }
-  .tl li.plan b { color: var(--accent-ink); }
+  .tl li.plan b { color: var(--text); }
   .tl li.none b { color: var(--muted); font-weight: 500; }
   .tl li.on { background: var(--accent-bg); box-shadow: -8px 0 0 var(--accent-bg), 8px 0 0 var(--accent-bg); }
   .tl small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); overflow-wrap: anywhere; }
   .tl .btn { height: 34px; padding: 0 11px; font-size: 12.5px; }
   .reel-top b { font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
-  .reel-top b em { font-style: normal; font-weight: 700; color: var(--accent-ink); margin-right: 5px; }
+  .reel-top b em { font-style: normal; font-weight: 700; color: var(--text); margin-right: 5px; }
   .reel.fin .reel-top b { color: var(--muted); font-weight: 500; }
   .reel-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
-  .reel-meta em { font-style: normal; font-weight: 700; color: var(--accent-ink); }
+  .reel-meta em { font-style: normal; font-weight: 700; color: var(--text); }
   .reel-meta em.bad { color: var(--red); }
   .reel-meta em.ok { color: var(--green); }
   .reel-meta i { font-style: normal; font-weight: 600; color: var(--text-2); }
@@ -488,7 +488,7 @@
   .sc-sec { border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; }
   .sc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
   .sc-top h3 { margin: 0; font-size: 15.5px; font-weight: 700; letter-spacing: -0.01em; }
-  .sc-top h3 span { margin-left: 5px; font-size: 13px; font-weight: 600; color: var(--accent-ink); }
+  .sc-top h3 span { margin-left: 5px; font-size: 13px; font-weight: 600; color: var(--muted); }
   .sc-mode { display: inline-flex; padding: 3px; border-radius: 10px; background: #ECEEF2; }
   .sc-mode button {
     border: 0; background: none; height: 30px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
@@ -505,7 +505,7 @@
   .sc-picks label { display: flex; align-items: flex-start; gap: 9px; padding: 6px 2px; cursor: pointer; font-size: 14px; line-height: 1.4; }
   .sc-picks input { width: 18px; height: 18px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--accent); }
   .sc-name { min-width: 0; font-size: 14px; line-height: 1.4; }
-  .sc-name em { font-style: normal; font-weight: 700; color: var(--accent-ink); margin-right: 5px; }
+  .sc-name em { font-style: normal; font-weight: 700; color: var(--text); margin-right: 5px; }
   .sc-name small { display: block; font-size: 12px; color: var(--muted); }
   .sc-each li { display: grid; grid-template-columns: minmax(0, 1fr) 160px; align-items: center; gap: 4px 12px; padding: 7px 0; border-top: 1px solid var(--line); }
   .sc-each li.wt { grid-template-columns: minmax(0, 1fr) 150px 120px; }
@@ -549,7 +549,7 @@
   .sc-foot p.bad { color: var(--red); font-weight: 600; }
   /* ── 월 달력 (모든 날짜 고르기 공통) ── */
   .cal { border: 1px solid var(--line); border-radius: 14px; padding: 10px 8px 9px; background: var(--surface); }
-  .cal-ask { margin: 0 4px 6px; font-size: 14px; font-weight: 700; color: var(--accent-ink); }
+  .cal-ask { margin: 0 4px 6px; font-size: 14px; font-weight: 700; color: var(--text); }
   .cal-top { display: flex; align-items: center; justify-content: space-between; }
   .cal-top b { font-size: 16px; letter-spacing: -0.02em; }
   .cal-top button { width: 44px; height: 40px; border: 0; border-radius: 10px; background: none; font-size: 20px; cursor: pointer; color: var(--text-2); }
@@ -721,7 +721,7 @@
   .ur .pl, .cy .pl, .ur .pl.per, .cy .pl.per, .mr .pl, .mr .pl.per, #mng-form .pl { padding: 0; border-radius: 0; background: none; box-shadow: none; font-size: 14px; font-weight: 500; line-height: 21px; color: var(--muted); }
   .ur .pl.bad, .cy .pl.bad, .mr .pl.bad, #mng-form .pl.bad { color: var(--red); }
   .ur .pl.ok, .cy .pl.ok, .mr .pl.ok, #mng-form .pl.ok { color: var(--green); }
-  .ur .pl.blue, .cy .pl.blue, .mr .pl.blue, #mng-form .pl.blue { color: var(--accent-ink); }
+  .ur .pl.blue, .cy .pl.blue, .mr .pl.blue, #mng-form .pl.blue { color: var(--text-2); }
   .ur-day { font-size: 14px; font-weight: 400; color: inherit; }
   .ur-who > :not(:last-child)::after, .ur-tag > :not(:last-child)::after, .cy-sub > :not(:last-child)::after, .reel-sub > :not(:last-child)::after, .reel-links > :not(:last-child)::after { content: '·'; display: inline-block; margin: 0 6px; color: #8b95a1; text-decoration: none; }
   .ur > .ur-act { display: contents; }
@@ -787,10 +787,10 @@
   .more[aria-expanded="true"] i { transform: rotate(-135deg) translate(-2px, -2px); }
   .reel-sub { display: flex; flex-wrap: wrap; align-items: center; margin-top: 2px; font-size: 14px; line-height: 21px; color: var(--muted); }
   .reel-state { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text-2); cursor: pointer; }
-  .reel-state.s-run { color: var(--accent-ink); }
+  .reel-state.s-run { color: var(--text); }
   .reel-state.s-done { color: var(--green); }
   .reel-sub .dt { margin: 0; padding: 0; font-weight: 400; color: inherit; }
-  .reel-sub em { font-style: normal; font-weight: 500; color: var(--accent-ink); }
+  .reel-sub em { font-style: normal; font-weight: 500; color: var(--text-2); }
   .reel-sub em.bad { color: var(--red); }
   .reel-sub em.ok { color: var(--green); }
   .reel-links { gap: 0; margin-top: 6px; color: var(--muted); }
@@ -811,7 +811,7 @@
   .task-meta { font-size: 14px; }
   .tag, .tag.t-client, .tag.t-step, .tag.t-step[class*="st-"], .tag.t-due { height: auto; padding: 0; background: none; font-size: 14px; font-weight: 500; color: var(--muted); }
   .tag.t-due.over { color: var(--red); }
-  .tag.t-due.today { color: var(--accent-ink); }
+  .tag.t-due.today { color: var(--text); }
   .fold-btn, .fold-btn:hover { padding: 8px; border-radius: 0; background: none; font-size: 15px; font-weight: 600; color: var(--muted); }
 
   /* 대표님 */
@@ -876,6 +876,14 @@
   .cal-d.in { background: #e8f3ff; }
   .sheet-actions .btn { height: 52px; padding: 0 18px; border-radius: 15px; font-size: 16px; }
   .ex-ask { font-size: 19px; line-height: 28px; }
+  /* 일정 보기: 달력은 위에 고정하고 아래 목록만 넘긴다. 화면이 아주 낮으면 함께 넘긴다 */
+  .tl-cal .cal-key { display: none; }
+  .tl-period { min-height: 40px; margin: 0 0 2px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--accent-ink); cursor: pointer; }
+  .tl-cal .cal-d { min-height: 42px; }
+  @media (min-height: 560px) {
+    .tl-cal { position: sticky; top: 0; z-index: 2; margin: -10px 0 -24px; padding: 0 0 8px; background: #fff; box-shadow: 0 1px 0 #e5e8eb; }
+    .tl-cal + .sc-sec { padding-top: 24px; }
+  }
   .ex-run li, .ex-slots li, .tl li { border-color: #e5e8eb; font-size: 16px; }
   .ex-run .pl { padding: 0; background: none; font-size: 15px; }
   .link-btn { align-self: flex-start; font-size: 15px; font-weight: 500; color: var(--muted); text-underline-offset: 4px; }
@@ -3021,12 +3029,11 @@
     var body = $('tl-form').querySelector('.sc-body');
     var top = body ? body.scrollTop : 0;
     var list = reelEvents(r, today);
-    var rowsTop = '';
+    var named = g.title + ' · 릴스 ' + pad2(r.no) + (r.topic ? ' · ' + r.topic : '');
     if (!tl.month) {
       var near = list.filter(function (x) { return x.d.slice(0, 7) === today.slice(0, 7); })[0] || list.filter(function (x) { return x.d >= today; })[0] || list[list.length - 1];
       tl.month = (near ? near.d : today).slice(0, 7);
     }
-    if (g.kind === 'round' && g.client) rowsTop = '<li class="period"><time>회차 기간</time><span><b>' + slashDate(g.start) + '~' + slashDate(g.end) + '</b></span><button type="button" class="btn" data-tl-period>회차 기간 변경</button></li>';
     var marks = {};
     list.forEach(function (x) { (marks[x.d] = marks[x.d] || []).push({ step: x.step, done: !x.plan, text: x.text, say: x.say }); });
     function dateBtn(k) {
@@ -3043,11 +3050,11 @@
     DATE_STEPS.forEach(function (k) { if (r.steps[k] && !r[k].d && !(k === 'script' && isDone(r.steps[k]))) empty(isDone(r.steps[k]) ? STEP_SHORT[k] + ' 완료 · 날짜 기록 없음' : DATE_NAME[k] + ' 미정', dateBtn(k)); });
     var e = r.steps.edit;
     if (e && e.status !== '대기' && !(e.history || []).some(function (h) { return h.k === 's'; })) empty('편집 넘긴 날 · 기록 없음');
-    $('tl-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="tl-title" tabindex="-1" style="outline:0">' + (tl.edit ? '촬영일 ' + (r.shoot.d ? '변경' : '적기') : '릴스 일정') + '</h2><p class="sheet-sub">' + esc(g.title + ' · 릴스 ' + pad2(r.no) + (r.topic ? ' · ' + r.topic : '')) + '</p></div>' +
-      '<button class="icon-btn" type="button" data-tl-close aria-label="닫기">✕</button></div><div class="sc-body"><section class="sc-sec">' +
-      calHtml({ month: tl.month, value: tl.edit ? tl.d : tl.day, ask: tl.edit ? '실제로 촬영한 날을 골라 주세요' : '지난 일과 예정', start: g.start, end: g.end, due: '', marks: marks }) +
+    $('tl-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="tl-title" tabindex="-1" style="outline:0">' + (tl.edit ? '촬영일 ' + (r.shoot.d ? '변경' : '적기') : '릴스 일정') + '</h2><p class="sheet-sub">' + esc(tl.edit ? named : g.title + (g.start ? ' · 회차 기간 ' + slashDate(g.start) + '~' + slashDate(g.end) : '')) + '</p></div>' +
+      '<button class="icon-btn" type="button" data-tl-close aria-label="닫기">✕</button></div><div class="sc-body"><section class="sc-sec' + (tl.edit ? '' : ' tl-cal') + '">' + (!tl.edit && g.kind === 'round' && g.client ? '<button type="button" class="tl-period" data-tl-period>회차 기간 변경</button>' : '') +
+      calHtml({ month: tl.month, value: tl.edit ? tl.d : tl.day, ask: tl.edit ? '실제로 촬영한 날을 골라 주세요' : '', start: g.start, end: g.end, due: '', marks: marks }) +
       (tl.edit ? '<label class="who-row" style="margin-top:8px"><span>시간 (선택)</span><input class="field-input" type="time" data-tl-time value="' + esc(tl.time) + '"></label>' : '') + '</section>' +
-      (tl.edit ? '' : '<section class="sc-sec"><ul class="tl">' + rowsTop + rows.join('') + '</ul></section>') + '</div>' +
+      (tl.edit ? '' : '<section class="sc-sec"><div class="sc-top"><h3>' + esc('릴스 ' + pad2(r.no) + (r.topic ? ' · ' + r.topic : '')) + '<span>지난 일과 예정</span></h3></div><ul class="tl">' + rows.join('') + '</ul></section>') + '</div>' +
       (tl.edit ? '<div class="sc-foot"><p id="tl-msg" role="status"></p><div class="sheet-actions"><button class="btn" type="button" data-tl-back>취소</button><button class="btn primary wide" type="submit" id="tl-save"></button></div></div>' : '');
     $('tl-form').querySelector('.sc-body').scrollTop = top;
     refreshTl(r);
@@ -3084,6 +3091,15 @@
       if (tl.edit) { tl.d = d; tl.msg = ''; tl.bad = false; } else tl.day = tl.day === d ? '' : d;
       renderTl();
       focusBy('data-cal-day', d, $('tl-form'));
+      // 달력에서 고른 날의 줄이 가려져 있으면 보이게 내린다
+      var row = !tl.edit && $('tl-form').querySelector('.tl li.on');
+      if (row) {
+        var pane = $('tl-form').querySelector('.sc-body'), top = $('tl-form').querySelector('.tl-cal');
+        var a = row.getBoundingClientRect(), b = pane.getBoundingClientRect();
+        var from = getComputedStyle(top).position === 'sticky' ? top.getBoundingClientRect().bottom : b.top;
+        if (a.top < from) pane.scrollTop -= from - a.top;
+        else if (a.bottom > b.bottom) pane.scrollTop += Math.min(a.bottom - b.bottom, a.top - from);
+      }
     }
   }
   async function moveCal(hit, id) {
@@ -3248,7 +3264,7 @@
     var from = addDays(first, -first.getUTCDay());
     var lastDay = addDays(parseYmd(monthMove(o.month, 1) + '-01'), -1);
     var weeks = Math.ceil((first.getUTCDay() + lastDay.getUTCDate()) / 7);
-    var html = '<p class="cal-ask">' + esc(o.ask) + '</p><div class="cal-top"><button type="button" data-cal-move="-1" aria-label="이전 달">‹</button>' +
+    var html = (o.ask ? '<p class="cal-ask">' + esc(o.ask) + '</p>' : '') + '<div class="cal-top"><button type="button" data-cal-move="-1" aria-label="이전 달">‹</button>' +
       '<b aria-live="polite">' + Number(o.month.slice(0, 4)) + '년 ' + Number(o.month.slice(5)) + '월</b><button type="button" data-cal-move="1" aria-label="다음 달">›</button></div>' +
       '<div class="cal-grid">' + WEEKDAY.map(function (w, i) { return '<span class="cal-wd' + (i ? (i === 6 ? ' sat' : '') : ' sun') + '" aria-hidden="true">' + w + '</span>'; }).join('');
     for (var i = 0; i < weeks * 7; i += 1) {
