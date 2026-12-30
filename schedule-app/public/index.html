@@ -1033,7 +1033,7 @@
     <div class="form-grid">
       <label class="field">
         <span class="field-label">대표님명 <em>*</em></span>
-        <input class="field-input" id="c-name" type="text" maxlength="40" placeholder="예: 최태영" required>
+        <input class="field-input" id="c-name" type="text" maxlength="40" placeholder="예: 홍길동" required>
       </label>
       <label class="field">
         <span class="field-label">월 진행 편수 <em>*</em></span>
@@ -2518,6 +2518,7 @@
     mng = { g: g, client: g.client, view: 'round', paid: b ? isDone(b) : null, was: b ? isDone(b) : null, amount: String(amount), had: b ? String(amount) : '', keep: !g.reels[0].app, busy: false, msg: '' };
     showMng();
   }
+  function autoEndHtml(attr, on) { return '<label class="mg-auto"><input type="checkbox" ' + attr + (on ? ' checked' : '') + '>종료일을 한 달 뒤로 자동 설정</label>'; }
   /* 일정 보기에서 연다. 취소하거나 저장하면 보던 릴스의 일정으로 돌아간다 */
   function openPeriod(hit) {
     mng = { g: hit.g, client: hit.g.client, view: 'period', reel: hit.r.id, from: hit.g.start, to: hit.g.end, auto: hit.g.end === monthEnd(hit.g.start), at: 'from', month: '', busy: false, msg: '' };
@@ -2570,7 +2571,7 @@
         '<section class="sc-sec"><div class="sc-row">' + [['from', '시작일'], ['to', '종료일']].map(function (o) {
           if (o[0] === 'to' && mng.auto) return '<label>' + o[1] + '<span class="field-input dfield fixed">' + dayFieldText(mng.to) + '</span></label>';
           return '<label>' + o[1] + '<button type="button" class="field-input dfield" data-mng-at="' + o[0] + '" aria-pressed="' + (mng.at === o[0]) + '" aria-label="' + o[1] + ' ' + dayFieldText(mng[o[0]]) + '">' + dayFieldText(mng[o[0]]) + '</button></label>';
-        }).join('') + '</div><label class="mg-auto"><input type="checkbox" data-mng-auto' + (mng.auto ? ' checked' : '') + '>종료일을 한 달 뒤로 자동 설정</label></section>';
+        }).join('') + '</div>' + autoEndHtml('data-mng-auto', mng.auto) + '</section>';
       var warn = [];
       if (mng.to <= mng.from) warn.push('종료일은 시작일보다 뒤여야 해요');
       else {
@@ -4250,7 +4251,7 @@
     var g = m.rounds.concat(m.stopped).filter(function (x) { return x.id === el.getAttribute('data-ext-round'); })[0];
     if (!g) return;
     var view = el.getAttribute('data-ext');
-    ext = { g: g, view: view, who: {}, people: {}, paid: true, count: g.reels.length, at: 'shoot', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
+    ext = { g: g, view: view, who: {}, people: {}, paid: true, count: g.reels.length, auto: true, at: 'shoot', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
     if (view === 'run') {
       ext.start = g.start; ext.end = g.end; ext.title = g.title;
       ext.jobs = { reels: 'ok', settle: 'ok', folders: unfinished(g).indexOf('드라이브 폴더') >= 0 ? '' : 'ok', calendar: unfinished(g).indexOf('구글 캘린더') >= 0 ? '' : 'ok' };
@@ -4335,11 +4336,17 @@
   }
   function setExtStart(d) {
     ext.start = d;
-    ext.end = monthEnd(d);
+    if (ext.auto || !ext.end || ext.end <= d) ext.end = monthEnd(d);
     ext.title = ext.g.name + ' · ' + roundLabel('', d, todayKstYmd());
     var p = extPlan();
     ext.script = p.script; ext.shoot = p.shoot; ext.uploads = p.uploads;
     ext.month = '';
+  }
+  /* 종료일을 바꾸면 손대지 않은 추천 업로드일만 새 기간에 맞춰 다시 나눈다 */
+  function setExtEnd(d) {
+    var same = ext.uploads.join() === extPlan().uploads.join();
+    ext.end = d;
+    if (same) ext.uploads = extPlan().uploads;
   }
   function closeExt() {
     if (!ext || ext.busy) return;
@@ -4351,11 +4358,14 @@
   function extValue(k) { return k.charAt(0) === 'u' ? ext.uploads[Number(k.slice(1))] : ext[k]; }
   function setExtValue(k, d) {
     if (k === 'start') setExtStart(d);
+    else if (k === 'end') setExtEnd(d);
     else if (k.charAt(0) === 'u') ext.uploads[Number(k.slice(1))] = d;
     else ext[k] = d;
   }
+  function extEndBad() { return ext.end <= ext.start ? '종료일은 시작일보다 뒤여야 해요' : dayDiff(ext.start, ext.end) > 62 ? '회차 기간은 두 달까지만 정할 수 있어요' : ''; }
   function extWarning() {
     var out = [];
+    if (extEndBad()) out.push(extEndBad());
     var due = plusDays(ext.start, SHOOT_WITHIN);
     if (ext.shoot && ext.script && ext.script >= ext.shoot) out.push('원고는 촬영 전날까지 끝나야 해요');
     if (ext.shoot > due) out.push('촬영 기한(' + slashDate(due) + ')을 ' + dayDiff(due, ext.shoot) + '일 넘겨요');
@@ -4401,7 +4411,7 @@
         var v = extValue(k);
         return '<label>' + name + '<button type="button" class="field-input dfield' + (v ? '' : ' empty') + '" data-ext-at="' + k + '" data-name="' + name + '" aria-pressed="' + (ext.at === k) + '" aria-label="' + name + ' ' + dayFieldText(v) + '">' + (v ? dayFieldText(v) : '미정') + '</button></label>';
       }
-      var names = { start: '시작일', script: '원고 마감일', shoot: '촬영 예정일' };
+      var names = { start: '시작일', end: '종료일', script: '원고 마감일', shoot: '촬영 예정일' };
       if (!ext.month) ext.month = (extValue(ext.at) || ext.start).slice(0, 7);
       var counts = '';
       for (var n = 1; n <= 10; n += 1) counts += '<option value="' + n + '"' + (n === ext.count ? ' selected' : '') + '>' + n + '편</option>';
@@ -4410,14 +4420,14 @@
       html = '<div class="sc-cols"><div class="cal" id="ext-cal">' + calHtml({ month: ext.month, value: extValue(ext.at), ask: (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + '을 골라 주세요',
         start: ext.start, end: ext.end, due: plusDays(ext.start, SHOOT_WITHIN), busy: busy, marks: marks }) + '</div><div class="sc-main">' +
         '<section class="sc-sec ex-later"><button type="button" class="btn small" data-ext-go="' + (undecided ? 'dates' : 'later') + '">' + (undecided ? '추천 날짜 채우기' : '날짜는 나중에 정하기') + '</button>' +
-          (ext.at !== 'start' && extValue(ext.at) ? '<button type="button" class="btn small" data-ext-go="blank">' + (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + ' 비우기</button>' : '') + '</section>' +
-        '<section class="sc-sec"><div class="sc-row">' + field('start', '시작일') + '<label>편수<select class="field-input" data-ext-in="count">' + counts + '</select></label></div></section>' +
-        '<section class="sc-sec"><div class="sc-row">' + field('script', '원고 마감일') + '</div><div class="sc-row" style="margin-top:9px">' + field('shoot', '촬영 예정일') +
+          (ext.at !== 'start' && ext.at !== 'end' && extValue(ext.at) ? '<button type="button" class="btn small" data-ext-go="blank">' + (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + ' 비우기</button>' : '') + '</section>' +
+        '<section class="sc-sec"><div class="sc-row">' + field('start', '시작일') + (ext.auto ? '<label>종료일<span class="field-input dfield fixed">' + dayFieldText(ext.end) + '</span></label>' : field('end', '종료일')) + '</div>' + autoEndHtml('data-ext-in="auto"', ext.auto) + '</section>' +
+        '<section class="sc-sec"><div class="sc-row"><label>편수<select class="field-input" data-ext-in="count">' + counts + '</select></label>' + field('script', '원고 마감일') + '</div><div class="sc-row" style="margin-top:9px">' + field('shoot', '촬영 예정일') +
           '<label>시간 (선택)<input class="field-input" type="time" data-ext-in="time" value="' + esc(ext.time) + '"></label></div>' +
           '<p class="sc-note" style="margin-top:10px">대표님과 상의해서 바꿔 주세요. ' + (plusDays(ext.start, SHOOT_WITHIN) < todayKstYmd() ? '촬영 기한(' + slashDate(plusDays(ext.start, SHOOT_WITHIN)) + ')이 지났어요.</p>' : '늦어도 ' + slashDate(plusDays(ext.start, SHOOT_WITHIN)) + '까지는 촬영해야 해요.</p>') + '</section>' +
         slotsHtml(field) +
         (warn ? '<p class="sc-warn" style="margin:0">' + esc(warn) + '</p>' : '') + '</div></div>';
-      foot = '<button class="btn" type="button" data-ext-go="close">취소</button><button class="btn primary wide" type="submit"' + (ext.spare ? '' : ' disabled') + '>' + (ext.spare ? useText() + ' 시작하기' : ext.count + '편 시작하기') + '</button>';
+      foot = '<button class="btn" type="button" data-ext-go="close">취소</button><button class="btn primary wide" type="submit"' + (ext.spare && !extEndBad() ? '' : ' disabled') + '>' + (ext.spare ? useText() + ' 시작하기' : ext.count + '편 시작하기') + '</button>';
     } else {
       var names2 = { reels: ext.summary ? '노션 ' + ext.summary : '노션 릴스', settle: ext.paid ? '정산 받음 기록' : '정산 확인 알림', folders: '드라이브 릴스 폴더', calendar: '구글 캘린더 일정' };
       html = '<section class="sc-sec"><ul class="ex-run">' + (googleOn ? ['reels', 'settle', 'folders', 'calendar'] : ['reels', 'settle']).map(function (k) {
@@ -4454,6 +4464,15 @@
       if (again) again.focus({ preventScroll: true });
       return;
     }
+    if (k === 'auto') {
+      ext.auto = e.target.checked;
+      if (ext.auto) setExtEnd(monthEnd(ext.start));
+      ext.at = ext.auto ? 'shoot' : 'end';
+      ext.month = '';
+      renderExt();
+      $('ext-form').querySelector('[data-ext-in="auto"]').focus({ preventScroll: true });
+      return;
+    }
     if (k !== 'count') return;
     ext.count = Number(e.target.value);
     fillUse();
@@ -4479,10 +4498,11 @@
     if (move) { ext.month = monthMove(ext.month, Number(move)); renderExt(); focusBy('data-cal-move', move, $('ext-form')); return; }
     var day = el.getAttribute('data-cal-day');
     if (!day) return;
-    // 고른 날을 다시 누르면 비운다. 시작일은 비울 수 없다
-    setExtValue(ext.at, ext.at !== 'start' && extValue(ext.at) === day ? '' : day);
+    // 고른 날을 다시 누르면 비운다. 시작일과 종료일은 비울 수 없다
+    var span = ext.at === 'start' || ext.at === 'end';
+    setExtValue(ext.at, !span && extValue(ext.at) === day ? '' : day);
     // 날짜를 넣으면 다음 빈 칸으로 넘어간다
-    if (ext.at !== 'start' && extValue(ext.at)) {
+    if (!span && extValue(ext.at)) {
       var order = ['script', 'shoot'].concat(ext.uploads.map(function (d, i) { return 'u' + i; }));
       ext.at = order.slice(order.indexOf(ext.at) + 1).concat(order).filter(function (k) { return !extValue(k); })[0] || ext.at;
     }
