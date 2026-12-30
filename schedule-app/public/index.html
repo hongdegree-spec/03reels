@@ -720,7 +720,7 @@
   .ur .pl.ok, .cy .pl.ok, .mr .pl.ok, #mng-form .pl.ok { color: var(--green); }
   .ur .pl.blue, .cy .pl.blue, .mr .pl.blue, #mng-form .pl.blue { color: var(--text-2); }
   .ur-day { font-size: 13px; font-weight: 400; color: inherit; }
-  .ur-who > :not(:last-child)::after, .ur-tag > :not(:last-child)::after, .cy-sub > :not(:last-child)::after, .reel-sub > :not(:last-child)::after, .reel-links > :not(:last-child)::after { content: '·'; display: inline-block; margin: 0 6px; color: #8b95a1; text-decoration: none; }
+  .ur-who > :not(:last-child)::after, .ur-tag > :not(:last-child)::after, .cy-sub > :not(:last-child)::after, .reel-links > :not(:last-child)::after { content: '·'; display: inline-block; margin: 0 6px; color: #8b95a1; text-decoration: none; }
   .ur > .ur-act { display: contents; }
   .ur .act { grid-column: 2; grid-row: 1 / span 4; align-self: center; }
   .ur .btn.sub, .ur .btn.sub:hover { grid-column: 1; justify-self: start; height: 30px; padding: 0; background: none; color: var(--text-2); font-size: 13px; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; }
@@ -799,7 +799,7 @@
   .more { flex: none; width: 28px; height: 32px; margin: -4px -10px 0 -6px; padding: 0; display: grid; place-items: center; }
   .more i { width: 8px; height: 8px; border: solid #8b95a1; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); }
   .more[aria-expanded="true"] i { transform: rotate(-135deg) translate(-2px, -2px); }
-  .reel-sub { display: flex; flex-wrap: wrap; align-items: center; margin-top: -3px; font-size: 13px; line-height: 20px; color: var(--muted); }
+  .reel-sub { display: flex; flex-wrap: wrap; column-gap: 12px; align-items: center; margin-top: -3px; font-size: 13px; line-height: 20px; color: var(--muted); }
   .reel-state { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text-2); }
   button.reel-state { min-height: 28px; cursor: pointer; }
   .reel-state i { display: inline-block; width: 5px; height: 5px; margin: 0 3px 0 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
@@ -835,7 +835,7 @@
   .reel-rest { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; font-size: 13px; line-height: 20px; color: var(--muted); }
   .reel-rest .dt { margin: 0; padding: 3px 0; font: inherit; font-weight: 500; color: #4e5968; }
   .reel-rest .dt.none { color: var(--accent-ink); }
-  .reel-top .reel-links { flex: none; flex-wrap: nowrap; margin: 0; line-height: 24px; }
+  .reel-top .reel-links { flex: none; flex-wrap: nowrap; margin: 0 0 0 4px; line-height: 24px; }
   .reel-top .reel-links > :not(:last-child)::after { margin: 0 3px; }
   .reel-top .reel-links a { font-size: 12px; }
   .reel-more .reel-links { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e8eb; }
@@ -843,6 +843,7 @@
   .reel-more .plan li { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 38px; font-size: 14px; color: #333d4b; }
   .reel-more .plan b { font-size: 13px; font-weight: 400; color: var(--muted); }
   .reel-more .plan i { font-style: normal; color: var(--muted); }
+  .reel-more .tl .dt { margin: 0; padding: 0; font: inherit; color: #4e5968; }
   .reel-more .plan .dt { margin: 0; padding: 0; font: inherit; font-weight: 600; }
   .reel-more .plan .done { color: var(--muted); }
   .reel-more h4 { margin: 10px 0 0; padding-top: 14px; border-top: 1px solid #e5e8eb; font-size: 13px; font-weight: 600; color: #4e5968; }
@@ -2384,7 +2385,10 @@
       return '<li' + (done ? ' class="done"' : '') + '><b>' + st.short + '</b><span>' + what + '</span><span>' + whom + '</span></li>';
     }).join('');
     var log = reelEvents(r, today).filter(function (x) { return !x.plan; }).map(function (x) {
-      return '<li><time>' + dayText(x.d) + '</time><span><b>' + esc(x.say) + '</b>' + (x.t ? ' ' + x.t : '') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span></li>';
+      var on = dayText(x.d);
+      // 실제로 찍은 날이 예정과 다르면 여기서 고친다
+      if (x.date === 'shoot') on = '<button type="button" class="dt" data-tl-edit data-tl="' + esc(r.id) + '" aria-label="' + esc(no + ' 촬영한 날 ' + on + ', 고치기') + '">' + on + '</button>';
+      return '<li><time>' + on + '</time><span><b>' + esc(x.say) + '</b>' + (x.t ? ' ' + x.t : '') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span></li>';
     }).join('');
     // 노션은 원고 마감일이 정해지면, 드라이브는 원고가 끝나고 이 릴스의 폴더가 있으면 적는다. 대표님 폴더로 대신 열지 않는다
     var wrote = isDone(steps.script);
@@ -2791,6 +2795,7 @@
     var res = await fetch('/api/tasks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, status: status, undo: undo || undefined }) });
     var j = await safeJson(res);
     if (!res.ok || !j || j.ok === false) throw new Error((j && j.error) || ('상태를 바꾸지 못했어요 (HTTP ' + res.status + ').'));
+    return j;
   }
   /* 상태를 한 번에 바꾸고 5초 동안 되돌릴 수 있게 한다 */
   async function setTaskStatus(id, next, msg) {
@@ -2800,9 +2805,11 @@
     pendingIds[id] = true;
     renderTasks();
     try {
-      await patchStatus(id, next);
+      var j = await patchStatus(id, next);
       task.status = next;
-      toast(msg, false, function () { undoStatus([{ id: id, status: old }]); });
+      var top = j.folder && taskById(task.parent_id);
+      if (top) top.folder_url = j.folder.url;
+      toast(j.folder_error ? '원고는 완료했어요. 드라이브 폴더는 못 만들었어요: ' + j.folder_error : msg, !!j.folder_error, function () { undoStatus([{ id: id, status: old }]); });
     } catch (err) {
       toast((err && err.message) || '상태를 바꾸지 못했어요.', true);
     } finally {
@@ -3159,9 +3166,11 @@
     dated('upload', '업로드', '업로드', '업로드 예정');
     return out.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.order - b.order; });
   }
-  function openTl(id) {
+  function openTl(id, edit) {
     tl = { id: id, month: '', day: '', edit: false, d: '', time: '', busy: false, msg: '', bad: false };
-    if (!tlReel()) { tl = null; return; }
+    var hit = tlReel();
+    if (!hit) { tl = null; return; }
+    if (edit) Object.assign(tl, { edit: true, d: hit.r.shoot.d, time: hit.r.shoot.t, month: (hit.r.shoot.d || todayKstYmd()).slice(0, 7) });
     $('tl-modal').hidden = false;
     document.body.classList.add('modal-open');
     renderTl();
@@ -4252,6 +4261,7 @@
           });
           var j = await safeJson(res);
           if (!res.ok || !j || j.ok === false) throw new Error((j && j.error) || '저장하지 못했어요 (HTTP ' + res.status + ').');
+          if (j.folder_error) sched.folder = j.folder_error;
         } catch (err) {
           sched.errors[it.id] = (err && err.message) || '저장하지 못했어요.';
         }
@@ -4295,8 +4305,10 @@
     }
     sched.saving = false;
     if (!failed.length && !unsure.length) {
+      var noFolder = sched.folder;
       closeSched();
       if (calBad) toast('노션에는 저장했어요. 구글 캘린더는 옮기지 못했어요: ' + calBad, true);
+      else if (noFolder) toast('저장했어요. 드라이브 폴더는 못 만들었어요: ' + noFolder, true);
       else toast(name + ' ' + label + '을 ' + (moved.length ? '노션과 구글 캘린더에' : '노션에') + ' 저장했어요.', false, before.length && before.length === items.length ? function () { undoStatus(before); } : null);
       return;
     }
@@ -4398,7 +4410,7 @@
   function unfinished(g) {
     if (!googleOn) return [];
     var made = g.reels.filter(function (r) { return r.made && !r.fin; });
-    return [made.some(function (r) { return !r.folderUrl; }) ? '드라이브 폴더' : '', made.some(function (r) { return !r.cal; }) ? '구글 캘린더' : ''].filter(Boolean);
+    return [made.some(function (r) { return !r.folderUrl && isDone(r.steps.script); }) ? '드라이브 폴더' : '', made.some(function (r) { return !r.cal; }) ? '구글 캘린더' : ''].filter(Boolean);
   }
   function unfinishedRows(m) {
     return m.rounds.filter(function (g) { return g.client && unfinished(g).length; }).map(function (g) {
@@ -4591,7 +4603,7 @@
       foot = '<button class="btn" type="button" data-ext-go="close">취소</button><button class="btn primary wide" type="submit"' + (ext.spare && !extEndBad() ? '' : ' disabled') + '>' + (ext.spare ? useText() + ' 시작하기' : ext.count + '편 시작하기') + '</button>';
     } else {
       var names2 = { reels: ext.summary ? '노션 ' + ext.summary : '노션 릴스', settle: ext.paid ? '정산 받음 기록' : '정산 확인 알림', folders: '드라이브 릴스 폴더', calendar: '구글 캘린더 일정' };
-      html = '<section class="sc-sec"><ul class="ex-run">' + (googleOn ? ['reels', 'settle', 'folders', 'calendar'] : ['reels', 'settle']).map(function (k) {
+      html = '<section class="sc-sec"><ul class="ex-run">' + (googleOn ? ['reels', 'settle', 'folders', 'calendar'] : ['reels', 'settle']).filter(function (k) { return k !== 'folders' || !(ext.noFolder || (ext.jobs.folders === 'ok' && !(ext.result && ext.result.length))); }).map(function (k) {
         var v = ext.jobs[k];
         var pill = v === 'ok' ? ['완료', 'ok'] : (v === 'run' ? ['진행 중', 'blue'] : (v ? ['실패', 'bad'] : ['대기', '']));
         return '<li><span>' + names2[k] + '</span><span class="pl ' + pill[1] + '">' + pill[0] + '</span>' + (v && v !== 'ok' && v !== 'run' ? '<small>' + esc(v) + '</small>' : '') + '</li>';
@@ -4701,6 +4713,8 @@
     e.preventDefault();
     if (!ext || ext.busy || ext.view !== 'form' || !ext.spare) return;
     ext.summary = useText();
+    // 새로 만드는 릴스의 폴더는 원고를 완료할 때 만든다. 기존 릴스를 넣었으면 원고가 끝난 것만 지금 만든다
+    if (!ext.use.some(Boolean)) ext.noFolder = true;
     ext.view = 'run';
     runExt();
   }
@@ -4725,7 +4739,7 @@
     var kept = ext.paid || await job('settle');
     var made = kept && await job('reels', { end: ext.end, script: ext.script, shoot: ext.shoot, time: ext.time, uploads: ext.uploads, use: ext.use, who: ext.who, people: ext.people });
     var paid = made && await job('settle');
-    var both = !made ? [false] : googleOn ? await Promise.all([job('folders'), job('calendar')]) : [true, true];
+    var both = !made ? [false] : googleOn ? await Promise.all([ext.noFolder || job('folders'), job('calendar')]) : [true, true];
     await loadState({ silent: true });
     var all = made && paid && both[0] && both[1];
     ext.busy = false;
@@ -5198,7 +5212,7 @@
     $('who-modal').addEventListener('click', function (e) { if (e.target === $('who-modal') && !whoItems().length) closeWho(); });
 
     // 릴스 1편의 전체 일정 창
-    document.addEventListener('click', function (e) { var b = e.target.closest('[data-tl]'); if (b) openTl(b.getAttribute('data-tl')); });
+    document.addEventListener('click', function (e) { var b = e.target.closest('[data-tl]'); if (b) openTl(b.getAttribute('data-tl'), b.hasAttribute('data-tl-edit')); });
     $('tl-form').addEventListener('click', onTlClick);
     $('tl-form').addEventListener('input', function (e) {
       if (!tl || !e.target.hasAttribute('data-tl-time')) return;
