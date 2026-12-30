@@ -2385,7 +2385,9 @@
     var log = reelEvents(r, today).filter(function (x) { return !x.plan; }).map(function (x) {
       return '<li><time>' + dayText(x.d) + '</time><span><b>' + esc(x.say) + '</b>' + (x.t ? ' ' + x.t : '') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span></li>';
     }).join('');
-    var links = (notionLink(url, '노션') + folderLink(r).replace('드라이브 폴더', '드라이브').replace('드라이브 대표님 폴더', '드라이브')).replace(/ ↗/g, '');
+    // 이 릴스의 폴더가 없으면 대표님 폴더를 '드라이브'라고 적어 있는 것처럼 보이지 않게 한다. 아직 확인 전이면 비워 둔다
+    var hasFolder = r.folderUrl || (r.drv && r.drv.folder && r.drv.folder.url);
+    var links = ((notionLink(url, '노션') || '<span>노션 없음</span>') + (hasFolder ? folderLink(r).replace('드라이브 폴더', '드라이브') : r.drv ? '<span>드라이브 폴더 없음</span>' : '')).replace(/ ↗/g, '');
     links = links && '<div class="reel-links">' + links + '</div>';
     var more = !!(PLAN_IN_MORE || log || (LINK_AT === 'more' && links));
     var now = steps[STAGE_STEP[r.stage]];
