@@ -2338,8 +2338,8 @@
     box.innerHTML = '<button' + wholeAttr(g, reel, step) + '></button>';
     openSched(box.firstChild);
   }
-  /* 노션·드라이브 링크 자리: 'more' 자세히 맨 아래, 'title' 제목 오른쪽, 'date' 가장 급한 일정 줄의 오른쪽 (시안 비교 중) */
-  var LINK_AT = 'title';
+  /* 노션·드라이브 링크 자리: 'more' 자세히 맨 아래, 'title' 제목 오른쪽, 'date' 가장 급한 일정 줄의 오른쪽 (2026-12-30 사용자 결정) */
+  var LINK_AT = 'date';
   /* 자세히에 단계별 날짜·담당자 목록을 보일지. 날짜와 담당자를 밖에 적으므로 지금은 숨긴다(2026-12-30 사용자 결정) */
   var PLAN_IN_MORE = false;
   function reelRow(r, today, g) {
@@ -3174,7 +3174,7 @@
     tl = { id: id, month: '', day: '', edit: false, d: '', time: '', busy: false, msg: '', bad: false };
     var hit = tlReel();
     if (!hit) { tl = null; return; }
-    if (edit) Object.assign(tl, { edit: true, d: hit.r.shoot.d, time: hit.r.shoot.t, month: (hit.r.shoot.d || todayKstYmd()).slice(0, 7) });
+    if (edit) Object.assign(tl, { edit: true, direct: true, d: hit.r.shoot.d, time: hit.r.shoot.t, month: (hit.r.shoot.d || todayKstYmd()).slice(0, 7) });
     $('tl-modal').hidden = false;
     document.body.classList.add('modal-open');
     renderTl();
@@ -3243,6 +3243,7 @@
     if (e.target.closest('[data-tl-period]')) { var hit = tlReel(); closeTl(); openPeriod(hit); return; }
     if (e.target.closest('[data-tl-shoot]') || e.target.closest('[data-tl-back]')) {
       var r = tlReel().r;
+      if (tl.direct) { closeTl(); return; }
       Object.assign(tl, { edit: !tl.edit, d: r.shoot.d, time: r.shoot.t, msg: '', bad: false });
       if (tl.edit) tl.month = (r.shoot.d || todayKstYmd()).slice(0, 7);
       renderTl();
@@ -3297,7 +3298,7 @@
     var moved = 0;
     try { moved = await moveCal(tlReel() || hit); } catch (err2) { calBad = err2.message; }
     Object.assign(tl, { busy: false, edit: false, day: want.d, month: want.d.slice(0, 7) });
-    renderTl();
+    if (tl.direct) closeTl(); else renderTl();
     if (calBad) { toast('노션에는 저장했어요. 구글 캘린더는 옮기지 못했어요: ' + calBad, true); return; }
     toast('촬영일을 ' + (moved ? '노션과 구글 캘린더에' : '노션에') + ' 저장했어요.', false, old.d ? async function () {
       toast('되돌리고 있어요…');
@@ -5314,7 +5315,7 @@
       if (link) { closeLink(); return; }
       if (mng) { if (mng.view !== 'round' && mng.view !== 'price' || !mngChanged()) closeMng(); return; }
       if (stw) { closeSt(); return; }
-      if (tl) { if (!tl.edit) closeTl(); return; }
+      if (tl) { if (!tl.edit || tl.direct) closeTl(); return; }
       if (cal) { if (!calPicked().length) closeCal(); return; }
       if (who) { if (!Object.keys(who.v).length) closeWho(); return; }
       if (ext) { if (ext.view !== 'form') closeExt(); return; }
