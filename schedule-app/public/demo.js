@@ -6,7 +6,7 @@
 
   // 구글 연결은 보류 중이라 기본은 꺼 둔다. 주소에 google=1을 붙이면 연결한 뒤의 화면을 볼 수 있다
   var google = /[?&]google=1(&|$)/.test(location.search);
-  var STEPS = [['script', '원고작성', '한별작가'], ['shoot', '촬영', '경은PD'], ['edit', '편집디렉팅', '경은PD'], ['upload', '업로드', 'sonsuu']];
+  var STEPS = [['script', '원고작성', '게스트1 (예시)'], ['shoot', '촬영', '게스트2 (예시)'], ['edit', '편집디렉팅', '게스트2 (예시)'], ['upload', '업로드', '게스트1 (예시)']];
   var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function off(n, from) { return new Date(Date.parse((from || today) + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -24,7 +24,7 @@
     function row(x) { tasks.push(Object.assign({}, base, x)); }
     row({ id: id, title: '릴스' + pad(no) + '_마감', step: 'etc', status: '대기', due: o.upload || '', parent_id: '', round: o.round, round_order: no, round_start: o.start, round_end: o.end, topic: o.topic || '', folder_url: o.folder || '', gen_key: o.key ? o.key + ':parent' : '', calendar_linked: !!o.cal });
     STEPS.forEach(function (s) {
-      row({ id: id + '-' + s[0], title: s[1], step: s[0], status: (o.st || {})[s[0]] || '대기', due: o[s[0]] || '', parent_id: id, assignee: ((o.st || {})[s[0]] || '대기') === '대기' ? '미배정' : s[2], editor: s[0] === 'edit' ? o.editor || '' : '', gen_key: o.key ? o.key + ':' + s[0] : '' });
+      row({ id: id + '-' + s[0], title: s[1], step: s[0], status: (o.st || {})[s[0]] || '대기', due: o[s[0]] || '', parent_id: id, assignee: ((o.st || {})[s[0]] || '대기') === '대기' ? '미배정' : s[2], assignee_ids: ((o.st || {})[s[0]] || '대기') === '대기' ? [] : [s[2] === '게스트1 (예시)' ? 'demo-guest-1' : 'demo-guest-2'], editor: s[0] === 'edit' ? o.editor || '' : '', gen_key: o.key ? o.key + ':' + s[0] : '' });
     });
     if (o.files) files[id] = o.files;
     return id;
@@ -120,13 +120,13 @@
           tasks.forEach(function (k) {
             if (k.parent_id !== old.id || k.status === OK) return;
             k.due = { script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, edit: '', upload: d }[k.step];
-            if (k.assignee === '미배정') k.assignee = (b.who || {})[k.step] || '미배정';
+            if (k.assignee === '미배정') { k.assignee = (b.who || {})[k.step] || '미배정'; k.assignee_ids = (b.people || {})[k.step] || []; }
           });
           return;
         }
         no += 1;
         var id = reel(b.client_id, no, { round: round + '회차', start: b.start, end: b.end, script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, upload: d, key: key + ':' + pad(n + 1) });
-        STEPS.forEach(function (s) { byId(id + '-' + s[0]).assignee = (b.who || {})[s[0]] || '미배정'; });
+        STEPS.forEach(function (s) { Object.assign(byId(id + '-' + s[0]), { assignee: (b.who || {})[s[0]] || '미배정', assignee_ids: (b.people || {})[s[0]] || [] }); });
       });
       return { ok: true, created: b.uploads.length * 5 };
     }
@@ -173,7 +173,7 @@
       return { ok: true };
     }
     if (path === '/api/tasks') {
-      tasks.push({ id: 'one' + tasks.length, title: b.title, client_id: b.client_id || '', client_name: b.client_name || '공통', step: 'etc', status: '대기', due: b.due, assignee: b.assignee, gen_key: 'single:' + tasks.length, parent_id: '', notion_url: '' });
+      tasks.push({ id: 'one' + tasks.length, title: b.title, client_id: b.client_id || '', client_name: b.client_name || '공통', step: 'etc', status: '대기', due: b.due, assignee: b.assignee, assignee_ids: b.people || [], gen_key: 'single:' + tasks.length, parent_id: '', notion_url: '' });
       return { ok: true };
     }
     if (path === '/api/clients' && method === 'POST') {
