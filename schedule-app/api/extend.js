@@ -54,7 +54,13 @@ async function roundRows(prefix) {
 }
 
 /* 직전 회차 이름을 이어 간다: 2회차 → 3회차, 12월분 → 1월분. 이미 쓴 이름이면 연도를 붙인다 */
-function nextRoundName(last, start, used) {
+function nextRoundName(last, start, used, test) {
+  // 테스트 회차를 여러 번 만들어도 이름이 겹치면 한 회차로 합쳐지므로 번호를 붙인다
+  if (test) {
+    let n = 1;
+    while (used[n > 1 ? '테스트 ' + n : '테스트']) n += 1;
+    return n > 1 ? '테스트 ' + n : '테스트';
+  }
   const old = last ? N.selectName(last.properties[P.taskRound]) : '';
   const m = /^(.*?)(\d+)회차$/.exec(old);
   const month = Number(start.slice(5, 7)) + '월분';
@@ -158,7 +164,7 @@ async function makeReels(client, body) {
   const made = Object.keys(rows).filter(function (k) { return /:parent$/.test(k); }).map(function (k) { return rows[k]; });
   const used = {};
   all.forEach(function (p) { if (keyOf(p).indexOf(prefix) !== 0) used[N.selectName(p.properties[P.taskRound])] = true; });
-  const round = (made[0] && N.selectName(made[0].properties[P.taskRound])) || nextRoundName(last, start, used);
+  const round = (made[0] && N.selectName(made[0].properties[P.taskRound])) || nextRoundName(last, start, used, body.test === true);
   const field = last && last.properties[P.taskField] && last.properties[P.taskField].multi_select;
   // 고른 기존 릴스: 창을 연 뒤에 노션에서 바뀌었을 수 있어 저장 직전에 다시 확인한다
   const picked = use.map(function (id, i) {

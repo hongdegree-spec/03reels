@@ -82,6 +82,8 @@
   [['f', off(-30), today], ['g', off(-38), off(-8)]].forEach(function (x) {
     for (i = 1; i <= 2; i += 1) reel(x[0], i, { round: '1회차', start: x[1], end: x[2], topic: ['첫 상담 안내', '자주 받는 질문'][i - 1], script: x[1], shoot: off(5, x[1]), upload: off(12 + i, x[1]), st: { script: OK, shoot: OK, edit: OK, upload: OK } });
   });
+  // 대표님Z: 등록만 하고 회차가 없음. 대표님 카드의 첫 회차 시작하기
+  client('z', '대표님Z');
   function record(key, id, start, st) { tasks.push({ id: key + tasks.length, title: '기록', client_id: id, client_name: '', step: 'etc', status: st || OK, due: '', gen_key: key + ':' + id + ':' + start, parent_id: '' }); }
   record('settle', 'g', off(-38));
   record('extend', 'g', off(-7));
@@ -156,10 +158,11 @@
       var old = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
       var no = Math.max.apply(null, [0].concat(old.map(function (t) { return Number(/\d+/.exec(t.title)[0]); })));
       var round = Math.max.apply(null, [0].concat(old.map(function (t) { return parseInt(t.round, 10) || 0; }))) + 1;
+      var name = b.test ? '테스트' : round + '회차';
       b.uploads.forEach(function (d, n) {
         var old = byId((b.use || [])[n]);
         if (old) {
-          Object.assign(old, { round: round + '회차', round_start: b.start, round_end: b.end, due: d, gen_key: key + ':' + pad(n + 1) + ':parent' });
+          Object.assign(old, { round: name, round_start: b.start, round_end: b.end, due: d, gen_key: key + ':' + pad(n + 1) + ':parent' });
           tasks.forEach(function (k) {
             if (k.parent_id !== old.id || k.status === OK) return;
             k.due = { script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, edit: '', upload: d }[k.step];
@@ -168,7 +171,7 @@
           return;
         }
         no += 1;
-        var id = reel(b.client_id, no, { round: round + '회차', start: b.start, end: b.end, script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, upload: d, key: key + ':' + pad(n + 1) });
+        var id = reel(b.client_id, no, { round: name, start: b.start, end: b.end, script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, upload: d, key: key + ':' + pad(n + 1) });
         STEPS.forEach(function (s) { Object.assign(byId(id + '-' + s[0]), { assignee: (b.who || {})[s[0]] || '미배정', assignee_ids: (b.people || {})[s[0]] || [] }); });
       });
       return { ok: true, created: b.uploads.length * 5 };

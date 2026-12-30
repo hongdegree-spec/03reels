@@ -2586,7 +2586,7 @@
           '<div class="client-meta">' + (cl.monthly_count ? '<span>월 ' + cl.monthly_count + '편</span>' : '') + '<button type="button" class="link-btn" data-price="' + esc(cl.id) + '">' + (has ? '회차당 ' + won(cl.price) : '회차당 정산 금액 등록') + '</button></div></div>' +
         (rows ? '<ul class="mrs">' + rows + '</ul>' : '<p class="pn-none">등록된 회차가 없어요.</p>') +
         (loose ? '<p class="mr-loose">회차가 정해지지 않은 릴스 ' + loose + '편</p>' : '') +
-        '<div class="client-actions">' + (next ? '<button type="button" class="btn small" data-ext="ask" data-ext-round="' + esc(next.id) + '">다음 회차 시작하기</button>' : '') +
+        '<div class="client-actions">' + '<button type="button" class="btn small" data-ext="ask" ' + (next ? 'data-ext-round="' + esc(next.id) + '">다음 회차 시작하기' : 'data-ext-client="' + esc(cl.id) + '">' + (list.length ? '다음 회차 시작하기' : '첫 회차 시작하기')) + '</button>' +
           '<button type="button" class="btn small" data-link="' + esc(cl.id) + '">노션 릴스 가져오기</button></div>' +
         '<div class="reel-links">' + (cl.notion_url ? notionLink(cl.notion_url, '노션').replace(' ↗', '') : '') + (cl.folder_url ? notionLink(cl.folder_url, '드라이브').replace(' ↗', '') : '') +
           '<button type="button" class="tl-open" data-archive="' + esc(cl.id) + '" data-name="' + esc(cl.name) + '">대표님 삭제</button></div>' +
@@ -4424,19 +4424,29 @@
     });
   }
 
+  /* 이어 갈 회차가 없는 대표님도 회차를 시작할 수 있게 빈 회차를 만든다. 추천 시작일은 오늘이고, 남은 회차가 있으면 그 다음 날이다 */
+  function blankRound(id, m) {
+    var c = state.clients.filter(function (x) { return x.id === id; })[0];
+    if (!c) return null;
+    var today = todayKstYmd();
+    var ends = m.rounds.concat(m.stopped).filter(function (g) { return g.client && g.client.id === id && g.start && g.end >= today; }).map(function (g) { return g.end; }).sort();
+    var name = clientShort(c.name);
+    return { id: '', key: clientKey(c.name), name: name, title: name, client: c, reels: [], start: '', end: '', first: true, from: ends.length ? plusDays(ends[ends.length - 1], 1) : today };
+  }
   function openExt(el) {
     var m = buildRounds();
-    var g = m.rounds.concat(m.stopped).filter(function (x) { return x.id === el.getAttribute('data-ext-round'); })[0];
+    var id = el.getAttribute('data-ext-client');
+    var g = id ? blankRound(id, buildRounds(true)) : m.rounds.concat(m.stopped).filter(function (x) { return x.id === el.getAttribute('data-ext-round'); })[0];
     if (!g) return;
     var view = el.getAttribute('data-ext');
-    ext = { g: g, view: view, who: {}, people: {}, paid: true, count: g.reels.length, auto: true, at: 'shoot', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
+    ext = { g: g, view: view, who: {}, people: {}, paid: true, count: g.first ? Math.min(10, Math.max(1, Number(g.client.monthly_count) || 4)) : g.reels.length, auto: true, at: 'shoot', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
     if (view === 'run') {
       ext.start = g.start; ext.end = g.end; ext.title = g.title;
       ext.jobs = { reels: 'ok', settle: 'ok', folders: unfinished(g).indexOf('드라이브 폴더') >= 0 ? '' : 'ok', calendar: unfinished(g).indexOf('구글 캘린더') >= 0 ? '' : 'ok' };
     } else if (view === 'insight' || view === 'settle') {
       ext.start = (view === 'settle' && settleRows(m).filter(function (x) { return x.g === g; }).map(function (x) { return x.start; })[0]) || g.start; ext.end = g.end; ext.title = g.title;
     } else {
-      var next = nextPeriod(g);
+      var next = g.first ? { start: g.from } : nextPeriod(g);
       STEPS.forEach(function (st) {
         // 담당자는 직전 회차의 마지막 릴스를 이어받는다. 노션 사람이 아니면 미배정으로 시작한다
         var r = g.reels.slice().sort(function (a, b) { return b.no - a.no; }).filter(function (x) { return x.steps[st.key]; })[0];
@@ -4512,10 +4522,12 @@
     uploadMarks(busy, used, ext.g.key);
     return monthPlan(ext.start, ext.end, ext.count, busy);
   }
+  /* 회차명은 시작일의 달로 자동으로 정한다. 테스트로 고르면 노션 `계약 회차`에 테스트로 적는다 */
+  function setExtTitle() { ext.title = ext.g.name + ' · ' + roundLabel(ext.test ? '테스트' : '', ext.start, todayKstYmd()); }
   function setExtStart(d) {
     ext.start = d;
     if (ext.auto || !ext.end || ext.end <= d) ext.end = monthEnd(d);
-    ext.title = ext.g.name + ' · ' + roundLabel('', d, todayKstYmd());
+    setExtTitle();
     var p = extPlan();
     ext.script = p.script; ext.shoot = p.shoot; ext.uploads = p.uploads;
     ext.month = '';
@@ -4557,10 +4569,11 @@
     var g = ext.g;
     var html = '';
     var foot = '';
-    var title = { ask: '다음 회차 시작하기', settle: '정산 확인', insight: '인사이트 정리', form: '다음 회차 시작하기', run: '회차 등록', done: '회차를 시작했어요' }[ext.view];
+    var begin = g.first ? '회차 시작하기' : '다음 회차 시작하기';
+    var title = { ask: begin, settle: '정산 확인', insight: '인사이트 정리', form: begin, run: '회차 등록', done: '회차를 시작했어요' }[ext.view];
     var period = slashDate(ext.start) + '~' + slashDate(ext.end);
     if (ext.view === 'ask') {
-      html = '<p class="ex-ask">' + esc(g.name) + ' 대표님 ' + period + ' 회차 정산을 받으셨나요?</p><p class="sc-note">아직이어도 회차는 시작할 수 있어요. 정산은 받을 때까지 긴급태스크에 남아요.</p><button class="link-btn" type="button" data-ext-go="skip">연장 안 해요</button>';
+      html = '<p class="ex-ask">' + esc(g.name) + ' 대표님 ' + period + ' 회차 정산을 받으셨나요?</p><p class="sc-note">아직이어도 회차는 시작할 수 있어요. 정산은 받을 때까지 긴급태스크에 남아요.</p>' + (g.first ? '' : '<button class="link-btn" type="button" data-ext-go="skip">연장 안 해요</button>');
       foot = '<button class="btn" type="button" data-ext-go="unpaid">아직이에요</button><button class="btn primary wide" type="button" data-ext-go="form">정산받았어요</button>';
     } else if (ext.view === 'settle') {
       html = '<p class="ex-ask">' + esc(g.name) + ' 대표님 ' + slashDate(g.start) + '~' + slashDate(g.end) + ' 회차 정산을 받으셨나요?</p>';
@@ -4599,6 +4612,7 @@
         start: ext.start, end: ext.end, due: plusDays(ext.start, SHOOT_WITHIN), busy: busy, marks: marks }) + '</div><div class="sc-main">' +
         '<section class="sc-sec ex-later"><button type="button" class="btn small" data-ext-go="' + (undecided ? 'dates' : 'later') + '">' + (undecided ? '추천 날짜 채우기' : '날짜는 나중에 정하기') + '</button>' +
           (ext.at !== 'start' && ext.at !== 'end' && extValue(ext.at) ? '<button type="button" class="btn small" data-ext-go="blank">' + (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + ' 비우기</button>' : '') + '</section>' +
+        '<section class="sc-sec"><div class="sc-row"><label>회차명<select class="field-input" data-ext-in="name"><option value="">' + esc(roundLabel('', ext.start, todayKstYmd())) + ' (시작일에 맞춰 자동)</option><option value="test"' + (ext.test ? ' selected' : '') + '>테스트</option></select></label></div></section>' +
         '<section class="sc-sec"><div class="sc-row">' + field('start', '시작일') + (ext.auto ? '<label>종료일<span class="field-input dfield fixed">' + dayFieldText(ext.end) + '</span></label>' : field('end', '종료일')) + '</div>' + autoEndHtml('data-ext-in="auto"', ext.auto) + '</section>' +
         '<section class="sc-sec"><div class="sc-row"><label>편수<select class="field-input" data-ext-in="count">' + counts + '</select></label>' + field('script', '원고 마감일') + '</div><div class="sc-row" style="margin-top:9px">' + field('shoot', '촬영 예정일') +
           '<label>시간 (선택)<input class="field-input" type="time" data-ext-in="time" value="' + esc(ext.time) + '"></label></div>' +
@@ -4623,7 +4637,7 @@
     }
     $('ext-form').classList.toggle('wide-cal', ext.view === 'form');
     $('ext-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="ext-title" tabindex="-1" style="outline:0">' + title + '</h2><p class="sheet-sub">' +
-      esc(ext.view === 'ask' ? g.title + ' (' + slashDate(g.start) + '~' + slashDate(g.end) + ')' : ext.title + ' (' + period + ')') + '</p></div>' +
+      esc(ext.view === 'ask' && !g.first ? g.title + ' (' + slashDate(g.start) + '~' + slashDate(g.end) + ')' : ext.title + ' (' + period + ')') + '</p></div>' +
       '<button class="icon-btn" type="button" data-ext-go="close" aria-label="닫기"' + (ext.busy ? ' disabled' : '') + '>✕</button></div><div class="sc-body">' + html + '</div>' +
       '<div class="sc-foot"><p role="status" class="' + (ext.bad ? 'bad' : '') + '"' + (ext.msg ? '' : ' hidden') + '>' + esc(ext.msg) + '</p><div class="sheet-actions">' + foot + '</div></div>';
     $('ext-form').querySelector('.sc-body').scrollTop = top;
@@ -4631,6 +4645,13 @@
   function onExtInput(e) {
     var k = e.target.getAttribute('data-ext-in');
     if (k === 'time') ext.time = e.target.value;
+    if (k === 'name') {
+      ext.test = e.target.value === 'test';
+      setExtTitle();
+      renderExt();
+      $('ext-form').querySelector('[data-ext-in="name"]').focus({ preventScroll: true });
+      return;
+    }
     if (k === 'use') {
       var at = Number(e.target.getAttribute('data-key'));
       var twin = e.target.value ? ext.use.indexOf(e.target.value) : -1;
@@ -4742,7 +4763,7 @@
     }
     // 아직 못 받은 정산은 먼저 남긴다. 중간에 멈춰도 알림이 빠지지 않는다
     var kept = ext.paid || await job('settle');
-    var made = kept && await job('reels', { end: ext.end, script: ext.script, shoot: ext.shoot, time: ext.time, uploads: ext.uploads, use: ext.use, who: ext.who, people: ext.people });
+    var made = kept && await job('reels', { end: ext.end, script: ext.script, shoot: ext.shoot, time: ext.time, uploads: ext.uploads, use: ext.use, who: ext.who, people: ext.people, test: !!ext.test });
     var paid = made && await job('settle');
     var both = !made ? [false] : googleOn ? await Promise.all([ext.noFolder || job('folders'), job('calendar')]) : [true, true];
     await loadState({ silent: true });
