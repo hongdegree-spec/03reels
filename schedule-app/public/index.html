@@ -500,7 +500,6 @@
   .sc-row .field-input, .sc-each .field-input { height: 42px; font-size: 14px; width: 100%; }
   .sc-row label .field-input { margin-top: 4px; }
   .sc-row .btn { height: 42px; padding: 0 14px; font-size: 13px; }
-  .sc-fill { padding: 10px 11px 11px; border-radius: 11px; background: var(--surface-2); margin-bottom: 4px; }
   .sc-picks, .sc-each { list-style: none; margin: 0; padding: 0; }
   .sc-picks { display: grid; gap: 2px; margin-top: 9px; }
   .sc-picks label { display: flex; align-items: flex-start; gap: 9px; padding: 6px 2px; cursor: pointer; font-size: 14px; line-height: 1.4; }
@@ -543,6 +542,8 @@
   .ex-run li > span:first-child { flex: 1; min-width: 0; }
   .ex-run small { flex-basis: 100%; font-size: 13px; font-weight: 500; color: var(--red); line-height: 1.5; }
   .sc-err { grid-column: 1 / -1; font-size: 12.5px; font-weight: 600; color: var(--red); }
+  .sc-rest { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; color: var(--text-2); }
+  .sc-rest select { width: auto; flex: none; }
   .sc-foot { border-top: 1px solid var(--line); padding: 12px 20px calc(14px + env(safe-area-inset-bottom)); }
   .sc-foot p { margin: 0 0 10px; font-size: 12.5px; color: var(--text-2); line-height: 1.45; }
   .sc-foot p.bad { color: var(--red); font-weight: 600; }
@@ -577,6 +578,8 @@
   .cal-m.shoot { background: var(--accent-bg); color: var(--accent-ink); }
   .cal-m.upload { background: var(--green-bg); color: var(--green); }
   .cal-m.done { background: none; color: var(--text-2); font-weight: 500; }
+  .cal-m.busy { background: #E5E8EB; color: #6B7684; }
+  .cal-key i.busy { background: #D1D6DB; }
   .cal-m.new { box-shadow: inset 0 0 0 1px currentColor; }
   .cal-key { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 8px 4px 0; font-size: 12px; color: var(--text-2); }
   .cal-key i { display: inline-block; width: 12px; height: 12px; margin-right: 4px; border-radius: 4px; vertical-align: -2px; background: #D8E5FF; }
@@ -863,11 +866,9 @@
   .sc-mode button { height: 34px; border-radius: 9px; font-size: 14px; }
   .sc-mode.ck-pick button.yes[aria-pressed="true"] { background: var(--green-solid); }
   .sc-mode.ck-pick button.fix[aria-pressed="true"] { background: var(--red-solid); }
-  .sc-fill { padding: 14px; border-radius: 16px; }
   .sc-warn { font-size: 14px; }
   .field-input, .field-input:focus { height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--surface-2); box-shadow: none; font-size: 16px; font-weight: 500; }
   .field .field-input, .sc-row .field-input, .sc-each .field-input, .who-row .field-input, .ex-slots .field-input { height: 48px; font-size: 16px; }
-  .sc-fill .field-input { background: #fff; }
   .field-input:focus, .dfield[aria-pressed="true"], .quick-add .field-input:focus:not(.qa-title) { background: #fff; box-shadow: inset 0 0 0 2px var(--accent); }
   .field-label, .sc-row label, .ex-slots label { font-size: 14px; font-weight: 500; color: var(--muted); }
   .who-row { font-size: 15px; }
@@ -2467,7 +2468,7 @@
       var next = last.filter(function (g) { return list.indexOf(g) >= 0; })[0];
       var rows = list.map(function (g) {
         var b = billOf(g);
-        if (b && !isDone(b)) wait.push(b);
+        if (b && !isDone(b)) wait.push({ g: g, amount: b.amount });
         var at = g.stop ? ['중지', 'bad'] : g.done ? ['완료', 'ok'] : g.start > m.today ? ['시작 전', ''] : ['진행 중', 'blue'];
         var up = g.reels.filter(function (r) { return r.fin; }).length;
         return '<li class="mr"><div class="mr-main"><div class="mr-name"><b>' + esc(g.label) + '</b><span class="pl ' + at[1] + '">' + at[0] + '</span></div>' +
@@ -2489,7 +2490,10 @@
     }).join('');
     var known = wait.filter(function (b) { return b.amount !== null && b.amount !== undefined; });
     box.innerHTML = '<section class="pn ug"><div class="pn-head"><h2>받을 정산</h2><span class="pl' + (wait.length ? ' bad' : '') + '">' + wait.length + '건</span></div>' +
-      (wait.length ? '<p class="mr-sum">' + (known.length ? won(known.reduce(function (n, b) { return n + b.amount; }, 0)) : '금액 미등록') + (known.length && known.length < wait.length ? '<small>금액 미등록 ' + (wait.length - known.length) + '건 제외</small>' : '') + '</p>' : '<p class="pn-none">받을 정산이 없어요.</p>') + '</section>' + cards;
+      (wait.length ? '<p class="mr-sum">' + (known.length ? won(known.reduce(function (n, b) { return n + b.amount; }, 0)) : '금액 미등록') + (known.length && known.length < wait.length ? '<small>금액 미등록 ' + (wait.length - known.length) + '건 제외</small>' : '') + '</p><ul class="mrs">' + wait.sort(function (a, b) { return a.g.start < b.g.start ? -1 : a.g.start > b.g.start ? 1 : 0; }).map(function (b) {
+        return '<li class="mr"><div class="mr-main"><div class="mr-name"><b>' + esc(b.g.name) + ' ' + esc(b.g.label) + '</b></div><div class="cy-sub"><span class="pl per">' + slashDate(b.g.start) + '~' + slashDate(b.g.end) + '</span><span class="pl">' +
+          (b.amount === null || b.amount === undefined ? '금액 미등록' : won(b.amount)) + '</span></div></div><button type="button" class="btn small" data-mng="' + esc(b.g.id) + '" aria-label="' + esc(b.g.title) + ' 정산 확인">정산 확인</button></li>';
+      }).join('') + '</ul>' : '<p class="pn-none">받을 정산이 없어요.</p>') + '</section>' + cards;
   }
 
   /* ─────────────────────────────────────────────
@@ -2499,7 +2503,7 @@
     var g = buildRounds(true).rounds.filter(function (x) { return x.id === id; })[0];
     if (!g || !g.client) return;
     var b = billOf(g);
-    var amount = b && b.amount !== null && b.amount !== undefined ? b.amount : !b && g.client.price ? g.client.price : '';
+    var amount = b && b.amount !== null && b.amount !== undefined ? b.amount : !b && g.client.price !== null && g.client.price !== undefined ? g.client.price : '';
     mng = { g: g, client: g.client, view: 'round', paid: b ? isDone(b) : null, was: b ? isDone(b) : null, amount: String(amount), had: b ? String(amount) : '', keep: !g.reels[0].app, busy: false, msg: '' };
     showMng();
   }
@@ -2525,7 +2529,7 @@
   }
   function mngChanged() { return mng.view === 'price' ? mng.amount !== mng.had : mng.paid !== null && (mng.paid !== mng.was || mng.amount !== mng.had); }
   function amountField(name) {
-    return '<label class="who-row"><span>' + name + '</span><span class="won"><input class="field-input" type="text" inputmode="numeric" maxlength="13" data-mng-amount aria-label="' + name + '" placeholder="0" value="' + (mng.amount ? Number(mng.amount).toLocaleString('ko-KR') : '') + '">원</span></label>';
+    return '<label class="who-row"><span>' + name + '</span><span class="won"><input class="field-input" type="text" inputmode="numeric" maxlength="13" data-mng-amount aria-label="' + name + '" placeholder="미등록" value="' + (mng.amount ? Number(mng.amount).toLocaleString('ko-KR') : '') + '">원</span></label>';
   }
   function renderMng() {
     var g = mng.g;
@@ -3218,13 +3222,43 @@
         (marks.length > 3 ? '<span class="cal-m">+' + (marks.length - 3) + '</span>' : '') + '</button>';
     }
     html += '</div>';
-    var key = (o.start ? '<span><i></i>회차 기간 ' + slashDate(o.start) + '~' + slashDate(o.end) + '</span>' : '') + (o.due ? '<span><i class="due"></i>촬영 기한 ' + slashDate(o.due) + '</span>' : '');
+    var key = (o.start ? '<span><i></i>회차 기간 ' + slashDate(o.start) + '~' + slashDate(o.end) + '</span>' : '') + (o.due ? '<span><i class="due"></i>촬영 기한 ' + slashDate(o.due) + '</span>' : '') + (o.busy ? '<span><i class="busy"></i>다른 업로드</span>' : '');
     return html + (key ? '<div class="cal-key">' + key + '</div>' : '');
   }
   /* 회차의 원고·촬영·편집·업로드 날짜를 날짜별로 모은다. 창에서 고른 날짜가 있으면 그 날짜로 옮겨 보여 준다 */
-  function roundMarks(g, all) {
+  /* 업로드일을 고를 때: 지금 고르는 릴스는 번호로, 이미 잡힌 다른 업로드는 회색으로 보여 준다. pick = 고르는 릴스 id → 날짜 */
+  function uploadMarks(by, pick, key) {
+    var today = todayKstYmd();
+    var mine = {};
+    var other = {};
+    var any = false;
+    buildRounds(true).rounds.forEach(function (g) {
+      if (g.stop) return;
+      g.reels.forEach(function (r) {
+        var own = pick.hasOwnProperty(r.id);
+        var d = own ? pick[r.id] : r.upload.d;
+        if (!d || (!own && d < today)) return;
+        var day = (own ? mine : other)[d] = (own ? mine : other)[d] || {};
+        var who = own || g.key === key ? '릴스' : g.name;
+        (day[who] = day[who] || []).push(r.no);
+        if (!own) any = true;
+      });
+    });
+    [mine, other].forEach(function (days, gray) {
+      Object.keys(days).forEach(function (d) {
+        Object.keys(days[d]).forEach(function (who) {
+          var nos = days[d][who];
+          var text = who === '릴스' ? (nos.length > 1 ? '릴스 ' + nos.length : '릴스' + pad2(nos[0])) : who + (nos.length > 1 ? ' ' + nos.length : '');
+          (by[d] = by[d] || []).push({ step: gray ? 'busy' : 'upload', done: false, fresh: !gray, text: esc(text), say: (gray ? '다른 업로드 ' : '업로드 ') + (who === '릴스' ? '' : who + ' ') + nos.length + '편' });
+        });
+      });
+    });
+    return any;
+  }
+  function roundMarks(g, all, noUpload) {
     var by = {};
     ACT_STEPS.forEach(function (k) {
+      if (noUpload && k === 'upload') return;
       g.reels.forEach(function (r) {
         var t = r.steps[k];
         if (!t) return;
@@ -3501,23 +3535,53 @@
     var value = fieldValue(el);
     if (!sched.month) sched.month = (value || (g.start > today ? g.start : today)).slice(0, 7);
     var shooting = g.unshot.length && g.fixBy;
-    slot.innerHTML = calHtml({ month: sched.month, value: value, ask: el.getAttribute('data-name') + '을 골라 주세요', start: g.start, end: g.end, due: shooting ? g.fixBy : '', marks: roundMarks(g, sched.view === 'date' ? all : []) });
+    var up = pickingUpload(el);
+    var marks = roundMarks(g, sched.view === 'date' ? all : [], up);
+    var busy = up && uploadMarks(marks, uploadPicks(), g.key);
+    slot.innerHTML = calHtml({ month: sched.month, value: value, ask: el.getAttribute('data-name') + '을 골라 주세요', start: g.start, end: g.end, due: shooting && !up ? g.fixBy : '', busy: busy, marks: marks });
+  }
+  function pickingUpload(el) { return /업로드일$/.test(el.getAttribute('data-name')); }
+  /* 이 창에서 업로드일을 고르는 릴스와 지금 고른 날짜 */
+  function uploadPicks() {
+    var ids = schedFields().filter(pickingUpload).map(function (x) { return x.getAttribute('data-key'); });
+    var pick = {};
+    buildRounds(true).rounds.forEach(function (g) {
+      g.reels.forEach(function (r) {
+        var t = r.steps.upload;
+        if (t && ids.indexOf(t.id) >= 0) pick[r.id] = (sched.each[t.id] || {}).d || r.upload.d;
+      });
+    });
+    return pick;
   }
   function onSchedDay(d) {
     var el = schedField();
     if (!el) return;
+    // 이 창에서 다른 릴스에 넣은 업로드일을 다시 누르면 그 릴스를 비우고 다시 고르게 한다
+    if (pickingUpload(el) && fieldValue(el) !== d) {
+      var twin = schedFields().filter(function (x) { return pickingUpload(x) && fieldValue(x) === d; })[0];
+      if (twin) { sched.each[twin.getAttribute('data-key')].d = ''; sched.at = fieldId(twin); return; }
+    }
     var name = el.getAttribute('data-day-kind').split('-')[0];
     var key = el.getAttribute('data-key');
-    var box = name === 'fill' ? (sched.fill = sched.fill || {}) : sched[name];
+    var box = sched[name];
     var v = box[key] = box[key] || { d: '', t: '' };
     v.d = v.d === d ? '' : d;
     // 편마다 정할 때는 같은 단계의 다음 빈 칸으로 넘어간다
     if (v.d && name === 'each') {
       var sec = el.closest('.sc-sec');
       var rest = schedFields().filter(function (x) { return x.closest('.sc-sec') === sec && x.getAttribute('data-day-kind') === 'each-d'; });
-      var next = rest.slice(rest.indexOf(el) + 1).filter(function (x) { return !fieldValue(x); })[0];
+      var next = rest.slice(rest.indexOf(el) + 1).concat(rest).filter(function (x) { return !fieldValue(x); })[0];
       if (next) sched.at = fieldId(next);
     }
+  }
+  /* 앞에 고른 날짜가 있고 아직 비어 있는 릴스 */
+  function restOf(s) {
+    var seen = false;
+    return s.open.filter(function (r) {
+      var has = !!(sched.each[r.steps[s.step].id] || {}).d;
+      seen = seen || has;
+      return seen && !has;
+    });
   }
   function schedName(s, r) {
     return '<span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + '<small data-sc-near="' + esc(r.id) + '" data-step="' + s.step + '"></small></span>';
@@ -3550,15 +3614,6 @@
         }).join('') + '</ul>';
       if (many) html += '<button type="button" class="btn small" data-sc-copy="' + s.step + '">다른 회차에도 같은 ' + name + ' 넣기</button>';
     } else {
-      if (s.open.length > 1 && s.step === 'upload') {
-        var f = sched.fill && sched.fill[s.key] || {};
-        html += '<div class="sc-row sc-fill"><label>첫 ' + name + dateField('fill-d', s.key, f, '첫 ' + name) + '</label>' +
-          '<label>간격<select class="field-input" data-sc="fill-c" data-key="' + esc(s.key) + '">' +
-          [['weekly', '주 1회'], ['twice_weekly', '주 2회'], ['biweekly', '격주']].map(function (c) {
-            return '<option value="' + c[0] + '"' + (f.c === c[0] ? ' selected' : '') + '>' + c[1] + '</option>';
-          }).join('') + '</select></label>' +
-          '<button type="button" class="btn" data-sc-fill="' + esc(s.key) + '">한 번에 채우기</button></div>';
-      }
       html += '<ul class="sc-each">' + s.reels.map(function (r) {
         var t = r.steps[s.step];
         if (!t) return '<li>' + schedMissing(s, r) + '</li>';
@@ -3571,6 +3626,14 @@
         if (s.step !== 'shoot') return '<li>' + schedName(s, r) + day + schedRowError(t) + '</li>';
         return '<li class="wt">' + schedName(s, r) + day + '<input class="field-input" type="time" data-sc="each-t" data-key="' + esc(t.id) + '" value="' + esc((v && v.t) || '') + '" aria-label="릴스' + pad2(r.no) + ' 촬영 시간 (선택)">' + schedRowError(t) + '</li>';
       }).join('') + '</ul>';
+      var left = s.step === 'upload' ? restOf(s) : [];
+      if (left.length) {
+        var gap = (sched.fill && sched.fill[s.key] || {}).c;
+        html += '<div class="sc-rest"><span>나머지 ' + left.length + '편</span><select class="field-input" data-sc="fill-c" data-key="' + esc(s.key) + '" aria-label="업로드 간격">' +
+          [['weekly', '주 1회'], ['twice_weekly', '주 2회'], ['biweekly', '격주']].map(function (c) {
+            return '<option value="' + c[0] + '"' + (gap === c[0] ? ' selected' : '') + '>' + c[1] + '</option>';
+          }).join('') + '</select><button type="button" class="btn small" data-sc-fill="' + esc(s.key) + '">간격대로 채우기</button></div>';
+      }
     }
     return html + '<p class="sc-warn" data-sc-warn="' + s.step + '" hidden></p></section>';
   }
@@ -3897,13 +3960,18 @@
       return;
     } else if (el.hasAttribute('data-sc-fill')) {
       var sec = schedSections(g).filter(function (s) { return s.key === el.getAttribute('data-sc-fill'); })[0];
-      var f = (sched.fill && sched.fill[sec.key]) || {};
-      if (!parseYmd(f.d)) { sched.msg = '첫 ' + DATE_NAME[sec.step] + '을 먼저 골라 주세요.'; sched.bad = true; refreshSched(); return; }
-      var cur = nextBizDay(parseYmd(f.d));
+      var gap = (sched.fill && sched.fill[sec.key] || {}).c;
+      var rest = restOf(sec);
+      var busy = {};
+      uploadMarks(busy, uploadPicks(), g.key);
+      var cur = null;
       sec.open.forEach(function (r) {
-        sched.each[r.steps[sec.step].id] = { d: toYmd(cur), t: '' };
-        var wd = cur.getUTCDay();
-        cur = nextBizDay(addDays(cur, f.c === 'twice_weekly' ? (wd <= 3 ? 3 : 4) : (f.c === 'biweekly' ? 14 : 7)));
+        var id = r.steps[sec.step].id;
+        if (rest.indexOf(r) < 0) { cur = parseYmd((sched.each[id] || {}).d) || cur; return; }
+        cur = nextBizDay(addDays(cur, gap === 'twice_weekly' ? (cur.getUTCDay() <= 3 ? 3 : 4) : (gap === 'biweekly' ? 14 : 7)));
+        // 다른 업로드가 잡힌 날은 피해서 다음 평일로 넣는다
+        while (busy[toYmd(cur)]) cur = nextBizDay(addDays(cur, 1));
+        sched.each[id] = { d: toYmd(cur), t: '' };
       });
     } else return;
     sched.msg = '';
@@ -4250,6 +4318,9 @@
         x.say = STEP_SHORT[step] + (step === 'upload' ? ' ' + x.n + '편' : '');
       }
       mark(ext.script, 'script'); mark(ext.shoot, 'shoot'); ext.uploads.forEach(function (d) { mark(d, 'upload'); });
+      var used = {};
+      ext.use.forEach(function (id) { if (id) used[id] = ''; });
+      var busy = ext.at.charAt(0) === 'u' && uploadMarks(marks, used, g.key);
       function field(k, name) {
         var v = extValue(k);
         return '<label>' + name + '<button type="button" class="field-input dfield' + (v ? '' : ' empty') + '" data-ext-at="' + k + '" data-name="' + name + '" aria-pressed="' + (ext.at === k) + '" aria-label="' + name + ' ' + dayFieldText(v) + '">' + (v ? dayFieldText(v) : '미정') + '</button></label>';
@@ -4261,7 +4332,7 @@
       var warn = extWarning();
       var undecided = !ext.script && !ext.shoot && !ext.uploads.some(Boolean);
       html = '<div class="sc-cols"><div class="cal" id="ext-cal">' + calHtml({ month: ext.month, value: extValue(ext.at), ask: (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + '을 골라 주세요',
-        start: ext.start, end: ext.end, due: plusDays(ext.start, SHOOT_WITHIN), marks: marks }) + '</div><div class="sc-main">' +
+        start: ext.start, end: ext.end, due: plusDays(ext.start, SHOOT_WITHIN), busy: busy, marks: marks }) + '</div><div class="sc-main">' +
         '<section class="sc-sec ex-later"><button type="button" class="btn small" data-ext-go="' + (undecided ? 'dates' : 'later') + '">' + (undecided ? '추천 날짜 채우기' : '날짜는 나중에 정하기') + '</button>' +
           (ext.at !== 'start' && extValue(ext.at) ? '<button type="button" class="btn small" data-ext-go="blank">' + (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + ' 비우기</button>' : '') + '</section>' +
         '<section class="sc-sec"><div class="sc-row">' + field('start', '시작일') + '<label>편수<select class="field-input" data-ext-in="count">' + counts + '</select></label></div></section>' +
@@ -4333,6 +4404,11 @@
     if (!day) return;
     // 고른 날을 다시 누르면 비운다. 시작일은 비울 수 없다
     setExtValue(ext.at, ext.at !== 'start' && extValue(ext.at) === day ? '' : day);
+    // 날짜를 넣으면 다음 빈 칸으로 넘어간다
+    if (ext.at !== 'start' && extValue(ext.at)) {
+      var order = ['script', 'shoot'].concat(ext.uploads.map(function (d, i) { return 'u' + i; }));
+      ext.at = order.slice(order.indexOf(ext.at) + 1).concat(order).filter(function (k) { return !extValue(k); })[0] || ext.at;
+    }
     renderExt();
     focusBy('data-cal-day', day, $('ext-form'));
   }
