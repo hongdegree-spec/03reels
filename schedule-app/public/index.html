@@ -830,6 +830,7 @@
   .trail a { text-decoration: none; }
   .reel-wait { margin-top: 4px; font-size: 13px; line-height: 20px; }
   .reel-more { margin-top: 10px; padding: 0; border: 0; }
+  #sched-form .tl-period { align-self: flex-start; }
   .reel-rest { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; font-size: 13px; line-height: 20px; color: var(--muted); }
   .reel-rest .dt { margin: 0; padding: 3px 0; font: inherit; font-weight: 500; color: #4e5968; }
   .reel-rest .dt.none { color: var(--accent-ink); }
@@ -2319,9 +2320,21 @@
     if (r.closed || !(now || r.steps.upload)) return '<span class="' + cls + '">' + esc(say) + '</span>';
     return '<button type="button" class="' + cls + '" data-st="' + esc(r.id) + '"' + (busy ? ' disabled' : '') + ' aria-haspopup="dialog" aria-label="' + esc(no + ' ' + say + ', 상태 바꾸기') + '">' + esc(say) + '<i aria-hidden="true"></i></button>';
   }
+  /* 회차의 남은 날짜를 모두 고치는 창을 여는 값. 누른 릴스의 날짜 칸부터 고른다 */
+  function wholeAttr(g, reel, step) {
+    return ' data-sched="' + esc(g.id) + '" data-act="move" data-sched-reels="' + esc(g.left.map(function (x) { return x.id; }).join('\n')) + '" data-sched-whole="' + esc(reel) + '" data-sched-from="' + step + '"';
+  }
+  function openWhole(gid, reel, step) {
+    var g = buildRounds(true).rounds.filter(function (x) { return x.id === gid; })[0];
+    if (!g || !g.left.length) return;
+    var box = document.createElement('div');
+    box.innerHTML = '<button' + wholeAttr(g, reel, step) + '></button>';
+    openSched(box.firstChild);
+  }
   /* 노션·드라이브 링크 자리: 'more' 자세히 맨 아래, 'title' 제목 오른쪽 */
   var LINK_AT = 'more';
-  function reelRow(r, today, gid) {
+  function reelRow(r, today, g) {
+    var gid = g.id;
     var had = trail(r);
     var rows = r.fin ? [] : (r.acts || []).map(function (x) { return dress({ name: x.name, missing: x.missing, later: x.later, g: x.g, items: [x], due: x.due }, today); }).sort(rowOrder);
     var top = rows[0];
@@ -2346,8 +2359,9 @@
     // 왼쪽에는 다음 날짜의 일자만 크게 적는다. 끝난 릴스는 올린 날을 초록색으로 적는다
     var big = r.fin ? r.upload.d : lead && r[lead].d;
     var mark = big ? String(Number(big.slice(8, 10))) : '';
-    // 숫자를 누르면 이 릴스의 전체 일정을 보고 고치는 창이 열린다
-    var tile = '<button type="button" class="day' + (r.fin ? ' done' : !big ? ' none' : n > 0 ? '' : ' late') + '" data-tl="' + esc(r.id) + '" aria-label="' + esc(no + ' 전체 일정 보기' + (big ? ', ' + dayText(big) : '')) + '">' + (mark || (r.fin ? '✓' : '+')) + '</button>';
+    // 숫자를 누르면 회차를 시작할 때처럼 회차의 날짜를 한 창에서 모두 보고 고친다. 끝난 릴스는 지난 일정만 보여 준다
+    var tile = '<button type="button" class="day' + (r.fin ? ' done' : !big ? ' none' : n > 0 ? '' : ' late') + '"' + (r.fin || !lead ? ' data-tl="' + esc(r.id) + '"' : wholeAttr(g, r.id, lead)) +
+      ' aria-label="' + esc(no + (r.fin ? ' 지난 일정 보기' : ' 회차 전체 일정 보고 바꾸기') + (big ? ', ' + dayText(big) : '')) + '">' + (mark || (r.fin ? '✓' : '+')) + '</button>';
     var when = r.fin || !lead || !(steps[lead] || r[lead].d) ? '' : '<p class="reel-when">' + dateItem(lead) +
       (r[lead].d ? '<em' + (n > 0 ? '' : ' class="bad"') + '>' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>' : '') + '</p>';
     // '자세히'에는 단계마다 날짜(편집은 편집자)와 담당자를 한 줄로 적는다. 날짜는 밖에서 고치므로 글자로만 두고, 담당자와 편집자는 눌러 바꾼다. 끝난 단계는 기록으로만 남긴다
@@ -2357,6 +2371,7 @@
       if (!t) return '<li><b>' + st.short + '</b><i>노션에 행이 없어요</i></li>';
       var done = isDone(t) || r.fin;
       var what = k === 'edit' ? (t.editor ? esc(t.editor) : done ? '편집자 기록 없음' : '<button type="button" class="dt none"' + whoAttr([r], 'edit') + ' aria-label="' + esc(no + ' 편집자 정하기') + '">편집자 정하기 +</button>') :
+        done && k === 'shoot' ? '<button type="button" class="dt" data-tl="' + esc(r.id) + '" aria-label="' + esc(no + ' 촬영한 날 고치기') + '">' + (r[k].d ? dayText(r[k].d) + (r[k].t ? ' ' + r[k].t : '') : '날짜 없음') + '</button>' :
         done ? (r[k].d ? dayText(r[k].d) + (r[k].t ? ' ' + r[k].t : '') : '날짜 없음') : r[k].d ? dayText(r[k].d) + (r[k].t ? ' ' + r[k].t : '') : '<i>미정</i>';
       if (k === 'edit' && t.editor && !done) what = '<button type="button" class="dt"' + whoAttr([r], 'edit') + ' aria-label="' + esc(no + ' 편집자 ' + t.editor + ', 바꾸기') + '">' + what + '</button>';
       var none = !t.assignee || t.assignee === '미배정';
@@ -2415,7 +2430,7 @@
         '<button type="button" class="btn small cy-toggle" data-round-toggle="' + esc(g.id) + '" aria-expanded="' + (on ? 'true' : 'false') + '" ' +
           'aria-label="' + esc(g.title) + (on ? ' 접기' : ' 펼치기') + '">' + (on ? '접기' : '펼치기') + '</button></div>' +
       (on ? cardTools(g, m, togetherRows(g, reels, today)) : '') +
-      (on ? '<ul class="reels">' + list.map(function (r) { return reelRow(r, today, g.id); }).join('') + '</ul>' : '') +
+      (on ? '<ul class="reels">' + list.map(function (r) { return reelRow(r, today, g); }).join('') + '</ul>' : '') +
     '</article>';
   }
 
@@ -2579,8 +2594,8 @@
   }
   function autoEndHtml(attr, on) { return '<label class="mg-auto"><input type="checkbox" ' + attr + (on ? ' checked' : '') + '>종료일을 한 달 뒤로 자동 설정</label>'; }
   /* 일정 보기에서 연다. 취소하거나 저장하면 보던 릴스의 일정으로 돌아간다 */
-  function openPeriod(hit) {
-    mng = { g: hit.g, client: hit.g.client, view: 'period', reel: hit.r.id, from: hit.g.start, to: hit.g.end, auto: hit.g.end === monthEnd(hit.g.start), at: 'from', month: '', busy: false, msg: '' };
+  function openPeriod(hit, back) {
+    mng = { back: back || null, g: hit.g, client: hit.g.client, view: 'period', reel: hit.r.id, from: hit.g.start, to: hit.g.end, auto: hit.g.end === monthEnd(hit.g.start), at: 'from', month: '', busy: false, msg: '' };
     showMng();
   }
   function openPrice(id) {
@@ -2680,7 +2695,7 @@
     if (!el || !mng || mng.busy) return;
     var go = el.getAttribute('data-mng-go');
     if (go === 'close') { closeMng(); return; }
-    if (go === 'reel') { var reel = mng.reel; closeMng(); openTl(reel); return; }
+    if (go === 'reel') { var reel = mng.reel, back = mng.back; closeMng(); if (back) openWhole(back.id, back.reel, back.step); else openTl(reel); return; }
     if (go) { mng.view = go; mng.msg = ''; renderMng(); $('mng-title').focus(); return; }
     var at = el.getAttribute('data-mng-at');
     if (at) { mng.at = at; mng.month = ''; renderMng(); focusBy('data-mng-at', at, $('mng-form')); return; }
@@ -2729,9 +2744,11 @@
       await loadState({ silent: true });
       var name = g ? g.title : '';
       var reel = mng.reel;
+      var back = mng.back;
       mng.busy = false;
       closeMng();
-      if (reel) openTl(reel);
+      if (back) openWhole(back.id, back.reel, back.step);
+      else if (reel) openTl(reel);
       toast(got.warn || { price: '정산 금액을 저장했어요.', period: '회차 기간을 바꿨어요.', bill: '정산을 저장했어요.', stop: name + ' 회차를 중지했어요.', resume: name + ' 회차를 다시 시작했어요.', remove: name + ' 회차를 삭제했어요.' }[job], !!got.warn);
       loadDrive();
     } catch (err) {
@@ -3547,8 +3564,8 @@
   }
   /* 이 회차에서 정할 단계와 릴스 */
   function schedSections(g) {
-    var whole = sched.act === 'move' && !sched.step ? datedSteps(g.reels.filter(function (r) { return sched.reels.indexOf(r.id) >= 0; })) : null;
-    return (sched.act ? DATE_FIRST : DATE_STEPS).filter(function (k) { return whole ? whole.indexOf(k) >= 0 : !sched.step || sched.step === k; }).map(function (k) {
+    var whole = sched.whole ? DATE_STEPS : sched.act === 'move' && !sched.step ? datedSteps(g.reels.filter(function (r) { return sched.reels.indexOf(r.id) >= 0; })) : null;
+    return (sched.act && !sched.whole ? DATE_FIRST : DATE_STEPS).filter(function (k) { return whole ? whole.indexOf(k) >= 0 : !sched.step || sched.step === k; }).map(function (k) {
       var reels = sched.reels.length ? schedPicked(g, k) : sched.reel ? schedSiblings(g, k) : (sched.act ? undated(g) : { script: g.noScriptDue, shoot: g.noShoot, upload: g.noUpload })[k];
       reels = reels.slice().sort(function (a, b) { return a.no - b.no || (a.id < b.id ? -1 : 1); });
       var key = g.id + '|' + k;
@@ -3626,7 +3643,7 @@
     var picked = el.getAttribute('data-sched-reels');
     var kind = act ? ACTS[act].kind : 'date';
     if (el.hasAttribute('data-missing')) kind = 'open';
-    sched = { ids: ids, cur: ids[0], step: step, reel: reel, reels: picked ? picked.split('\n') : [], act: act, missing: el.hasAttribute('data-missing'),
+    sched = { ids: ids, cur: ids[0], step: step, reel: reel, reels: picked ? picked.split('\n') : [], act: act, whole: el.getAttribute('data-sched-whole') || '', from: el.getAttribute('data-sched-from') || '', missing: el.hasAttribute('data-missing'),
       view: kind === 'open' ? 'pick' : (kind === 'check' || kind === 'drive' ? 'check' : 'date'), found: null, pick: {}, mode: {}, same: {}, each: {}, skip: {}, errors: {}, saving: false, msg: '', bad: false };
     if (reel) {
       schedRounds().forEach(function (g) {
@@ -3663,6 +3680,14 @@
           var one = reels[0][k];
           if (reels.every(function (r) { return r[k].d === one.d && r[k].t === one.t; })) sched.same[g.id + '|' + k] = { d: one.d, t: one.t };
           else sched.mode[g.id + '|' + k] = 'each';
+        });
+      });
+    }
+    if (sched.whole) {
+      schedRounds().forEach(function (g) {
+        schedSections(g).forEach(function (s) {
+          var t = s.step === sched.from && (s.reels.filter(function (r) { return r.id === sched.whole; })[0] || { steps: {} }).steps[s.step];
+          if (t) sched.at = s.open.length > 1 && s.mode === 'same' ? 'same-d|' + s.key : 'each-d|' + t.id;
         });
       });
     }
@@ -3794,7 +3819,8 @@
       var v = sched.same[s.key];
       html += '<div class="sc-row"><label>' + name + dateField('same-d', s.key, v, name) + '</label>' + (s.step === 'shoot' ? timeField('same-t', s.key, v) : '') + '</div>' +
         (sched.reel ? '<p class="sc-note" style="margin-top:12px">' + '이 회차에서 ' + STEP_SHORT[s.step] + (s.step === 'shoot' ? '이' : '가') + ' 안 끝난 릴스도 체크하면 함께 저장돼요.</p>' : '') +
-        '<ul class="sc-picks">' + s.reels.map(function (r) {
+        // 회차 전체 창에서는 회차를 시작할 때처럼 날짜 칸만 둔다. 저장하지 못한 릴스만 이유와 함께 적는다
+        '<ul class="sc-picks">' + s.reels.filter(function (r) { return !sched.whole || !r.steps[s.step] || sched.errors[r.steps[s.step].id]; }).map(function (r) {
           var t = r.steps[s.step];
           if (!t) return '<li>' + schedMissing(s, r) + '</li>';
           return '<li><label><input type="checkbox" data-sc="skip" data-key="' + esc(t.id) + '"' + (sched.skip[t.id] ? '' : ' checked') + '>' + schedName(s, r) + '</label>' + schedRowError(t) + '</li>';
@@ -3994,7 +4020,8 @@
     var verb = reel ? dateVerb([reel], sched.step) : sched.act && ACTS[sched.act].kind === 'redate' ? (sched.step ? dateVerb(schedPicked(g, sched.step), sched.step) : '변경') : '등록';
     var steps = all.map(function (s) { return s.step; });
     var title = (reel ? '릴스 ' + pad2(reel.no) : g.name) + ' ' + dateLabel(steps.length ? steps : [sched.step || 'shoot'], verb);
-    var sub = sched.reels.length ? g.title + (verb === '등록' ? '' : ' · 바꿀 날짜만 고쳐 주세요.') : reel ? g.title + (had ? ' · 지금 ' + dayText(had) + (reel[sched.step].t ? ' ' + reel[sched.step].t : '') : '')
+    if (sched.whole) title = g.title + ' 전체 일정';
+    var sub = sched.whole ? '회차 기간 ' + slashDate(g.start) + '~' + slashDate(g.end) + ' · 바꿀 날짜만 고쳐 주세요.' : sched.reels.length ? g.title + (verb === '등록' ? '' : ' · 바꿀 날짜만 고쳐 주세요.') : reel ? g.title + (had ? ' · 지금 ' + dayText(had) + (reel[sched.step].t ? ' ' + reel[sched.step].t : '') : '')
       : (many ? '' : g.label + ' · ') + '날짜가 없는 일정만 모았어요. 고른 날짜만 저장돼요.';
     var html = '<div class="sheet-head"><div><h2 class="sheet-title" id="sched-title" tabindex="-1" style="outline:0">' + esc(title) + '</h2><p class="sheet-sub">' + esc(sub) + '</p></div>' +
       '<button class="icon-btn" type="button" data-sc-close aria-label="닫기">✕</button></div><div class="sc-body">';
@@ -4004,7 +4031,8 @@
         return '<button type="button" class="sc-tab" data-sc-round="' + esc(x.id) + '" aria-pressed="' + (x === g) + '">' + esc(x.label) + '<small>' + (left ? '미정 ' + left : '다 정했어요') + '</small></button>';
       }).join('') + '</div>';
     }
-    if (g.start) {
+    if (sched.whole && g.kind === 'round' && g.client) html += '<button type="button" class="tl-period" data-sched-period>회차 기간 변경</button>';
+    if (g.start && !(sched.whole && g.end >= today)) {
       html += g.end < today
         ? '<p class="sc-note bad">회차 기간 ' + slashDate(g.start) + '~' + slashDate(g.end) + '이 ' + dayDiff(g.end, today) + '일 지났어요. 가능한 빠른 날로 잡아 주세요.</p>'
         : '<p class="sc-note">회차 기간 ' + slashDate(g.start) + '~' + slashDate(g.end) +
@@ -4096,6 +4124,13 @@
     var el = e.target.closest('button');
     if (!el) return;
     if (el.hasAttribute('data-sc-close')) { closeSched(); return; }
+    if (el.hasAttribute('data-sched-period')) {
+      var back = { id: sched.cur, reel: sched.whole, step: sched.from };
+      var hit = { g: schedRounds().filter(function (x) { return x.id === back.id; })[0], r: { id: back.reel } };
+      closeSched();
+      openPeriod(hit, back);
+      return;
+    }
     if (el.hasAttribute('data-who')) { closeSched(); openWho(el); return; }
     var g = schedRounds().filter(function (x) { return x.id === sched.cur; })[0];
     if (!g) return;
