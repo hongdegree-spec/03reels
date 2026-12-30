@@ -1512,7 +1512,7 @@
     g.near = (top && top.due.d) || '9999';
     g.rank = top ? (top.cls === 'bad' ? 0 : 1) : (beyond.length || g.handoff.length ? 1 : (fresh ? 3 : 2));
     if (g.done) g.badge = ['완료', 'ok'];
-    else if (top) g.badge = [top.tag, top.cls];
+    else if (top) g.badge = [top.tag, top.mark || top.cls];
     else if (beyond.length) g.badge = ['촬영 기한 ' + dayDiff(g.fixBy, beyond[beyond.length - 1].shoot.d) + '일 넘김', 'bad'];
     else if (fresh) g.badge = ['신규 회차', ''];
     else if (g.start > today) g.badge = [slashDate(g.start) + ' 시작', ''];
@@ -1723,7 +1723,8 @@
     return DATE_STEPS.filter(function (k) { return reels.some(function (r) { return r.steps[k] && !isDone(r.steps[k]) && r[k].d; }); });
   }
   var FEEDBACK_DAYS = 2;  // 피드백하고 2일이 지나도 수정본이 없으면 회차 카드에 적는다
-  var TO_CONFIRM = /(Found|Maybe|Review|editReady)$/;
+  /* 했는지·맞는지 확인만 하는 일. 늦어도 버튼은 초록이다 */
+  var TO_CONFIRM = /(Found|Maybe|Review|shootCheck|uploadCheck)$/;
   /* 앞 단계가 안 끝났는데 다음 일정이 내일까지이거나, 촬영이 다가왔는데 원고 마감일이 없으면 급한 일이다 */
   function isRush(x, today) {
     var soon = plusDays(today, 1);
@@ -1759,17 +1760,19 @@
     // 촬영 시간이 지난 오늘, 원고 마감까지 넘긴 채 촬영이 다가온 경우도 지난 일로 본다
     var late = (!!d && d < today) || (row.name === 'shootCheck' && k === 'shoot' && row.reels.some(function (r) { return r.shoot.d && isPastShoot(r.shoot, today); })) ||
       (row.name === 'scriptCheck' && row.reels.some(function (r) { return r.script.d && r.script.d < today; }));
-    // 색: 빨강 늦었거나 급한 일 · 초록 올라온 파일이나 바뀐 상태를 확인하는 일 · 파랑 일정대로 하는 일
+    // 색: 초록 상태를 확인하는 일(늦어도 초록) · 빨강 늦었거나 급하게 진행해야 하는 일 · 파랑 일정대로 하는 일
     var rush = late || a.kind === 'redate' || (!row.later && row.items.some(function (x) { return isRush(x, today); }));
-    row.cls = rush ? 'bad' : TO_CONFIRM.test(row.name) ? 'ok' : 'blue';
+    row.cls = TO_CONFIRM.test(row.name) ? 'ok' : rush ? 'bad' : row.name === 'editReady' ? 'ok' : 'blue';
     // 배지는 언제까지인지, 본문에는 기준 날짜만 적는다. 아직 먼 회차 종료일은 판단에 쓸 일이 없어 적지 않는다
     var when = d && !row.later && (k !== 'round' || near) ? dueText(row.due, today) : '';
     row.tag = a.kind === 'drive' && !/Review$/.test(row.name) && !(late && when) ? '드라이브 ' + (sure ? '감지' : '후보') : when || a.tag || DATE_NAME[a.step] + ' 미정';
     var days = row.items.map(function (x) { return x.due.k === k && (k !== 'round' || near) ? x.due.d : ''; }).filter(Boolean).sort();
+    // 확인하는 일이 늦었으면 버튼은 초록으로 두고 날짜 배지만 빨강으로 알린다
+    row.mark = row.cls === 'ok' && rush && when && row.tag === when ? 'bad' : row.cls;
     row.day = days.length ? slashDate(days[0]) + (days[days.length - 1] !== days[0] ? '~' + slashDate(days[days.length - 1]) : '') : '';
     if (row.missing) {
       row.kind = 'open';
-      row.cls = 'blue';
+      row.cls = row.mark = 'blue';
       row.tag = step + ' 행 없음';
       row.say = '노션에 ' + step + ' 행을 만들까요?';
       row.btn = '노션에서 만들기';
@@ -1816,7 +1819,7 @@
     // 정산·재연장·인사이트는 회차 카드에도 같은 배지와 버튼으로 보여 준다
     var more = extendRows(m).concat(recordRows(m), unfinishedRows(m));
     more.sort(rowOrder).forEach(function (row) {
-      if (!row.g.more && !row.g.done && !row.g.rows.some(function (x) { return !x.later; })) row.g.badge = [row.tag, row.cls];
+      if (!row.g.more && !row.g.done && !row.g.rows.some(function (x) { return !x.later; })) row.g.badge = [row.tag, row.mark || row.cls];
       (row.g.more = row.g.more || []).push(row);
     });
     return list.concat(more, askRows(m)).sort(rowOrder);
@@ -1889,7 +1892,7 @@
         (note ? '<span class="pn-note" role="status">' + note + '</span>' : '') + '</div>' +
       (rows.length ? '<ul class="urs">' + rows.map(function (row) {
         return '<li class="ur" data-go="' + esc(row.g.id) + '" data-go-reels="' + esc(row.kind === 'extend' ? '' : row.reels.map(function (r) { return r.id; }).join('\n')) + '">' +
-          '<span class="pl ' + row.cls + '">' + esc(row.tag) + '</span>' +
+          '<span class="pl ' + (row.mark || row.cls) + '">' + esc(row.tag) + '</span>' +
           '<div class="ur-who"><button type="button" class="ur-go" aria-label="' + esc(row.title + ' 회차 카드로 이동') + '">' + esc(row.title) + '</button>' +
             (row.kind === 'extend' || row.kind === 'cal' ? '' : '<span class="pl per">' + esc(reelNames(row.reels)) + '</span>') + (row.day ? '<span class="ur-day">' + row.day + '</span>' : '') + '</div>' +
           '<span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row) + '</li>';
@@ -2008,7 +2011,7 @@
     var dates = DATE_STEPS.filter(function (k) { return !isDone(steps[k]); }).map(function (k) {
       var n = due.k === k && due.d === r[k].d ? dayDiff(today, due.d) : null;
       return '<span>' + (noDate(k) ? '' : STEP_SHORT[k] + ' ') + dateCell(k, r[k], DATE_NAME[k]) +
-        (n === null ? '' : ' <em class="' + rows[0].cls + '">' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>') + '</span>';
+        (n === null ? '' : ' <em class="' + (rows[0].mark || rows[0].cls) + '">' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>') + '</span>';
     }).join('') + (steps.edit && !isDone(steps.edit) && steps.edit.editor ? '<span>편집자 <i>' + esc(steps.edit.editor) + '</i></span>' : '');
     // 담당자는 지금 단계의 사람만 적는다. 누르면 이 릴스의 네 단계를 모두 고칠 수 있다
     var now = steps[STAGE_STEP[r.stage]];
@@ -3529,9 +3532,9 @@
       if (!g.client || !g.start || (g.kind !== 'round' && g.kind !== 'app') || g.end > m.today) return;
       var past = dayDiff(g.end, m.today);
       function add(view, cls, tag, say, btn) {
-        if (!recorded(view, g)) out.push({ kind: 'extend', view: view, g: g, reels: g.reels, act: { step: 'upload' }, due: { k: 'round', d: g.end }, cls: cls, tag: tag, title: g.title, say: say, day: slashDate(g.end), btn: btn });
+        if (!recorded(view, g)) out.push({ kind: 'extend', view: view, g: g, reels: g.reels, act: { step: 'upload' }, due: { k: 'round', d: g.end }, cls: cls, mark: view === 'settle' && past ? 'bad' : cls, tag: tag, title: g.title, say: say, day: slashDate(g.end), btn: btn });
       }
-      if (past <= STALE_DAYS) add('settle', past ? 'bad' : 'blue', dueText({ k: 'round', d: g.end }, m.today), '정산받으셨나요?', '정산받기');
+      if (past <= STALE_DAYS) add('settle', 'ok', dueText({ k: 'round', d: g.end }, m.today), '정산받으셨나요?', '정산받기');
       if (past >= SOON.insight && past <= SOON.insight + STALE_DAYS && g.done) add('insight', 'blue', '인사이트', '이번 회차 인사이트를 정리하셨나요?', '인사이트 정리');
     });
     return out;
