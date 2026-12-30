@@ -9,6 +9,7 @@
  */
 
 const N = require('./_notion');
+const D = require('./_drive');
 
 function normalizeClientInput(body) {
   const rawName = body && body.name != null ? String(body.name) : '';
@@ -35,7 +36,7 @@ function normalizeClientInput(body) {
   const shootRaw = body && body.shoot_date != null ? String(body.shoot_date).trim() : '';
   if (shootRaw && !N.parseYmd(shootRaw)) return { error: '촬영일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
 
-  return { name: name, monthly_count: monthly, first_upload: firstRaw, cadence: cadence, shoot_date: shootRaw };
+  return { name: name, monthly_count: monthly, first_upload: firstRaw, cadence: cadence, shoot_date: shootRaw, force: !!body && body.force === true };
 }
 
 async function handlePost(req, res) {
@@ -69,6 +70,17 @@ async function handlePost(req, res) {
       const summary = N.plainRichText(p.properties && p.properties[N.P.clientSummary]);
       return title === cycle.name && summary.indexOf('첫 업로드 ' + cycle.firstUpload) !== -1;
     }) || null;
+
+  // 같은 대표님이 노션에 이미 있으면 새로 만들기 전에 먼저 알린다. 그래도 만들겠다고 하면(force) 만든다
+  if (!existingClient && !input.force) {
+    const who = D.bareName(cycle.name);
+    const same = who ? (await N.queryPages('client', { property: N.P.clientName, title: { contains: who } })).filter(function (p) { return D.bareName(N.pageTitle(p)) === who; }) : [];
+    if (same.length) {
+      const reels = await N.queryPages('task', { and: [{ or: same.slice(0, 20).map(function (p) { return { property: N.P.taskClientLink, relation: { contains: p.id } }; }) }, { property: N.P.taskParent, relation: { is_empty: true } }] });
+      const n = reels.filter(function (p) { return /^릴스\s*_?\s*\d+/.test(N.pageTitle(p)); }).length;
+      return N.send(res, 409, { ok: false, exists: true, error: '노션에 ‘' + who + '’ 대표님이 이미 있어요' + (n ? '(릴스 ' + n + '편)' : '') + '. 새로 만들면 겹쳐요. 그래도 만들려면 한 번 더 눌러 주세요.' });
+    }
+  }
 
   // 2) 클라이언트 행 1건 생성(또는 기존 행 재사용)
   let clientPageId;

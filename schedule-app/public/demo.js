@@ -6,7 +6,7 @@
 
   // 구글 연결은 보류 중이라 기본은 꺼 둔다. 주소에 google=1을 붙이면 연결한 뒤의 화면을 볼 수 있다
   var google = /[?&]google=1(&|$)/.test(location.search);
-  var STEPS = [['script', '원고작성', '한별작가'], ['shoot', '촬영', '경은PD'], ['edit', '편집디렉팅', '경은PD'], ['upload', '업로드', 'sonsuu']];
+  var STEPS = [['script', '원고작성', '게스트1 (예시)'], ['shoot', '촬영', '게스트2 (예시)'], ['edit', '편집디렉팅', '게스트2 (예시)'], ['upload', '업로드', '게스트1 (예시)']];
   var today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   function off(n, from) { return new Date(Date.parse((from || today) + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -24,15 +24,22 @@
     function row(x) { tasks.push(Object.assign({}, base, x)); }
     row({ id: id, title: '릴스' + pad(no) + '_마감', step: 'etc', status: '대기', due: o.upload || '', parent_id: '', round: o.round, round_order: no, round_start: o.start, round_end: o.end, topic: o.topic || '', folder_url: o.folder || '', gen_key: o.key ? o.key + ':parent' : '', calendar_linked: !!o.cal });
     STEPS.forEach(function (s) {
-      row({ id: id + '-' + s[0], title: s[1], step: s[0], status: (o.st || {})[s[0]] || '대기', due: o[s[0]] || '', parent_id: id, assignee: ((o.st || {})[s[0]] || '대기') === '대기' ? '미배정' : s[2], editor: s[0] === 'edit' ? o.editor || '' : '', gen_key: o.key ? o.key + ':' + s[0] : '' });
+      row({ id: id + '-' + s[0], title: s[1], step: s[0], status: (o.st || {})[s[0]] || '대기', due: o[s[0]] || '', parent_id: id, assignee: ((o.st || {})[s[0]] || '대기') === '대기' ? '미배정' : s[2], assignee_ids: ((o.st || {})[s[0]] || '대기') === '대기' ? [] : [s[2] === '게스트1 (예시)' ? 'demo-guest-1' : 'demo-guest-2'], editor: s[0] === 'edit' ? o.editor || '' : '', gen_key: o.key ? o.key + ':' + s[0] : '' });
     });
     if (o.files) files[id] = o.files;
     return id;
   }
-  function found(name, list, sure) {
-    return { sure: sure !== false, why: sure === false ? '번호가 달라 주제로 찾은 폴더예요.' : '', files: list.map(function (f) { return { id: name + f, sig: name + f, name: f, url: 'https://drive.google.com/file/d/demo', at: off(-1) + ' 14:20' }; }) };
+  function found(name, list, sure, day) {
+    return { sure: sure !== false, why: sure === false ? '번호가 달라 주제로 찾은 폴더예요.' : '', files: list.map(function (f) { return { id: name + f, sig: name + f, name: f, url: 'https://drive.google.com/file/d/demo', at: (day || off(-1)) + ' 14:20' }; }) };
   }
   var OK = '완료';
+  // 상태를 바꾼 날의 기록 (s 시작 · r 검토 요청 · f 피드백 · d 완료)
+  var LOG_OF = { '진행 중': 's', '검토 요청': 'r', '수정 중': 'f', '완료': 'd' };
+  function log(t, status, undo) {
+    t.history = (t.history || []).slice();
+    if (undo) { if ((t.history[t.history.length - 1] || {}).k === LOG_OF[t.status]) t.history.pop(); }
+    else if (LOG_OF[status] && status !== t.status) t.history.push({ k: LOG_OF[status], d: today });
+  }
   var i;
 
   // 대표님A: 회차가 곧 끝나 연장 확인
@@ -40,6 +47,9 @@
   ['환절기 건강 습관', '아침 공복 루틴', '물 마시는 시간', '수면 전 습관'].forEach(function (t, n) {
     reel('a', 36 + n, { round: '2회차', start: off(-29), end: off(1), topic: t, script: off(-26), shoot: off(-21), upload: off(-14 + n * 5), folder: link('a' + n), st: { script: OK, shoot: OK, edit: OK, upload: n < 3 ? OK : '대기' } });
   });
+  // 회차가 없는 기존 릴스: 다음 회차 시작하기에서 고를 수 있다. 42번은 이미 진행 중이라 고를 수 없다
+  ['겨울 보습 루틴', '카페인 줄이기', '장 건강 음식'].forEach(function (t, n) { reel('a', 40 + n, { topic: t, script: '', st: n === 1 ? { script: OK } : {} }); });
+  tasks.forEach(function (t) { if (t.id === 'a-r42') t.status = '진행 중'; });
   // 대표님B: 원고·촬영 단계
   client('b', '대표님B');
   ['손님 응대 순서', '메뉴판 바꾸기', '포장 용기 고르기', '단골 만드는 말'].forEach(function (t, n) {
@@ -61,18 +71,18 @@
   reel('d', 2, { round: '1회차', start: off(-9), end: off(21), topic: '바른 자세 만들기', script: off(-8), shoot: off(-7), upload: today, editor: '편집자1', st: { script: OK, shoot: OK, edit: OK } });
   reel('d', 3, { round: '1회차', start: off(-9), end: off(21), topic: '목 풀기', script: off(-2), shoot: off(1), upload: off(10), st: { script: OK } });
   // 피드백하고 2일이 지났는데 수정본이 없는 릴스
-  reel('d', 4, { round: '1회차', start: off(-9), end: off(21), topic: '어깨 풀기', script: off(-8), shoot: off(-7), upload: off(12), editor: '편집자1', st: { script: OK, shoot: OK, edit: '수정 중' }, files: { name: '04어깨풀기', shoot: found('s5', ['IMG_2150.MOV']), edit: found('e5', ['어깨풀기_1차.mp4']) } });
-  tasks.forEach(function (t) { if (t.id === 'd-r4-edit') { t.feedback_at = off(-2); t.edit_seen = ['e5어깨풀기_1차.mp4']; } });
+  reel('d', 4, { round: '1회차', start: off(-9), end: off(21), topic: '어깨 풀기', script: off(-8), shoot: off(-7), upload: off(12), editor: '편집자1', st: { script: OK, shoot: OK, edit: '수정 중' }, files: { name: '04어깨풀기', shoot: found('s5', ['IMG_2150.MOV'], true, off(-6)), edit: found('e5', ['어깨풀기_1차.mp4'], true, off(-3)) } });
+  tasks.forEach(function (t) { if (t.id === 'd-r4-edit') { t.history = [{ k: 's', d: off(-6) }, { k: 'r', d: off(-3) }, { k: 'f', d: off(-2) }]; t.feedback_at = off(-2); t.edit_seen = ['e5어깨풀기_1차.mp4']; } });
   // 대표님E: 날짜를 아직 정하지 않은 새 회차
   client('e', '대표님E');
   for (i = 1; i <= 4; i += 1) reel('e', i, { round: '1회차', start: off(-2), end: off(28), topic: '' });
-  // 대표님F: 회차가 오늘 끝나 정산 · 대표님G: 끝난 지 7일이 지나 인사이트
+  // 대표님F: 회차가 오늘 끝나 다음 회차 시작 · 대표님G: 끝난 지 7일이 지나 인사이트
   client('f', '대표님F');
   client('g', '대표님G');
   [['f', off(-30), today], ['g', off(-38), off(-8)]].forEach(function (x) {
     for (i = 1; i <= 2; i += 1) reel(x[0], i, { round: '1회차', start: x[1], end: x[2], topic: ['첫 상담 안내', '자주 받는 질문'][i - 1], script: x[1], shoot: off(5, x[1]), upload: off(12 + i, x[1]), st: { script: OK, shoot: OK, edit: OK, upload: OK } });
   });
-  function record(key, id, start) { tasks.push({ id: key + tasks.length, title: '기록', client_id: id, client_name: '', step: 'etc', status: OK, due: '', gen_key: key + ':' + id + ':' + start, parent_id: '' }); }
+  function record(key, id, start, st) { tasks.push({ id: key + tasks.length, title: '기록', client_id: id, client_name: '', step: 'etc', status: st || OK, due: '', gen_key: key + ':' + id + ':' + start, parent_id: '' }); }
   record('settle', 'g', off(-38));
   record('extend', 'g', off(-7));
   tasks.push({ id: 'one0', title: '썸네일 문구 정리', client_id: 'b', client_name: '대표님B', step: 'etc', status: '대기', due: off(2), assignee: '미배정', gen_key: 'manual:0', parent_id: '', notion_url: '' });
@@ -96,15 +106,70 @@
       record('extend', b.client_id, b.start);
       return { ok: true };
     }
+    var bill = tasks.filter(function (t) { return t.gen_key === 'settle:' + b.client_id + ':' + b.start; })[0];
+    if (b['do'] === 'unpaid') { if (!bill) record('settle', b.client_id, b.start, '대기'); return { ok: true }; }
+    if (b['do'] === 'settle' && bill) { bill.status = OK; return { ok: true }; }
+    if (b['do'] === 'bill') {
+      if (!bill) { record('settle', b.client_id, b.start, '대기'); bill = tasks[tasks.length - 1]; }
+      bill.status = b.paid ? OK : '대기'; bill.amount = b.amount === '' ? null : Number(b.amount);
+      return { ok: true };
+    }
+    if (b['do'] === 'period') {
+      if (tasks.some(function (t) { return t.client_id === b.client_id && t.round_start && t.round_start !== b.start && t.round_start <= b.to && t.round_end >= b.from; })) return fail('바꾸려는 기간이 다른 회차와 겹쳐요.');
+      tasks.forEach(function (t) {
+        if (t.client_id === b.client_id && t.round_start === b.start) { t.round_start = b.from; t.round_end = b.to; }
+        t.gen_key = t.gen_key.replace(new RegExp('^(settle|stop|insight|round):' + b.client_id + ':' + b.start), '$1:' + b.client_id + ':' + b.from);
+      });
+      return { ok: true };
+    }
+    if (b['do'] === 'price') { clients.filter(function (c) { return c.id === b.client_id; })[0].price = b.amount === '' ? null : Number(b.amount); return { ok: true }; }
+    if (b['do'] === 'stop' || b['do'] === 'resume') {
+      tasks = tasks.filter(function (t) { return t.gen_key !== 'stop:' + b.client_id + ':' + b.start; });
+      tasks.forEach(function (t) {
+        var top = t.parent_id ? byId(t.parent_id) : t;
+        if (!top || top.client_id !== b.client_id || top.round_start !== b.start) return;
+        if (b['do'] === 'stop' && t.status !== OK && t.status !== '대기') { t.held = t.status; t.status = '대기'; }
+        if (b['do'] === 'stop' && t === top && t.round_end > off(0)) { t.ended = t.round_end; t.round_end = b.start > off(0) ? b.start : off(0); }
+        if (b['do'] === 'resume' && t.ended) { t.round_end = t.ended; t.ended = ''; }
+        if (b['do'] === 'resume' && t.held) { if (t.status === '대기') t.status = t.held; t.held = ''; }
+      });
+      if (b['do'] === 'stop') record('stop', b.client_id, b.start, '대기');
+      return { ok: true };
+    }
+    if (b['do'] === 'remove') {
+      var gone = tasks.filter(function (t) { return t.client_id === b.client_id && t.round_start === b.start && /_마감$/.test(t.title); });
+      tasks = tasks.filter(function (t) { return !gone.some(function (g) { return !b.keep && (g === t || g.id === t.parent_id); }) && !/^(settle|stop|insight):/.test(t.gen_key) || !/^(settle|stop|insight):/.test(t.gen_key) && !gone.length || /^(settle|stop|insight):/.test(t.gen_key) && t.gen_key.split(':').slice(1).join(':') !== b.client_id + ':' + b.start; });
+      if (b.keep) gone.forEach(function (g) { Object.assign(g, { round: '', round_start: '', round_end: '', due: '', gen_key: '' }); });
+      return { ok: true, reels: gone.length };
+    }
     if (b['do'] === 'settle' || b['do'] === 'insight') { record(b['do'], b.client_id, b.start); return { ok: true }; }
+    if (b['do'] === 'spare') {
+      var tops = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
+      var free = tops.filter(function (t) { return !t.round_start; });
+      function info(t) {
+        return { id: t.id, no: Number(/\d+/.exec(t.title)[0]), topic: t.topic, why: t.status === '대기' ? '' : '이미 ' + t.status + '이에요', steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
+      }
+      return { ok: true, next: Math.max.apply(null, [0].concat(tops.map(function (t) { return info(t).no; }))) + 1, reels: free.map(info).filter(function (x) { return !x.why; }), locked: free.map(info).filter(function (x) { return x.why; }) };
+    }
     if (b['do'] === 'reels') {
       if (mine.length) return { ok: true, created: 0 };
       var old = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
       var no = Math.max.apply(null, [0].concat(old.map(function (t) { return Number(/\d+/.exec(t.title)[0]); })));
       var round = Math.max.apply(null, [0].concat(old.map(function (t) { return parseInt(t.round, 10) || 0; }))) + 1;
       b.uploads.forEach(function (d, n) {
-        var id = reel(b.client_id, no + n + 1, { round: round + '회차', start: b.start, end: b.end, script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, upload: d, key: key + ':' + pad(n + 1) });
-        STEPS.forEach(function (s) { byId(id + '-' + s[0]).assignee = (b.who || {})[s[0]] || '미배정'; });
+        var old = byId((b.use || [])[n]);
+        if (old) {
+          Object.assign(old, { round: round + '회차', round_start: b.start, round_end: b.end, due: d, gen_key: key + ':' + pad(n + 1) + ':parent' });
+          tasks.forEach(function (k) {
+            if (k.parent_id !== old.id || k.status === OK) return;
+            k.due = { script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, edit: '', upload: d }[k.step];
+            if (k.assignee === '미배정') { k.assignee = (b.who || {})[k.step] || '미배정'; k.assignee_ids = (b.people || {})[k.step] || []; }
+          });
+          return;
+        }
+        no += 1;
+        var id = reel(b.client_id, no, { round: round + '회차', start: b.start, end: b.end, script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, upload: d, key: key + ':' + pad(n + 1) });
+        STEPS.forEach(function (s) { Object.assign(byId(id + '-' + s[0]), { assignee: (b.who || {})[s[0]] || '미배정', assignee_ids: (b.people || {})[s[0]] || [] }); });
       });
       return { ok: true, created: b.uploads.length * 5 };
     }
@@ -112,7 +177,7 @@
       return { ok: true, folders: mine.map(function (t) {
         var n = Number(/\d+/.exec(t.title)[0]);
         t.folder_url = t.folder_url || link(t.id);
-        files[t.id] = files[t.id] || { name: pad(n) + '_주제미정' };
+        files[t.id] = files[t.id] || { name: pad(n) + '_' + (t.topic || '주제미정') };
         return { id: t.id, no: n, name: files[t.id].name, url: t.folder_url };
       }) };
     }
@@ -120,7 +185,7 @@
     return { ok: true, created: mine.length + 2, linked: 0, moved: 0 };
   }
   function answer(path, method, b, query) {
-    if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, people: [{ id: 'demo-guest-1', name: '게스트1 (예시)' }, { id: 'demo-guest-2', name: '게스트2 (예시)' }], fetched_at: new Date().toISOString() };
+    if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, people: [{ id: 'demo-guest-1', name: '게스트1 (예시)' }, { id: 'demo-guest-2', name: '게스트2 (예시)' }], editors: ['편집자1', '편집자2', '편집자3'], fetched_at: new Date().toISOString() };
     if (!google && path === '/api/drive') return { ok: true, configured: false, reels: [] };
     if (!google && path === '/api/check') return { ok: true, configured: false, changed: { edit: 0, date: 0 }, errors: [], asks: [] };
     if (path === '/api/drive') return { ok: true, configured: true, reels: driveState(), missing: [] };
@@ -142,8 +207,8 @@
       if (b.assignee !== undefined || b.editor !== undefined) {
         if (b.assignee !== undefined) { t.assignee = b.assignee; t.assignee_ids = b.people || []; }
         if (b.editor !== undefined) t.editor = b.editor;
-        if (b.start && t.status === '대기') t.status = '진행 중';
-      } else if (b.status) { t.status = b.status; if (b.seen) t.edit_seen = b.seen; if (b.status === '수정 중') t.feedback_at = today; }
+        if (b.start && t.status === '대기') { log(t, '진행 중'); t.status = '진행 중'; }
+      } else if (b.status) { log(t, b.status, b.undo); t.status = b.status; if (b.seen) t.edit_seen = b.seen; if (b.status === '수정 중') t.feedback_at = today; }
       else {
         t.due = b.time ? b.due + 'T' + b.time + ':00+09:00' : b.due;
         if (t.step === 'upload' && byId(t.parent_id)) byId(t.parent_id).due = b.due;
@@ -151,10 +216,11 @@
       return { ok: true };
     }
     if (path === '/api/tasks') {
-      tasks.push({ id: 'one' + tasks.length, title: b.title, client_id: b.client_id || '', client_name: b.client_name || '공통', step: 'etc', status: '대기', due: b.due, assignee: b.assignee, gen_key: 'single:' + tasks.length, parent_id: '', notion_url: '' });
+      tasks.push({ id: 'one' + tasks.length, title: b.title, client_id: b.client_id || '', client_name: b.client_name || '공통', step: 'etc', status: '대기', due: b.due, assignee: b.assignee, assignee_ids: b.people || [], gen_key: 'single:' + tasks.length, parent_id: '', notion_url: '' });
       return { ok: true };
     }
     if (path === '/api/clients' && method === 'POST') {
+      if (!b.force && clients.some(function (c) { return c.name === b.name; })) return { ok: false, exists: true, error: '노션에 ‘' + b.name + '’ 대표님이 이미 있어요. 새로 만들면 겹쳐요. 그래도 만들려면 한 번 더 눌러 주세요.' };
       var id = 'n' + clients.length;
       client(id, b.name);
       for (var n = 0; n < b.monthly_count; n += 1) {
@@ -208,6 +274,5 @@
     bar.appendChild(note);
     bar.appendChild(out);
     document.body.insertBefore(bar, document.body.firstChild);
-    document.getElementById('btn-demo').hidden = true;
   });
 })();

@@ -33,6 +33,7 @@ const P = {
   clientSummary: '진행 요약', // rich_text  ← [웹앱등록] 마커
   clientTaskLink: '업무 연결', // relation
   clientFolder: '드라이브 폴더', // url (읽기 전용)
+  clientPrice: '결제금액', // number (회차 1개의 정산 금액)
   // 업무DB
   taskTitle: '작업명', // title
   taskClientLink: '클라이언트 연결', // relation
@@ -461,6 +462,38 @@ function withSeenEdit(text, sigs) {
 function feedbackAt(text) { return (/\|\s*f\s*=\s*(\d{4}-\d{2}-\d{2})/.exec(String(text || '')) || [])[1] || ''; }
 function withFeedback(text, date) { return String(text || '').replace(/\s*\|\s*f\s*=[^·|\n]*/g, '') + '|f=' + date; }
 
+/** 단계가 언제 바뀌었는지의 기록. '일정 규칙' 끝에 |h=s261224.r261226 처럼 적는다.
+ *  s 시작(편집은 넘긴 날) · r 검토 요청 · f 수정 중(피드백) · d 완료. 최근 40건만 남긴다 */
+const LOG_OF = { '진행 중': 's', '검토 요청': 'r', '수정 중': 'f', '완료': 'd' };
+function historyOf(text) {
+  const m = /\|\s*h\s*=\s*([\w.]+)/.exec(String(text || ''));
+  return (m ? m[1].split('.') : []).filter(function (x) { return /^[srfd]\d{6}$/.test(x); }).map(function (x) {
+    return { k: x[0], d: '20' + x.slice(1, 3) + '-' + x.slice(3, 5) + '-' + x.slice(5) };
+  });
+}
+function writeLog(text, list) {
+  const rest = String(text || '').replace(/\s*\|\s*h\s*=[^·|\n]*/g, '');
+  return rest + (list.length ? '|h=' + list.slice(-40).map(function (x) { return x.k + x.d.slice(2).replace(/-/g, ''); }).join('.') : '');
+}
+function withLog(text, status, date) {
+  const list = historyOf(text);
+  const last = list[list.length - 1];
+  const k = LOG_OF[status];
+  if (!k || (last && last.k === k && last.d === date)) return String(text || '');
+  return writeLog(text, list.concat([{ k: k, d: date }]));
+}
+/** 되돌리기: 방금 그 상태로 바꾸며 적은 기록만 뺀다 */
+function withoutLog(text, status) {
+  const list = historyOf(text);
+  const last = list[list.length - 1];
+  if (!last || last.k !== LOG_OF[status]) return String(text || '');
+  const out = writeLog(text, list.slice(0, -1));
+  if (last.k !== 'f') return out;
+  const before = list.slice(0, -1).filter(function (x) { return x.k === 'f'; }).pop();
+  return before ? withFeedback(out, before.d) : out.replace(/\s*\|\s*f\s*=[^·|\n]*/g, '');
+}
+function todayKst() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
+
 function parseClientSummary(text) {
   const s = String(text || '');
   const cadenceM = /(주 1회|주 2회|격주)/.exec(s);
@@ -572,6 +605,16 @@ async function listPeople() {
     try { x.name = (await notionRequest('/users/' + encodeURIComponent(x.id), { method: 'GET' })).name || ''; } catch (e) { /* 이름 없이 둔다 */ }
   });
   return list.sort(function (a, b) { return b.n - a.n; }).map(function (x) { return { id: x.id, name: x.name }; });
+}
+
+/* 자주 맡긴 순서대로 놓은 편집자 이름. 업무DB '편집자' 칸에서 이름만 모은다 */
+async function listEditors() {
+  const n = {};
+  (await queryPages('task', { property: P.taskEditor, rich_text: { is_not_empty: true } })).forEach(function (p) {
+    const name = plainRichText(p.properties && p.properties[P.taskEditor]).trim();
+    if (name) n[name] = (n[name] || 0) + 1;
+  });
+  return Object.keys(n).sort(function (a, b) { return n[b] - n[a] || a.localeCompare(b, 'ko'); });
 }
 
 function richText(content) {
@@ -704,6 +747,17 @@ async function archivePage(pageId) {
 /* 상태(State) 변환                                                      */
 /* ------------------------------------------------------------------ */
 
+/* 회차 1개의 정산 금액. 적혀 있지 않으면 null */
+function priceOf(p) {
+  const x = p.properties && p.properties[P.clientPrice];
+  return x && typeof x.number === 'number' ? x.number : null;
+}
+/* 정산 기록 행에 적어 둔 금액. 금액을 바꿔도 지난 회차의 기록은 그대로다 */
+function amountOf(ruleText) {
+  const m = /금액=(\d+)/.exec(ruleText);
+  return m ? Number(m[1]) : null;
+}
+
 function mapClientPage(p) {
   const props = p.properties || {};
   const summaryText = plainRichText(props[P.clientSummary]);
@@ -717,6 +771,7 @@ function mapClientPage(p) {
     script_date: dateStart(props[P.clientScriptDate]),
     shoot_date: dateStart(props[P.clientShootDate]),
     contract_start: dateStart(props[P.clientContractStart]),
+    price: priceOf(p),
     period: plainRichText(props[P.clientPeriod]),
     check_status: selectName(props[P.clientCheckStatus]),
     summary: summaryText,
@@ -781,6 +836,8 @@ function mapTaskPage(p, nameById) {
     calendar_linked: /캘린더=등록/.test(ruleText),
     edit_seen: seenEdit(ruleText),
     feedback_at: feedbackAt(ruleText),
+    history: historyOf(ruleText),
+    amount: genKey.indexOf('settle:') === 0 ? amountOf(ruleText) : null,
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
   };
@@ -818,6 +875,7 @@ async function buildState() {
     queryMarkedPages('client', P.clientSummary),
     queryMarkedPages('task', P.taskRule),
     listPeople().catch(function () { return []; }),
+    listEditors().catch(function () { return []; }),
   ]);
   const clientPages = both[0].filter(isLiveClient);
   const taskPages = both[1];
@@ -833,7 +891,7 @@ async function buildState() {
     if (da !== db) return da < db ? -1 : 1;
     return String(a.title).localeCompare(String(b.title), 'ko');
   });
-  return { ok: true, configured: true, clients: clients, tasks: tasks, people: both[2], fetched_at: new Date().toISOString() };
+  return { ok: true, configured: true, clients: clients, tasks: tasks, people: both[2], editors: both[3], fetched_at: new Date().toISOString() };
 }
 
 /* ------------------------------------------------------------------ */
@@ -936,6 +994,9 @@ module.exports = {
   clientSummaryText: clientSummaryText,
   parseRuleText: parseRuleText,
   withAssignee: withAssignee,
+  withLog: withLog,
+  withoutLog: withoutLog,
+  todayKst: todayKst,
   seenEdit: seenEdit,
   withSeenEdit: withSeenEdit,
   withFeedback: withFeedback,
@@ -968,6 +1029,8 @@ module.exports = {
   createPage: createPage,
   getPage: getPage,
   updatePage: updatePage,
+  priceOf: priceOf,
+  amountOf: amountOf,
   archivePage: archivePage,
   mapClientPage: mapClientPage,
   mapTaskPage: mapTaskPage,
