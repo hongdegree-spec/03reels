@@ -369,9 +369,20 @@
   .reels { margin-top: 13px; border-top: 1px solid var(--line); }
   .reel { padding: 12px 0; border-bottom: 1px solid var(--line); }
   .reel:last-child { border-bottom: 0; padding-bottom: 0; }
-  .reel-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-  .reel-now { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
-  .reel-now .status-btn { height: 32px; padding: 0 11px; font-size: 12px; margin-left: auto; }
+  .reel-top { display: flex; align-items: center; gap: 8px; }
+  .reel-top b { flex: 1; min-width: 0; }
+  .reel-top .per { flex-shrink: 0; }
+  .reel-top .status-btn { flex-shrink: 0; height: 30px; padding: 0 10px; font-size: 12px; }
+  .trail { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+  .trail span + span::before { content: '·'; margin: 0 6px; }
+  .trail a { color: var(--text-2); }
+  .trail.new { font-weight: 600; color: var(--green); }
+  .trail.new a { color: inherit; }
+  .trail.maybe { color: var(--text-2); }
+  .more { margin-left: auto; padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text-2); cursor: pointer; }
+  .reel-more { margin-top: 6px; padding: 2px 12px 10px; border-radius: 11px; background: var(--surface-2); }
+  .reel-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-top: 4px; }
+  .reel-links .notion-link, .reel-links .tl-open { padding: 2px 0; font-size: 12.5px; font-weight: 500; color: var(--text-2); }
   .tl-open { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent-ink); cursor: pointer; }
   .tl { list-style: none; margin: 0; padding: 0; }
   .tl li { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
@@ -386,25 +397,13 @@
   .reel-top b { font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
   .reel-top b em { font-style: normal; font-weight: 700; color: var(--accent-ink); margin-right: 5px; }
   .reel.fin .reel-top b { color: var(--muted); font-weight: 500; }
-  .reel-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+  .reel-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
   .reel-meta em { font-style: normal; font-weight: 700; color: var(--accent-ink); }
   .reel-meta em.bad { color: var(--red); }
   .reel-meta em.ok { color: var(--green); }
-  button.reel-state { border: 0; font-family: inherit; cursor: pointer; min-height: 28px; }
-  .reel-state i { font-style: normal; font-size: 10px; opacity: .7; }
   .reel-meta i { font-style: normal; font-weight: 600; color: var(--text-2); }
   .found { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 9px; padding: 9px 12px; border-radius: 11px; background: var(--surface-2); border: 1px dashed var(--line-strong); font-size: 13px; }
   .found.sure { background: var(--green-bg); border: 1px solid transparent; }
-  .report { list-style: none; margin: 9px 0 0; padding: 4px 0; border-radius: 11px; background: var(--surface-2); font-size: 13px; }
-  .report > li { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 0 8px; padding: 5px 12px; line-height: 1.5; }
-  .report > li > b { font-weight: 600; color: var(--muted); }
-  .report > li > div > span { margin-left: 4px; color: var(--muted); }
-  .report .files { margin: 0; }
-  .report > li.new { background: var(--green-bg); }
-  .report > li.new:last-child { margin-bottom: -4px; border-radius: 0 0 11px 11px; }
-  .report > li.new:first-child { margin-top: -4px; border-radius: 11px 11px 0 0; }
-  .report > li.new:only-child { border-radius: 11px; }
-  .report > li.new > b { color: var(--green); font-weight: 700; }
   .found > div { min-width: 0; }
   .found b { font-weight: 700; }
   .found .btn { flex-shrink: 0; }
@@ -1900,7 +1899,8 @@
     } else main = open(row.name, row.act.step, cls, row.btn);
     // 편집은 날짜가 따로 없어 업로드일을 고친다
     var k = row.act.step === 'edit' ? 'upload' : row.act.step;
-    if (!row.missing && row.kind !== 'date' && row.kind !== 'redate' && row.reels.every(function (r) { return r.steps[k] && !isDone(r.steps[k]); })) {
+    // 회차 카드에서는 할 일 버튼 하나만 둔다. 날짜는 '자세히'에서 고친다
+    if (!low && !row.missing && row.kind !== 'date' && row.kind !== 'redate' && row.reels.every(function (r) { return r.steps[k] && !isDone(r.steps[k]); })) {
       var name = dateLabel([k], dateVerb(row.reels, k));
       sub = open('move', k, 'class="btn sub' + (low ? ' small' : '') + '" aria-label="' + esc(who + name) + '"', name);
     }
@@ -1976,26 +1976,6 @@
   }
 
   /* 릴스의 현재 상태 1개: 무엇을 기다리는지. 색은 긴급태스크와 같고, 내가 할 일이 없으면 회색이다 */
-  function reelState(r, rows, today) {
-    if (r.fin) return ['완료', 'ok'];
-    var st = (r.steps.script || {}).status;
-    var found = r.found && r.found.sure ? r.found.step : '';
-    var foot = r.stage === '넘기기' ? footage(r) : '';
-    var text = {
-      '원고': st === '검토 요청' || found === 'script' ? '원고 검수 대기' : st === '수정 중' ? '원고 수정 중' : st === '진행 중' ? '원고 작성 중' : '원고 대기',
-      '촬영': '촬영 대기',
-      '넘기기': foot === 'none' ? '촬영본 대기' : foot === 'maybe' ? '촬영본 확인 대기' : '편집 할당 대기',
-      '편집 중': (r.steps.edit || {}).status === '수정 중' ? '수정본 대기' : '편집본 대기',
-      '피드백': '편집본 검수 대기',
-      '업로드': '업로드 대기'
-    }[r.stage];
-    if (r.stage === '넘기기' && r.drv && r.drv.editing) text = '편집본 대기';
-    if (found === 'edit') text = '편집본 검수 대기';
-    if (found === 'upload') text = '업로드 확인 대기';
-    if (rows.length) return [text, rows[0].cls];
-    var k = { '원고': 'script', '촬영': 'shoot', '업로드': 'upload' }[r.stage];
-    return [text, k && r[k].d && r[k].d < today ? 'bad' : ''];
-  }
 
   /* 드라이브에서 찾은 파일 이름과 올라온 날 (최대 3개) */
   function fileList(f) {
@@ -2006,39 +1986,38 @@
     if (!rows.length && f.folder) rows.push('<li>' + (f.folder.url ? '<a href="' + esc(safeUrl(f.folder.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(f.folder.name) + ' 폴더 ↗</a>' : esc(f.folder.name)) + '</li>');
     return '<ul class="files">' + rows.join('') + '</ul>';
   }
-  /* 촬영을 마친 뒤의 진행 보고: 촬영본 → 편집 넘김 → 편집본 → 피드백. 지난 상황은 남겨 두고 새 파일만 초록 상자로 덧붙인다 */
-  function report(r) {
-    if (r.fin || ['넘기기', '편집 중', '피드백', '업로드'].indexOf(r.stage) < 0) return '';
+  /* 지금까지의 상황을 한 줄로 이어 적고(촬영본 · 넘긴 사람 · 피드백), 새로 올라온 파일만 초록색 줄로 덧붙인다 */
+  function trail(r) {
+    if (r.fin) return '';
     var e = r.steps.edit || {};
     var x = r.drv || {};
-    var rows = [];
-    function add(name, html, cls) { rows.push('<li' + (cls ? ' class="' + cls + '"' : '') + '><b>' + name + '</b><div>' + html + '</div></li>'); }
-    function past(k) { return ((e.history || []).filter(function (h) { return h.k === k; }).pop() || {}).d || ''; }
-    function day(d) { return d ? ' <span>' + dayText(d) + '</span>' : ''; }
-    var sent = (!!e.status && e.status !== '대기') || !!x.editing;
-    var fresh = r.found && r.found.kind === 'edit' ? r.found : null;
-    if (x.shoot) add('촬영본' + (x.shoot.sure ? '' : ' 후보'), fileList(x.shoot), sent ? '' : 'new');
-    else if (x.folder && !x.maybe) add('촬영본', '드라이브에 아직 없어요.');
-    if (sent) add('편집', (e.editor ? esc(e.editor) + '님에게 넘겼어요.' : '편집자에게 넘겼어요.') + day(past('s')));
-    // 피드백한 뒤에 올라온 파일만 새 수정본으로 보고, 그 전 파일은 지난 편집본으로 남긴다
-    var back = past('f') || e.feedback_at || '';
-    var late = fresh ? fresh.files.filter(function (f) { return f.at.slice(0, 10) >= back; }) : [];
-    if (fresh && !late.length) late = fresh.files;
-    var known = late.map(function (f) { return f.id; });
-    var old = x.edit ? x.edit.files.filter(function (f) { return known.indexOf(f.id) < 0; }) : [];
-    if (old.length) add(isDone(e) || !fresh && e.status === '검토 요청' ? '편집본' : '지난 편집본', fileList({ files: old }));
-    if (back) add('피드백', '편집자에게 전달했어요.' + day(back));
-    if (fresh) add((back ? '새 수정본' : '새 편집본') + (fresh.sure ? '' : ' 후보'), fileList({ files: late, folder: fresh.folder }), fresh.sure ? 'new' : '');
-    if (isDone(e)) add('편집 완료', '최종 확정했어요.' + day(past('d')));
-    return rows.length ? '<ul class="report">' + rows.join('') + '</ul>' : '';
-  }
-  /* 릴스 행 안의 드라이브 파일. 할 일은 바로 아래 질문과 버튼이 맡는다 */
-  function foundBox(r) {
     var f = r.found;
-    var past = report(r);
-    if (past && (!f || f.kind === 'edit')) return past;
-    if (f) return past + '<div class="found' + (f.sure ? ' sure' : '') + '"><div><b>드라이브 ' + (f.kind ? FILE_NAME[f.kind] : '‘업완’ 폴더') + (f.sure ? '' : ' 후보') + '</b>' + fileList(f) + '</div></div>';
-    return '';
+    var old = [];
+    var fresh = '';
+    function past(k) { return ((e.history || []).filter(function (h) { return h.k === k; }).pop() || {}).d || ''; }
+    function day(d) { return d ? ' ' + slashDate(d) : ''; }
+    function files(name, list, full) {
+      var url = list.length === 1 ? list[0].url : x.folder && x.folder.url;
+      var text = name + (full && list.length === 1 ? ' ' + esc(list[0].name) : list.length > 1 ? ' ' + list.length + '개' : '');
+      return url ? '<a href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener noreferrer">' + text + ' ↗</a>' : text;
+    }
+    if (['넘기기', '편집 중', '피드백', '업로드'].indexOf(r.stage) >= 0) {
+      var back = past('f') || e.feedback_at || '';
+      var edit = f && f.kind === 'edit' ? f : null;
+      // 피드백한 뒤에 올라온 파일만 새 수정본으로 보고, 그 전 파일은 지난 편집본으로 남긴다
+      var late = edit ? edit.files.filter(function (y) { return y.at.slice(0, 10) >= back; }) : [];
+      if (edit && !late.length) late = edit.files;
+      var before = x.edit ? x.edit.files.filter(function (y) { return !late.some(function (z) { return z.id === y.id; }); }) : [];
+      if (x.shoot) old.push(files('촬영본' + (x.shoot.sure ? '' : ' 후보'), x.shoot.files));
+      if ((e.status && e.status !== '대기') || x.editing) old.push((e.editor ? esc(e.editor) + '님에게' : '편집자에게') + ' 넘김' + day(past('s')));
+      if (before.length) old.push(files(isDone(e) || (!edit && e.status === '검토 요청') ? '편집본' : '지난 편집본', before));
+      if (back) old.push('피드백 전달' + day(back));
+      if (isDone(e)) old.push('편집 완료' + day(past('d')));
+      if (edit) fresh = files((back ? '새 수정본' : '새 편집본') + (edit.sure ? '' : ' 후보'), late, true) + day(late[0].at.slice(0, 10));
+    }
+    if (f && f.kind !== 'edit') fresh = f.kind ? files('드라이브 ' + FILE_NAME[f.kind] + (f.sure ? '' : ' 후보'), f.files, true) : '드라이브 폴더가 ‘업완’이에요';
+    return (old.length ? '<p class="trail">' + old.map(function (t) { return '<span>' + t + '</span>'; }).join('') + '</p>' : '') +
+      (fresh ? '<p class="trail new' + (f.sure ? '' : ' maybe') + '">' + fresh + '</p>' : '');
   }
 
   /* 피드백한 지 오래됐는데 수정본이 없으면 회차 카드에만 적는다. 긴급태스크에는 업로드 5일 전부터 편집 할 일로 올라간다 */
@@ -2052,7 +2031,6 @@
   }
   function reelRow(r, today, gid) {
     var rows = r.fin ? [] : (r.acts || []).map(function (x) { return dress({ name: x.name, missing: x.missing, later: x.later, g: x.g, items: [x], due: x.due }, today); }).sort(rowOrder);
-    var state1 = reelState(r, rows, today);
     var due = rows[0] && !rows[0].later ? rows[0].due : {};
     var no = r.no ? '릴스 ' + pad2(r.no) : '릴스';
     var steps = r.steps;
@@ -2064,12 +2042,15 @@
     }
     function noDate(k) { return steps[k] && !isDone(steps[k]) && !r[k].d; }
     var url = r.url || (steps.script && steps.script.notion_url) || '';
-    // 끝난 단계는 적지 않고 남은 날짜만 보여 준다. 지금 할 일의 날짜에는 며칠 남았는지 붙인다
-    var dates = DATE_STEPS.filter(function (k) { return !isDone(steps[k]); }).map(function (k) {
+    // 카드에는 지금 볼 날짜 하나만 적고, 나머지 날짜와 담당자, 단계별 상태는 '자세히'에 접어 둔다
+    var left = DATE_STEPS.filter(function (k) { return !isDone(steps[k]); });
+    var lead = left.indexOf(due.k) >= 0 && r[due.k].d ? due.k : left.filter(noDate)[0] || left[0];
+    function dateItem(k) {
       var n = due.k === k && due.d === r[k].d ? dayDiff(today, due.d) : null;
       return '<span>' + (noDate(k) ? '' : STEP_SHORT[k] + ' ') + dateCell(k, r[k], DATE_NAME[k]) +
         (n === null ? '' : ' <em class="' + (rows[0].mark || rows[0].cls) + '">' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>') + '</span>';
-    }).join('') + (steps.edit && !isDone(steps.edit) && steps.edit.editor && !report(r) ? '<span>편집자 <i>' + esc(steps.edit.editor) + '</i></span>' : '');
+    }
+    var dates = left.map(dateItem).join('') + (steps.edit && !isDone(steps.edit) && steps.edit.editor ? '<span>편집자 <i>' + esc(steps.edit.editor) + '</i></span>' : '');
     // 담당자는 지금 단계의 사람만 적는다. 누르면 이 릴스의 네 단계를 모두 고칠 수 있다
     var now = steps[STAGE_STEP[r.stage]];
     if (now && !r.fin) {
@@ -2077,25 +2058,22 @@
       dates += '<span>' + (none ? '' : STEP_SHORT[now.step] + ' 담당 ') + '<button type="button" class="dt' + (none ? ' none' : '') + '"' + whoAttr([r]) +
         ' aria-label="' + esc(no + ' ' + STEP_SHORT[now.step] + ' 담당 ' + (none ? '미배정' : now.assignee) + ', 바꾸기') + '">' + (none ? STEP_SHORT[now.step] + ' 담당자 정하기 +' : esc(now.assignee)) + '</button></span>';
     }
-    var meta = r.fin || !dates ? '' : '<p class="reel-meta">' + dates + '</p>';
-    // 상태를 누르면 단계별 상태를 직접 고칠 수 있다. 평소에는 접어 둔다
     var fix = !r.closed && STEPS.some(function (st) { return steps[st.key]; });
-    var on = fix && !!reelOpen[r.id];
-    var chip = fix
-      ? '<button type="button" class="pl reel-state ' + state1[1] + '" data-reel-state="' + esc(r.id) + '" aria-expanded="' + on + '" aria-label="' + esc(no + ' 현재 상태 ' + state1[0] + ', 단계별 상태 고치기') + '">' + esc(state1[0]) + ' <i aria-hidden="true">' + (on ? '▴' : '▾') + '</i></button>'
-      : '<span class="pl ' + state1[1] + '">' + esc(state1[0]) + '</span>';
-    // 지금 단계의 상태 버튼은 현재 상태와 같은 줄 오른쪽에 늘 보여 주고, 펼치면 나머지 단계가 나온다
-    var here = fix && !r.fin && now ? statusButton(now, STEP_SHORT[now.step]) : '';
-    var buttons = on ? STEPS.map(function (st) {
-      return steps[st.key] && !(here && steps[st.key] === now) ? statusButton(steps[st.key], st.short) : '';
-    }).join('') : '';
+    var on = !!reelOpen[r.id];
+    var toggle = ' data-reel-state="' + esc(r.id) + '" aria-expanded="' + on + '"';
+    // 상태는 지금 단계 하나만 오른쪽 위에 적는다. 누르면 '자세히'가 펼쳐진다
+    var say = r.fin ? '완료' : now ? STEP_SHORT[now.step] + ' ' + (now.status || '대기') : r.stage;
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       '<div class="reel-top"><span class="pl per">' + no + '</span><b>' + esc(r.topic || '주제 미정') + '</b>' +
-        notionLink(url, '노션 열기') + folderLink(r) + '<button type="button" class="tl-open" data-tl="' + esc(r.id) + '" aria-label="' + esc(no) + ' 전체 일정 보기">일정 보기</button></div>' +
-      '<div class="reel-now">' + chip + here + '</div>' +
-      meta + (buttons ? '<div class="reel-steps">' + buttons + '</div>' : '') + foundBox(r) + fixWait(r, today) + rows.filter(function (row) { return row.missing || row.kind !== 'date'; }).map(function (row) {
+        '<button type="button" class="status-btn reel-state ' + statusClass(r.fin ? '완료' : now ? now.status : '대기') + '"' + toggle + ' aria-label="' + esc(no + ' ' + say + ', 자세히 보기') + '"><i class="sdot"></i>' + esc(say) + '</button></div>' +
+      '<div class="reel-links">' + notionLink(url, '노션 열기') + folderLink(r) + '<button type="button" class="tl-open" data-tl="' + esc(r.id) + '" aria-label="' + esc(no) + ' 전체 일정 보기">일정 보기</button></div>' +
+      trail(r) + fixWait(r, today) + rows.filter(function (row) { return row.missing || row.kind !== 'date'; }).map(function (row) {
         return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
       }).join('') +
+      '<div class="reel-meta">' + (lead && !r.fin && !on ? dateItem(lead) : '') + '<button type="button" class="more"' + toggle + '>' + (on ? '접기 ▴' : '자세히 ▾') + '</button></div>' +
+      (on ? '<div class="reel-more">' + (fix ? '<div class="reel-steps">' + STEPS.map(function (st) { return steps[st.key] ? statusButton(steps[st.key], st.short) : ''; }).join('') + '</div>' : '') +
+        (r.fin || !dates ? '' : '<p class="reel-meta">' + dates + '</p>') +
+        '</div>' : '') +
     '</li>';
   }
 
@@ -4475,7 +4453,9 @@
         var reelId = chip.getAttribute('data-reel-state');
         reelOpen[reelId] = !reelOpen[reelId];
         renderTasks();
-        focusBy('data-reel-state', reelId);
+        document.querySelectorAll('[data-reel-state]').forEach(function (x) {
+          if (x.getAttribute('data-reel-state') === reelId && x.classList.contains('more') === chip.classList.contains('more')) x.focus({ preventScroll: true });
+        });
         return;
       }
       var toggle = e.target.closest('[data-round-toggle]');
