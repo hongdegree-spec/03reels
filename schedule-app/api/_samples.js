@@ -67,6 +67,9 @@ async function giveBack(top, kids) {
     const patch = {};
     patch[P.taskClientLink] = N.relationProp([]);
     patch[P.taskGenKey] = N.richText('');
+    // 회차를 시작하며 적은 대표님 이름은 비운다. 상위 릴스와 같은 분야 이름은 그대로 둔다
+    const tag = N.selectName(k.properties[P.taskClientName]);
+    if (tag && tag !== N.selectName(top.properties[P.taskClientName])) patch[P.taskClientName] = { select: null };
     if (t.step === 'script') {
       patch[P.taskRule] = N.richText(bareRule(N.plainRichText(k.properties[P.taskRule])));
       if (t.status !== '완료') patch[P.taskDue] = N.dateProp('');

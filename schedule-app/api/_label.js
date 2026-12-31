@@ -18,12 +18,15 @@ function pickLabel(name, options) {
   // 노션 선택지 이름에는 쉼표를 쓸 수 없다
   return same || text.replace(/\s*,\s*/g, ' ').slice(0, 100);
 }
-/* { name, fresh }. fresh면 아직 없는 선택지라, 여러 행을 한꺼번에 만들기 전에 1행을 먼저 만들어야 한다 */
-async function clientLabel(name, clientId) {
+async function tagNames() {
   const cfg = N.notionConfig();
   const db = await N.notionRequest(cfg.usesDataSources ? '/data_sources/' + cfg.taskDsId : '/databases/' + cfg.taskDbId);
   const prop = db && db.properties && db.properties[N.P.taskClientName];
-  const options = ((prop && prop.select && prop.select.options) || []).map(function (o) { return o.name; });
+  return ((prop && prop.select && prop.select.options) || []).map(function (o) { return o.name; });
+}
+/* { name, fresh }. fresh면 아직 없는 선택지라, 여러 행을 한꺼번에 만들기 전에 1행을 먼저 만들어야 한다 */
+async function clientLabel(name, clientId) {
+  const options = await tagNames();
   const label = pickLabel(name, options);
   if (!label || options.indexOf(label) >= 0) return { name: label, fresh: false };
   // 이름이 다른 선택지를 써 온 대표님이면 그 선택지를 이어 쓴다. 샘플 릴스의 칸에는 분야 이름이 적혀 있어 보지 않는다
@@ -33,4 +36,4 @@ async function clientLabel(name, clientId) {
   return used ? { name: N.selectName(used.properties[N.P.taskClientName]), fresh: false } : { name: label, fresh: true };
 }
 
-module.exports = { pickLabel: pickLabel, clientLabel: clientLabel };
+module.exports = { tagNames: tagNames, pickLabel: pickLabel, clientLabel: clientLabel };

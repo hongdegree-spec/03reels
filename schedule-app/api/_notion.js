@@ -63,6 +63,7 @@ const DEFAULT_LIVE_CLIENT_NAMES = '최영수대표님_약사';
 // 노션에서 이름을 짧게 바꾸는 중인 대표님. 둘 중 하나가 노출 목록에 있으면 어느 이름이든 보인다. 똑같은 이름만 보므로 1차 계약 행은 해당하지 않는다
 const SAME_CLIENT_NAMES = ['최영수대표님_약사', '최영수'];
 const SHOW_MARK = '화면=표시';  // 이 앱에서 새로 등록한 대표님은 노출 목록에 없어도 보인다
+const RENAME_MARK = '이름변경=';  // 이름을 바꾸는 동안만 적어 두는 기록. 항상 맨 뒤에 둔다 (api/_rename.js)
 const LINK_MARK = '연동=기존행';  // 노션에 원래 있던 클라이언트 행을 불러와 연결했다. 삭제하면 행은 남기고 연결만 푼다
 
 // 담당자는 정하기 전까지 미배정이다. 특정인을 자동으로 넣지 않는다 (schedule-system/docs/02 6절)
@@ -606,6 +607,20 @@ function withoutLog(text, status) {
 }
 function todayKst() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
 
+function renameJob(summary) {
+  const at = String(summary || '').indexOf(RENAME_MARK);
+  if (at < 0) return null;
+  try {
+    const job = JSON.parse(summary.slice(at + RENAME_MARK.length));
+    return job && job.name && job.back && Array.isArray(job.sibs) ? job : null;
+  } catch (e) { return null; }
+}
+function renameRest(summary) {
+  const s = String(summary || '');
+  const at = s.indexOf(RENAME_MARK);
+  return at < 0 ? s : s.slice(0, at).replace(/[\s·]+$/, '');
+}
+
 function parseClientSummary(text) {
   const s = String(text || '');
   const cadenceM = /(주 1회|주 2회|격주)/.exec(s);
@@ -896,6 +911,7 @@ function mapClientPage(p) {
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
     linked: summaryText.indexOf(LINK_MARK) !== -1,
+    renaming: (function (j) { return j ? { to: j.name, back: j.back } : null; })(renameJob(summaryText)),
   };
 }
 
@@ -925,7 +941,7 @@ function mapTaskPage(p, nameById) {
   const roundOrder = props[P.taskRoundOrder];
   const clientLabel = selectName(props[P.taskClientName]);
   const nameFromKey = genKey.indexOf('cycle:') === 0 && parts.length >= 3 ? parts[1] : '';
-  const clientName = (nameById && nameById[clientId]) || nameFromKey || clientLabel || '공통';
+  const clientName = (nameById && nameById[clientId]) || clientLabel || nameFromKey || '공통';
   const status = selectName(props[P.taskStatus]) || '대기';
   return {
     id: p.id,
@@ -1097,6 +1113,10 @@ module.exports = {
   MARKER: MARKER,
   SHOW_MARK: SHOW_MARK,
   LINK_MARK: LINK_MARK,
+  RENAME_MARK: RENAME_MARK,
+  renameJob: renameJob,
+  renameRest: renameRest,
+  isEndedClient: isEndedClient,
   isLiveClient: isLiveClient,
   P: P,
   STEPS: STEPS,

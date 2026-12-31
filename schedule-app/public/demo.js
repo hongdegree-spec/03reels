@@ -142,6 +142,13 @@
       });
       return { ok: true };
     }
+    if (b['do'] === 'rename') {
+      var rc = clients.filter(function (c) { return c.id === b.client_id; })[0];
+      if (clients.some(function (c) { return c !== rc && c.name === b.to; })) return fail('‘' + b.to + '’ 대표님이 이미 있어요. 다른 이름을 써 주세요.');
+      rc.name = b.to;
+      tasks.forEach(function (t) { if (t.client_id === rc.id) t.client_name = b.to; });
+      return { ok: true, name: b.to };
+    }
     if (b['do'] === 'price') { clients.filter(function (c) { return c.id === b.client_id; })[0].price = b.amount === '' ? null : Number(b.amount); return { ok: true }; }
     if (b['do'] === 'stop' || b['do'] === 'resume') {
       tasks = tasks.filter(function (t) { return t.gen_key !== 'stop:' + b.client_id + ':' + b.start; });

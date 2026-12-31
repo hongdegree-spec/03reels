@@ -21,6 +21,7 @@
 
 const N = require('./_notion');
 const L = require('./_label');
+const R = require('./_rename');
 const D = require('./_drive');
 const C = require('./_calendar');
 const Y = require('./_sync');
@@ -692,7 +693,7 @@ async function notShoot(client, body) {
   return {};
 }
 
-const JOBS = { spare: spare, reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, unpaid: record, insight: record, bill: bill, period: period, price: price, stop: stop, resume: resume, remove: remove, notshoot: notShoot };
+const JOBS = { spare: spare, reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, unpaid: record, insight: record, bill: bill, period: period, price: price, stop: stop, resume: resume, remove: remove, rename: R.rename, notshoot: notShoot };
 
 module.exports = async function handler(req, res) {
   if ((req.method || 'GET').toUpperCase() !== 'POST') {
