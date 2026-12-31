@@ -568,11 +568,11 @@ function feedbackAt(text) { return (/\|\s*f\s*=\s*(\d{4}-\d{2}-\d{2})/.exec(Stri
 function withFeedback(text, date) { return String(text || '').replace(/\s*\|\s*f\s*=[^·|\n]*/g, '') + '|f=' + date; }
 
 /** 단계가 언제 바뀌었는지의 기록. '일정 규칙' 끝에 |h=s261224.r261226 처럼 적는다.
- *  s 시작(편집은 넘긴 날) · r 검토 요청 · f 수정 중(피드백) · d 완료. 최근 40건만 남긴다 */
+ *  s 시작(편집은 넘긴 날) · r 검토 요청 · f 수정 중(피드백) · d 완료를 누른 날 · c 사람이 확인한 실제 완료일. 최근 40건만 남긴다 */
 const LOG_OF = { '진행 중': 's', '검토 요청': 'r', '수정 중': 'f', '완료': 'd' };
 function historyOf(text) {
   const m = /\|\s*h\s*=\s*([\w.]+)/.exec(String(text || ''));
-  return (m ? m[1].split('.') : []).filter(function (x) { return /^[srfd]\d{6}$/.test(x); }).map(function (x) {
+  return (m ? m[1].split('.') : []).filter(function (x) { return /^[srfdc]\d{6}$/.test(x); }).map(function (x) {
     return { k: x[0], d: '20' + x.slice(1, 3) + '-' + x.slice(3, 5) + '-' + x.slice(5) };
   });
 }
@@ -592,6 +592,18 @@ function withLog(text, status, date) {
 function waitSeen(text) { return /\|\s*h\s*=\s*w\d{6}(?![\w])/.test(String(text || '')); }
 function withWait(text, date) { return writeLog(text, [{ k: 'w', d: date }].concat(historyOf(text))); }
 function withoutWait(text) { return waitSeen(text) ? writeLog(text, historyOf(text)) : String(text || ''); }
+/** 실제 완료일(2027-01-01 사용자 결정). 완료 기록 바로 뒤에 c260102로 하나만 적는다. 마감일은 예정일로 그대로 둔다.
+ *  맨 끝에 있을 때만 지금 완료의 날짜로 본다. 완료를 풀면 함께 뺀다 */
+function actualOf(text) {
+  const last = historyOf(text).pop();
+  return last && last.k === 'c' ? last.d : '';
+}
+function withActual(text, date) {
+  const list = historyOf(text);
+  const rest = list.filter(function (x) { return x.k !== 'c'; });
+  if (!date && rest.length === list.length) return String(text || '');
+  return writeLog(text, date ? rest.concat([{ k: 'c', d: date }]) : rest);
+}
 /** 되돌리기: 방금 그 상태로 바꾸며 적은 기록만 뺀다 */
 function withoutLog(text, status) {
   const list = historyOf(text);
@@ -1138,7 +1150,7 @@ module.exports = {
   parseRuleText: parseRuleText,
   withAssignee: withAssignee,
   withLog: withLog,
-  withoutLog: withoutLog,
+  historyOf: historyOf, withActual: withActual, actualOf: actualOf, withoutLog: withoutLog,
   waitSeen: waitSeen,
   withWait: withWait,
   withoutWait: withoutWait,

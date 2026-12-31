@@ -42,10 +42,12 @@
   var OK = '완료';
   // 상태를 바꾼 날의 기록 (s 시작 · r 검토 요청 · f 피드백 · d 완료)
   var LOG_OF = { '진행 중': 's', '검토 요청': 'r', '수정 중': 'f', '완료': 'd' };
-  function log(t, status, undo) {
+  function log(t, status, undo, done) {
     t.history = (t.history || []).slice();
+    if (status !== t.status || done) t.history = t.history.filter(function (h) { return h.k !== 'c'; });
     if (undo) { if ((t.history[t.history.length - 1] || {}).k === LOG_OF[t.status]) t.history.pop(); }
     else if (LOG_OF[status] && status !== t.status) t.history.push({ k: LOG_OF[status], d: today });
+    if (done) t.history.push({ k: 'c', d: done });
   }
   var i;
 
@@ -93,6 +95,16 @@
   client('h', '대표님H');
   reel('h', 1, { round: '테스트', start: off(-20), end: off(-4), topic: '첫 방문 안내', script: off(-18), shoot: off(-14), upload: off(-7), editor: '편집자1', st: { script: OK, shoot: OK, edit: OK, upload: OK } });
   for (i = 2; i <= 5; i += 1) reel('h', i, { round: '1월분', start: off(-3), end: off(27), topic: ['예약 방법', '준비물 정리', '자주 묻는 질문', '이용 후기'][i - 2], script: off(3), shoot: off(6), upload: off(9 + i * 3) });
+  // 실제로 한 날의 기록(시작·완료를 누른 날·실제 완료일). 릴스37은 예정일보다 늦었고, 대표님D 릴스04는 아직 편집 중이고, 대표님H 테스트 편은 회차 종료일도 넘겨 올렸다
+  function past(id, days) {
+    tasks.forEach(function (t) {
+      var x = t.parent_id === id && days[t.step];
+      if (x) t.history = (x[0] ? [{ k: 's', d: off(x[0]) }] : []).concat([{ k: 'd', d: off(x[1]) }, { k: 'c', d: off(x[1]) }]);
+    });
+  }
+  past('a-r37', { script: [-29, -25], shoot: [0, -21], edit: [-18, -12], upload: [0, -7] });
+  past('d-r4', { script: [-9, -8], shoot: [0, -6] });
+  past('h-r1', { script: [-20, -17], shoot: [0, -14], edit: [-11, -5], upload: [0, -2] });
   client('i', '대표님I');
   reel('i', 1, { round: '테스트', start: off(-6), end: off(24), topic: '가게 소개', script: off(-4), shoot: off(2), upload: off(6), st: { script: OK } });
   clients[clients.length - 1].check_status = '테스트 진행';
@@ -293,9 +305,15 @@
         if (b.assignee !== undefined) { t.assignee = b.assignee; t.assignee_ids = b.people || []; }
         if (b.editor !== undefined) t.editor = b.editor;
         if (b.start && t.status === '대기') { log(t, '진행 중'); t.status = '진행 중'; }
-      } else if (b.status) { log(t, b.status, b.undo); t.status = b.status; if (b.seen) t.edit_seen = b.seen; if (b.status === '수정 중') t.feedback_at = today;
+      } else if (b.actual !== undefined) {
+        if (t.status !== OK || b.actual > today) return fail('오늘까지의 날짜를 골라 주세요.');
+        t.history = (t.history || []).filter(function (h) { return h.k !== 'c'; });
+        log(t, OK, false, b.actual);
+        return { ok: true, history: t.history };
+      } else if (b.status) { if (b.done > today) return fail('오늘까지의 날짜를 골라 주세요.'); log(t, b.status, b.undo, b.status === OK && b.done); t.status = b.status; if (b.seen) t.edit_seen = b.seen; if (b.status === '수정 중') t.feedback_at = today;
         var topRow = t.step === 'upload' && byId(t.parent_id);
-        if (topRow) { topRow.status = b.status === OK ? OK : topRow.status === OK ? (b.undo && b.parent) || '진행 중' : topRow.status; return { ok: true, parent: topRow.status }; } }
+        if (topRow) { topRow.status = b.status === OK ? OK : topRow.status === OK ? (b.undo && b.parent) || '진행 중' : topRow.status; return { ok: true, parent: topRow.status, history: t.history }; }
+        return { ok: true, history: t.history }; }
       else {
         if (t.status === OK && (t.step === 'edit' || b.due > today)) return fail('오늘까지의 날짜를 골라 주세요.');
         t.due = b.time ? b.due + 'T' + b.time + ':00+09:00' : b.due;

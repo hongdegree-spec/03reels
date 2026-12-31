@@ -153,6 +153,40 @@ async function handleDue(res, id, body) {
   return N.send(res, 200, { ok: true, id: id, due: start });
 }
 
+/* 실제 완료일로 쓸 날짜인지. 안 되면 까닭을 돌려준다 */
+function badActual(date) {
+  return !N.parseYmd(date) ? '실제로 한 날짜를 골라 주세요.' : date > N.todayKst() ? '오늘까지의 날짜를 골라 주세요.' : '';
+}
+/**
+ * 실제 완료일 고치기. 완료된 단계의 '일정 규칙' 기록만 바꾸고 마감일(예정일), 상위 릴스, 캘린더는 그대로 둔다.
+ * expected: 화면이 알고 있던 실제 완료일
+ */
+async function handleActual(res, id, body) {
+  const date = String(body.actual == null ? '' : body.actual).trim();
+  const bad = body.actual === '' ? '' : badActual(date);  // 빈 값은 기록을 처음 적은 것을 되돌릴 때 쓴다
+  if (bad) return N.send(res, 400, { ok: false, error: bad });
+  const cfg = N.notionConfig();
+  if (!cfg.token) return N.send(res, 503, { ok: false, configured: false, error: N.NOT_CONFIGURED_MSG });
+  const page = await N.getPage(id);
+  if (!page || page.archived === true || page.in_trash === true) {
+    return N.send(res, 404, { ok: false, error: '해당 일정을 찾지 못했어요. 이미 아카이브됐을 수 있어요.' });
+  }
+  if (!isMarked(page)) {
+    return N.send(res, 403, { ok: false, error: '웹 앱에 등록된 할 일만 날짜를 바꿀 수 있어요. 다른 노션 행은 건드리지 않아요.' });
+  }
+  if (N.mapTaskPage(page).status !== '완료') return N.send(res, 409, { ok: false, error: '그 사이 완료가 풀렸어요. 새로고침해서 확인해 주세요.' });
+  const rule = N.plainRichText(page.properties[N.P.taskRule]);
+  const now = N.actualOf(rule);
+  if (now !== date && now !== String(body.expected || '')) return N.send(res, 409, { ok: false, error: '그 사이 날짜가 바뀌었어요. 새로고침해서 확인해 주세요.' });
+  const next = N.withActual(rule, date);
+  if (now !== date) {
+    const patch = {};
+    patch[N.P.taskRule] = N.richText(next);
+    await N.updatePage(id, patch);
+  }
+  return N.send(res, 200, { ok: true, id: id, history: N.historyOf(next) });
+}
+
 /**
  * 담당자·편집자 저장. 고른 행의 그 칸만 바꾼다. 담당자와 편집자는 서로 채워 주지 않는다.
  * people: 노션 사람을 고르면 '담당자' 칸에 넣고, 이름만 적거나 미배정이면 그 칸을 비워 두 곳이 어긋나지 않게 한다.
@@ -217,12 +251,17 @@ async function handlePatch(req, res) {
   const body = N.readJson(req);
   const id = String(body.id == null ? '' : body.id).trim();
   if (id && body.due !== undefined) return handleDue(res, id, body);
+  if (id && body.actual !== undefined) return handleActual(res, id, body);
   if (id && (body.assignee !== undefined || body.editor !== undefined)) return handlePeople(res, id, body);
   const status = String(body.status == null ? '' : body.status).trim();
   if (!id) return N.send(res, 400, { ok: false, error: '업데이트할 할 일 ID가 없어요.' });
   if (N.STATUSES.indexOf(status) === -1) {
     return N.send(res, 400, { ok: false, error: '작업 상태는 대기·진행 중·검토 요청·수정 중·완료 중 하나여야 해요.' });
   }
+  // done: 완료하면서 사람이 확인한 실제 완료일. 없으면 누른 날만 기록에 남고 화면은 등록된 날짜를 그대로 보여 준다
+  const done = status === '완료' && body.done !== undefined ? String(body.done).trim() : '';
+  const badDone = status === '완료' && body.done !== undefined ? badActual(done) : '';
+  if (badDone) return N.send(res, 400, { ok: false, error: badDone });
 
   const cfg = N.notionConfig();
   if (!cfg.token) return N.send(res, 503, { ok: false, configured: false, error: N.NOT_CONFIGURED_MSG });
@@ -244,15 +283,18 @@ async function handlePatch(req, res) {
   // 편집 피드백 완료: 피드백한 날과 그때 있던 편집본을 적어 두고, 그 뒤에 올라온 파일만 수정본으로 본다
   const task = N.mapTaskPage(page);
   const before = N.plainRichText(page.properties[N.P.taskRule]);
-  let rule = body.undo === true ? N.withoutLog(before, task.status) : (status === task.status ? before : N.withLog(before, status, N.todayKst()));
+  // 상태가 바뀌면 전에 적은 실제 완료일은 뺀다
+  const base = status === task.status ? before : N.withActual(before, '');
+  let rule = body.undo === true ? N.withoutLog(base, task.status) : (status === task.status ? before : N.withLog(base, status, N.todayKst()));
   if (status === '수정 중' && task.step === 'edit' && body.undo !== true) {
     rule = N.withFeedback(rule, N.todayKst());
     if (Array.isArray(body.seen)) rule = N.withSeenEdit(rule, body.seen.map(String).filter(function (s) { return /^[\w-]{1,60}$/.test(s); }).slice(0, 30));
   }
+  if (done) rule = N.withActual(rule, done);
   if (rule !== before) patch[N.P.taskRule] = N.richText(rule);
   await N.updatePage(id, patch);
 
-  const out = { ok: true, id: id, status: status };
+  const out = { ok: true, id: id, status: status, history: N.historyOf(rule) };
   // 업로드를 완료하면 상위 릴스도 완료로 바꾼다. 실패해도 업로드 완료는 그대로 두고 까닭만 알린다
   if (task.step === 'upload' && task.parent_id) {
     try { out.parent = await followUpload(task.parent_id, status, body.undo === true ? String(body.parent || '') : ''); } catch (e) { out.parent_error = N.errorPayload(e).payload.error || '릴스 전체 상태를 바꾸지 못했어요.'; }
