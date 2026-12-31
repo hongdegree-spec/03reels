@@ -268,9 +268,9 @@
   .status-btn:active { transform: scale(.96); }
   .status-btn .sdot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
   .status-btn.s-wait { background: #F0F2F5; color: var(--text-2); }
-  .status-btn.s-run { background: var(--accent-bg); color: var(--accent-ink); }
+  .status-btn.s-run { background: var(--green-bg); color: var(--green); }
   .status-btn.s-review { background: var(--red-bg); color: var(--red); }
-  .status-btn.s-done { background: var(--green-bg); color: var(--green); }
+  .status-btn.s-done { background: #F0F2F5; color: var(--text-2); }
   .status-btn.pending, .status-btn[disabled] { opacity: .55; cursor: progress; }
 
   .empty-mini {
@@ -800,7 +800,7 @@
   .day { flex: none; width: 36px; height: 28px; padding: 0; border: 0; background: none; font: inherit; font-size: 24px; font-weight: 700; line-height: 26px; letter-spacing: -0.02em; text-align: left; font-variant-numeric: tabular-nums; color: #333d4b; }
   button.day { cursor: pointer; }
   .day.late { color: var(--red); }
-  .day.done { color: var(--green); }
+  .day.done { color: var(--muted); }
   .day.none { color: var(--muted); font-weight: 500; }
   .reel-body { flex: 1; min-width: 0; }
   .reel-top { align-items: flex-start; gap: 6px; }
@@ -814,7 +814,10 @@
   .reel-state { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--text-2); }
   button.reel-state { min-height: 28px; cursor: pointer; }
   .reel-state i { display: inline-block; width: 5px; height: 5px; margin: 0 3px 0 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
-  button.reel-state.s-run { color: var(--accent-ink); }
+  /* 상태 글자의 색(2027-01-01 사용자 결정): 초록 누가 하는 중 · 빨강 대표님이 검토할 것 · 회색 대기와 완료. 완료에만 글자보다 작은 체크를 앞에 그린다(화면 읽기에는 없다) */
+  button.reel-state.s-run { color: var(--green); }
+  .s-done::before, .pl.fin::before, small.fin::before { content: ''; flex: none; display: inline-block; width: 3px; height: 6px; margin: 0 6px 0 2px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+  .s-done.bare::before { content: none; }
   .reel-state.s-review, .st-list .s-review { color: var(--red); }
   .reel-more .tl { margin-top: 12px; border-top: 1px solid #e5e8eb; padding-top: 4px; }
   .reel-more .tl li { grid-template-columns: 70px minmax(0, 1fr) auto; padding: 8px 0; border: 0; font-size: 14px; }
@@ -824,12 +827,12 @@
   .st-list { list-style: none; margin: 0; padding: 0; }
   .st-list button { display: flex; align-items: center; width: 100%; min-height: 50px; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; color: var(--text-2); }
   .st-list li + li button { border-top: 1px solid #e5e8eb; }
-  .st-list .s-run { color: var(--accent-ink); }
-  .st-list .s-done { color: var(--green); }
+  .st-list .s-run { color: var(--green); }
+  .st-list .s-done { color: var(--muted); }
   .st-list span { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); }
   #st-form .sc-mode { display: flex; }
   #st-form .sc-mode button { flex: 1; }
-  .reel-state.s-done { color: var(--green); }
+  .reel-state.s-done { color: var(--muted); }
   .reel-when { display: flex; align-items: baseline; justify-content: space-between; gap: 0 8px; margin: 12px 0 0; font-size: 17px; font-weight: 700; line-height: 25px; color: #191f28; }
   .reel-when .dt { margin: 0; padding: 0; font: inherit; color: inherit; }
   .reel-when em { flex: none; font-style: normal; font-size: 15px; font-weight: 600; color: var(--muted); }
@@ -920,7 +923,7 @@
   .ex-pick b { display: block; font-size: 15px; font-weight: 600; line-height: 22px; }
   .ex-slots .ex-pick small, .ex-list small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; line-height: 19px; color: var(--muted); }
   .ex-slots .ex-pick small.ok, .ex-list small.ok { color: var(--green); }
-  .ex-slots .ex-pick small.go, .ex-list small.go { color: var(--text-2); }
+  .ex-slots .ex-pick small.bad, .ex-list small.bad { color: var(--red); }
   .ex-slots .ex-pick.fixed { cursor: default; }
   .ed-days { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
   .ed-days label { flex: 1 1 100px; }
@@ -1872,13 +1875,13 @@
     g.lateDays = hard && hard.due.d && hard.due.d < today ? dayDiff(hard.due.d, today) : 0;
     g.near = (hard && hard.due.d) || '9999';
     g.rank = hard ? (hard.cls === 'bad' ? 0 : 1) : (beyond.length || g.handoff.length ? 1 : (fresh ? 3 : 2));
-    if (g.done) g.badge = ['완료', 'ok'];
+    if (g.done) g.badge = ['완료', 'fin'];
     else if (top) g.badge = [top.tag, top.mark || top.cls];
     else if (beyond.length) g.badge = ['촬영 기한 ' + dayDiff(g.fixBy, beyond[beyond.length - 1].shoot.d) + '일 넘김', 'bad'];
     else if (fresh) g.badge = ['신규 회차', ''];
     else if (g.start > today) g.badge = [slashDate(g.start) + ' 시작', ''];
     else if (g.end && g.end < today) g.badge = ['회차 종료 ' + dayDiff(g.end, today) + '일 지남', 'bad'];
-    else g.badge = ['진행 중', 'blue'];
+    else g.badge = ['진행 중', 'ok'];
     return g;
   }
 
@@ -2430,6 +2433,8 @@
   function stepSay(step, status) { return STEP_SHORT[step] + ' ' + (status && status !== '대기' ? statusSay(step, status) : step === 'shoot' || step === 'upload' ? '예정' : '대기'); }
   function stateTag(r, now, no) {
     var cls = 'reel-state ' + statusClass(r.fin ? '완료' : now ? now.status : '대기');
+    // 올린 날이 없어 왼쪽에 이미 체크를 그린 줄에는 작은 체크를 또 그리지 않는다
+    if (r.fin && !r.upload.d) cls += ' bare';
     var busy = STEPS.some(function (st) { return r.steps[st.key] && pendingIds[r.steps[st.key].id]; });
     var say = busy ? '저장 중…' : statusText(r);
     // 앱에서 업로드를 완료해 닫힌 릴스는 잘못 눌렀을 때 풀 수 있게 버튼으로 둔다. 노션에서 끝낸 예전 릴스는 지금처럼 글자로만 적는다
@@ -2486,7 +2491,7 @@
     function dateItem(k, small) { return '<span>' + (noDate(k) ? '' : STEP_SHORT[k] + ' ') + dateCell(k, r[k], DATE_NAME[k], small) + '</span>'; }
     // 다음 날짜는 할 일 질문과 같은 크기로 제목 바로 아래에 적는다. 오늘이거나 지났으면 빨간색
     var n = lead && r[lead].d ? dayDiff(today, r[lead].d) : 1;
-    // 왼쪽에는 다음 날짜의 일자만 크게 적는다. 끝난 릴스는 올린 날을 초록색으로 적는다
+    // 왼쪽에는 다음 날짜의 일자만 크게 적는다. 끝난 릴스는 올린 날을 회색으로 적는다
     var big = r.fin ? r.upload.d : lead && r[lead].d;
     var mark = big ? String(Number(big.slice(8, 10))) : '';
     // 숫자나 +를 누르면 회차 등록과 같은 화면에서 이 회차를 고친다(2027-01-01 사용자 결정)
@@ -2714,7 +2719,7 @@
       var rows = list.map(function (g) {
         var b = billOf(g);
         if (b && !isDone(b)) wait.push({ g: g, amount: b.amount });
-        var at = g.stop ? ['중지', 'bad'] : g.done ? ['완료', 'ok'] : g.start > m.today ? ['시작 전', ''] : ['진행 중', 'blue'];
+        var at = g.stop ? ['중지', 'bad'] : g.done ? ['완료', 'fin'] : g.start > m.today ? ['시작 전', ''] : ['진행 중', 'ok'];
         var up = g.reels.filter(function (r) { return r.fin; }).length;
         return '<li class="mr"><div class="mr-main"><div class="mr-name"><b>' + esc(g.label) + '</b><span class="pl ' + at[1] + '">' + at[0] + '</span></div>' +
           '<div class="cy-sub"><span class="pl per">' + slashDate(g.start) + '~' + slashDate(g.end) + '</span><span class="pl">업로드 ' + up + '/' + g.reels.length + '편</span>' + (g.trial ? '<span class="pl">테스트 ' + trialCount(g) + '편 따로</span>' : '') + '</div>' +
@@ -2889,7 +2894,7 @@
       foot = back + '<button class="btn wide danger-solid" type="button" data-mng-do="stop">회차 중지</button>';
     } else {
       html = '<ul class="sc-each">' + g.reels.slice().sort(function (a, b) { return a.no - b.no; }).map(function (r) {
-        return '<li class="ck"><span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + '</span><span class="pl' + (r.fin ? ' ok' : '') + '">' + esc(r.fin ? '업로드 완료' : statusText(r)) + '</span></li>';
+        return '<li class="ck"><span class="sc-name"><em>릴스' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + '</span><span class="pl' + (r.fin ? ' fin' : '') + '">' + esc(r.fin ? '업로드 완료' : statusText(r)) + '</span></li>';
       }).join('') + '</ul>';
       if (fin) {
         html += '<p class="sc-warn">이미 업로드한 릴스가 있어 삭제할 수 없어요. 대신 회차를 중지할 수 있어요.</p>';
@@ -4850,9 +4855,16 @@
       return '<button type="button" ' + attr + '="' + esc(o[0]) + '" aria-pressed="' + (o[0] === on) + '">' + esc(o[1]) + '</button>';
     }).join('') + '</div>';
   }
+  /* 고를 릴스의 진행 상태와 색. 릴스 줄의 상태 글자와 같은 말과 색을 쓴다 */
   function scriptText(r) {
-    if (!r.field) return r.steps.length ? [r.steps.join(' · '), 'ok'] : ['대기', ''];
-    return r.script === '완료' ? ['원고 완료', 'ok'] : r.script === '대기' ? ['원고 대기', ''] : [stepSay('script', r.script), 'go'];
+    // steps는 '원고 완료'처럼 시작한 단계의 짧은 이름과 노션 상태다
+    var list = r.field ? (r.script === '대기' ? [] : ['원고 ' + r.script]) : r.steps;
+    if (!list.length) return [r.field ? '원고 대기' : '대기', ''];
+    var on = list.map(function (x) { return x.slice(x.indexOf(' ') + 1); });
+    return [list.map(function (x, i) {
+      var step = STEPS.filter(function (st) { return x.indexOf(STEP_SHORT[st.key] + ' ') === 0; })[0];
+      return step ? stepSay(step.key, on[i]) : x;
+    }).join(' · '), on.indexOf('검토 요청') >= 0 ? 'bad' : on.every(function (v) { return v === '완료'; }) ? 'fin' : 'ok'];
   }
   /* 번호가 없는 노션 페이지는 원래 제목을 보여 준다 */
   function reelName(r) { return r.topic || (r.no || r.numbered ? '' : r.title) || '주제 미정'; }
@@ -5441,7 +5453,7 @@
     var fixed = function (name, text) { return '<label>' + name + '<span class="field-input dfield fixed">' + text + '</span></label>'; };
     // 회차 등록 화면(form)과 같은 순서로 둔다
     return '<div class="sc-cols"><section class="sc-sec ex-first"><div class="sc-top"><h3>릴스와 업로드일</h3></div><ul class="ex-slots">' + editReels().map(function (r, i) {
-      return '<li><div class="ex-slot"><span>' + (i + 1) + '편</span><div class="ex-pick fixed"><b>릴스' + pad2(r.no) + ' ' + esc(r.topic || '주제 미정') + '</b><small>' + esc(r.fin ? '업로드 완료' : statusText(r)) + '</small></div></div>' + field('upload|' + r.id, r) +
+      return '<li><div class="ex-slot"><span>' + (i + 1) + '편</span><div class="ex-pick fixed"><b>릴스' + pad2(r.no) + ' ' + esc(r.topic || '주제 미정') + '</b><small' + (r.fin ? ' class="fin"' : '') + '>' + esc(r.fin ? '업로드 완료' : statusText(r)) + '</small></div></div>' + field('upload|' + r.id, r) +
         (ext.each ? '<div class="ed-days">' + field('script|' + r.id, r) + field('shoot|' + r.id, r) + (r.steps.shoot ? time('shoot|' + r.id, r) : '') + '</div>' : '') + '</li>';
     }).join('') + '</ul>' + (editReels().length > 1 && some.length ? '<label class="mg-auto"><input type="checkbox" data-ext-in="each"' + (ext.each ? ' checked' : '') + '>원고·촬영일을 편마다 정하기</label>' : '') + '</section>' +
       '<div id="ext-ev">' + extEv() + '</div>' +
