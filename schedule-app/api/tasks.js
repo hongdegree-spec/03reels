@@ -194,6 +194,25 @@ async function handlePeople(res, id, body) {
   return N.send(res, 200, { ok: true, id: id, status: status || task.status });
 }
 
+/**
+ * 업로드 단계의 상태에 맞춰 상위 릴스의 작업 상태를 바꾼다(2027-01-01 사용자 결정). 바꾼 뒤의 상태를 돌려준다.
+ * - 업로드 완료 → 상위 릴스도 완료
+ * - 완료를 풀면 → 완료였던 상위 릴스만 누르기 전 상태(was)로. 모르면 진행 중
+ * [웹앱등록] 표시가 없는 상위 행은 건드리지 않는다.
+ */
+async function followUpload(parentId, status, was) {
+  const parent = await N.getPage(parentId);
+  if (!parent || parent.archived === true || parent.in_trash === true || !isMarked(parent)) return '';
+  const now = N.selectName(parent.properties[N.P.taskStatus]) || '대기';
+  const want = status === '완료' ? '완료' : now !== '완료' ? now : N.STATUSES.indexOf(was) !== -1 ? was : '진행 중';
+  if (want !== now) {
+    const patch = {};
+    patch[N.P.taskStatus] = N.selectProp(want);
+    await N.updatePage(parent.id, patch);
+  }
+  return want;
+}
+
 async function handlePatch(req, res) {
   const body = N.readJson(req);
   const id = String(body.id == null ? '' : body.id).trim();
@@ -233,8 +252,12 @@ async function handlePatch(req, res) {
   if (rule !== before) patch[N.P.taskRule] = N.richText(rule);
   await N.updatePage(id, patch);
 
-  // 원고를 완료하면 그 릴스의 드라이브 폴더를 만든다. 실패해도 완료는 그대로 두고 까닭만 알린다
   const out = { ok: true, id: id, status: status };
+  // 업로드를 완료하면 상위 릴스도 완료로 바꾼다. 실패해도 업로드 완료는 그대로 두고 까닭만 알린다
+  if (task.step === 'upload' && task.parent_id) {
+    try { out.parent = await followUpload(task.parent_id, status, body.undo === true ? String(body.parent || '') : ''); } catch (e) { out.parent_error = N.errorPayload(e).payload.error || '릴스 전체 상태를 바꾸지 못했어요.'; }
+  }
+  // 원고를 완료하면 그 릴스의 드라이브 폴더를 만든다. 실패해도 완료는 그대로 두고 까닭만 알린다
   if (task.step === 'script' && status === '완료' && body.undo !== true) {
     try { out.folder = await F.forScript(task.parent_id); } catch (e) { out.folder_error = N.errorPayload(e).payload.error || '드라이브 폴더를 만들지 못했어요.'; }
   }

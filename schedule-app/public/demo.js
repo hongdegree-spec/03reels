@@ -293,7 +293,9 @@
         if (b.assignee !== undefined) { t.assignee = b.assignee; t.assignee_ids = b.people || []; }
         if (b.editor !== undefined) t.editor = b.editor;
         if (b.start && t.status === '대기') { log(t, '진행 중'); t.status = '진행 중'; }
-      } else if (b.status) { log(t, b.status, b.undo); t.status = b.status; if (b.seen) t.edit_seen = b.seen; if (b.status === '수정 중') t.feedback_at = today; }
+      } else if (b.status) { log(t, b.status, b.undo); t.status = b.status; if (b.seen) t.edit_seen = b.seen; if (b.status === '수정 중') t.feedback_at = today;
+        var topRow = t.step === 'upload' && byId(t.parent_id);
+        if (topRow) { topRow.status = b.status === OK ? OK : topRow.status === OK ? (b.undo && b.parent) || '진행 중' : topRow.status; return { ok: true, parent: topRow.status }; } }
       else {
         if (t.status === OK && (t.step === 'edit' || b.due > today)) return fail('오늘까지의 날짜를 골라 주세요.');
         t.due = b.time ? b.due + 'T' + b.time + ':00+09:00' : b.due;
