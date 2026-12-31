@@ -105,7 +105,8 @@ function planOf(prefix, who, reels) {
     Object.keys(groups).forEach(function (k) {
       const g = groups[k];
       const nos = g.reels.map(function (r) { return r.no; }).sort(function (a, b) { return a - b; });
-      g.nos = nos;
+      // 직접 적은 일정에는 바꾸기 전 번호가 적혀 있을 수 있다
+      g.nos = nos.concat(g.reels.map(function (r) { return r.was; }).filter(Boolean));
       g.done = g.reels.every(function (r) { return r.steps[step].status === '완료'; });
       const run = nos.length > 1 && nos[nos.length - 1] - nos[0] === nos.length - 1;
       g.title = '[' + { script: '원고', shoot: '촬영', upload: '업로드' }[step] + '] ' + who + ' | 릴스' +

@@ -3,7 +3,8 @@
 /**
  * 구글 드라이브 도우미 (외부 npm 의존성 없음)
  * - 읽기 권한 범위는 drive.metadata.readonly: 파일 이름·만든 날·링크만 읽고 본문은 읽을 수 없다.
- * - 쓰기는 원고를 완료할 때 빈 릴스 폴더를 만드는 createFolder 하나뿐이다. 이름 변경·이동·삭제 코드는 두지 않는다.
+ * - 쓰기는 두 가지뿐이다: 원고를 완료할 때 빈 릴스 폴더를 만드는 createFolder, 회차를 등록할 때 릴스 폴더의 번호를 맞추는 renameFolder(2027-01-01 사용자 결정).
+ *   이동·삭제 코드는 두지 않는다.
  * - 규칙: schedule-system/docs/02-page-todo-urgent.md 2-7절, 5절
  */
 
@@ -225,7 +226,7 @@ function matchReels(tree, reels, others) {
     if (r.topic && !others && !out.final) {
       put('final', tree.files.filter(function (f) {
         return /^video\//.test(f.mime) && f.path.some(function (y) { return FINAL_DIR.test(y.name); }) &&
-          (!p || f.path[0].id !== p.dir.id) && fileNo(f.name) === r.no && related(r.topic, f.name);
+          (!p || f.path[0].id !== p.dir.id) && [r.no, r.was || r.no].indexOf(fileNo(f.name)) >= 0 && related(r.topic, f.name);
       }).sort(newest), true);
     }
     // 공유·업로드 폴더에 따로 올린 촬영본은 주제로 찾아 후보로만 둔다
@@ -286,6 +287,24 @@ async function createFolder(token, parentId, name) {
     ? '드라이브에 폴더를 만들 권한이 없어요. ‘' + CLIENTS_FOLDER_NAME + '’ 폴더를 연결 계정에 ‘편집자’로 공유해 주세요.'
     : '드라이브 폴더를 만들지 못했어요 (HTTP ' + resp.status + ').'), { status: 502 });
 }
+/* 폴더 이름만 바꾼다. 릴스 번호를 맞출 때만 쓴다 */
+async function renameFolder(token, id, name) {
+  const resp = await fetch('https://www.googleapis.com/drive/v3/files/' + id + '?supportsAllDrives=true&fields=id,name', {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: name }),
+  });
+  if (resp.ok) return;
+  throw Object.assign(new Error(resp.status === 403 || resp.status === 404
+    ? '드라이브 폴더 이름을 바꿀 권한이 없어요. ‘' + CLIENTS_FOLDER_NAME + '’ 폴더를 연결 계정에 ‘편집자’로 공유해 주세요.'
+    : '드라이브 폴더 번호를 바꾸지 못했어요 (HTTP ' + resp.status + ').'), { status: 502 });
+}
+/* 여러 대표님이 함께 쓰는 폴더인지. 이름을 읽지 못하면 함께 쓰는 폴더로 보고 건드리지 않는다 */
+async function isShared(token, id) {
+  const resp = await fetch('https://www.googleapis.com/drive/v3/files/' + id + '?supportsAllDrives=true&fields=name', { headers: { Authorization: 'Bearer ' + token } });
+  const j = await resp.json().catch(function () { return {}; });
+  return !resp.ok || !j.name || !!sharedNames(String(j.name).normalize('NFC'));
+}
 async function childFolders(token, parentId) {
   return (await listFiles(token, "'" + parentId + "' in parents and mimeType = '" + FOLDER + "'")).map(function (d) { return slim(d, []); });
 }
@@ -316,6 +335,6 @@ async function findForClient(token, folders, name, reels, treeOf, savedUrl) {
 
 module.exports = {
   driveConfig: driveConfig, accessToken: accessToken, readTree: readTree, matchReels: matchReels,
-  WRITE_SCOPE: WRITE_SCOPE, createFolder: createFolder, childFolders: childFolders, ownFolderId: ownFolderId, folderIdOf: folderIdOf, leadNo: leadNo,
+  WRITE_SCOPE: WRITE_SCOPE, createFolder: createFolder, renameFolder: renameFolder, isShared: isShared, related: related, cover: cover, childFolders: childFolders, ownFolderId: ownFolderId, folderIdOf: folderIdOf, leadNo: leadNo,
   canAddFolder: canAddFolder, clientFolders: clientFolders, findForClient: findForClient, bareName: bareName,
 };

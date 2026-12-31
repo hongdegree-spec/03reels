@@ -45,7 +45,7 @@ function roundsOf(state) {
     const m = /^(round:[0-9a-f]{32}:\d{4}-\d{2}-\d{2}:)(\d+):parent$/.exec(t.gen_key || '');
     const prefix = m ? m[1] : 'round:' + cl + ':' + String(t.round_start).slice(0, 10) + ':';
     const g = out[prefix] = out[prefix] || { prefix: prefix, who: names[cl], reels: [], linked: false, made: false };
-    const r = { id: t.id, slot: m ? m[2] : 'n' + p2(no), no: no, parent: stepOf(t), linked: t.calendar_linked, steps: {} };
+    const r = { id: t.id, slot: m ? m[2] : 'n' + p2(no), no: no, was: t.was_no, parent: stepOf(t), linked: t.calendar_linked, steps: {} };
     if (g.reels.some(function (x) { return x.slot === r.slot; })) r.slot += bare(t.id).slice(-4);
     (kids[bare(t.id)] || []).forEach(function (k) { if (!r.steps[k.step]) r.steps[k.step] = stepOf(k); });
     g.reels.push(r);

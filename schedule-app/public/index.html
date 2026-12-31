@@ -4665,7 +4665,9 @@
     if (!r.field) return r.steps.length ? [r.steps.join(' · '), 'ok'] : ['대기', ''];
     return r.script === '완료' ? ['원고 완료', 'ok'] : r.script === '대기' ? ['원고 대기', ''] : ['원고 ' + r.script, 'go'];
   }
-  function reelText(r) { return '릴스' + pad2(r.no) + ' ' + (r.topic || '주제 미정'); }
+  /* 번호가 없는 노션 페이지는 원래 제목을 보여 준다 */
+  function reelName(r) { return r.topic || (r.no ? '' : r.title) || '주제 미정'; }
+  function reelText(r) { return (r.no ? '릴스' + pad2(r.no) + ' ' : '') + reelName(r); }
   /* 편마다: 기존 릴스·샘플 중 하나 또는 새로 만들기 */
   function slotsHtml(field) {
     if (!ext.spare) {
@@ -4673,16 +4675,17 @@
         (ext.bad ? '<button class="btn small" type="button" data-ext-go="spare" style="margin-top:8px">다시 찾기</button>' : '') + '</section>';
     }
     var html = '';
-    // 새로 만드는 릴스의 번호는 고른 샘플의 번호 다음부터다
-    var next = ext.use.reduce(function (n, id) { var x = id && spareOf(id); return x && x.field ? Math.max(n, x.no + 1) : n; }, ext.spare.next);
     html += '<section class="sc-sec ex-first"><div class="sc-top"><h3>릴스와 업로드일</h3></div><ul class="ex-slots">' + ext.uploads.map(function (d, i) {
       var x = ext.use[i] && spareOf(ext.use[i]);
       var t = x ? scriptText(x) : ['주제와 원고는 나중에 정해요', ''];
-      return '<li><div class="ex-slot"><span>' + (i + 1) + '편</span><button type="button" class="ex-pick" data-ext-pick="' + i + '" aria-label="' + (i + 1) + '편 릴스 바꾸기"><b>' + esc(x ? reelText(x) : '새로 만들기 (릴스' + pad2(next++) + ')') + '</b>' +
+      // 번호는 앞 회차에 이어 편 순서대로 매긴다(2027-01-01 사용자 결정)
+      var no = ext.spare.next + i;
+      if (x && x.no !== no) t = [t[0] + (x.no ? ' · 지금 번호 ' + pad2(x.no) : ' · 번호를 새로 붙여요'), t[1]];
+      return '<li><div class="ex-slot"><span>' + (i + 1) + '편</span><button type="button" class="ex-pick" data-ext-pick="' + i + '" aria-label="' + (i + 1) + '편 릴스 바꾸기"><b>' + esc(x ? '릴스' + pad2(no) + ' ' + reelName(x) : '새로 만들기 (릴스' + pad2(no) + ')') + '</b>' +
         (t[0] ? '<small class="' + t[1] + '">' + esc(t[0]) + '</small>' : '') + '</button></div>' + field('u' + i, '업로드일') + '</li>';
     }).join('') + '</ul>';
     if (ext.spare.locked.length) {
-      html += '<p class="sc-note" style="margin-top:8px">고를 수 없는 릴스: ' + ext.spare.locked.map(function (r) { return '릴스' + pad2(r.no) + ' (' + esc(r.why) + ')'; }).join(', ') + '</p>';
+      html += '<p class="sc-note" style="margin-top:8px">고를 수 없는 릴스: ' + ext.spare.locked.map(function (r) { return esc(r.no ? '릴스' + pad2(r.no) : r.title) + ' (' + esc(r.why) + ')'; }).join(', ') + '</p>';
     }
     return html + '</section>';
   }
@@ -4827,7 +4830,7 @@
       }).join('') + '</ul></section>';
       if (ext.result && ext.result.length) {
         html += '<section class="sc-sec"><div class="sc-top"><h3>릴스별 드라이브 폴더</h3></div><ul class="sc-each">' + ext.result.map(function (f) {
-          return '<li class="ck"><span class="sc-name"><em>릴스' + pad2(f.no) + '</em>' + esc(f.name || '폴더') + (f.existed ? '<small>원래 있던 폴더를 연결했어요</small>' : '') + '</span>' + notionLink(f.url, '열기') + '</li>';
+          return '<li class="ck"><span class="sc-name"><em>릴스' + pad2(f.no) + '</em>' + esc(f.name || '폴더') + (f.was ? '<small>폴더 번호를 맞췄어요 (전: ' + esc(f.was) + ')</small>' : f.existed ? '<small>원래 있던 폴더를 연결했어요</small>' : '') + '</span>' + notionLink(f.url, '열기') + '</li>';
         }).join('') + '</ul></section>';
       }
       var stuck = !ext.busy && ext.view === 'run';
@@ -4958,7 +4961,7 @@
     }
     if (!ext || ext.busy || ext.view !== 'form' || !ext.spare) return;
     ext.summary = useText();
-    // 새로 만드는 릴스의 폴더는 원고를 완료할 때 만든다. 기존 릴스를 넣었으면 원고가 끝난 것만 지금 만든다
+    // 새로 만드는 릴스의 폴더는 원고를 완료할 때 만든다. 기존 릴스를 넣었으면 폴더 번호를 맞추고, 원고가 끝난 것만 지금 만든다
     if (!ext.use.some(Boolean)) ext.noFolder = true;
     ext.view = 'run';
     runExt();

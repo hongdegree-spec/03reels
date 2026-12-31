@@ -61,7 +61,7 @@ function tagOf(page) { return N.selectName(page.properties[P.taskClientName]); }
 
 /* 분야를 떠난 뒤 남은 앱 표시만 지운다 */
 function bareRule(text) {
-  return String(text || '').split(N.MARKER).join('').replace(/ · 캘린더=등록/g, '').replace(/규칙=연장등록/g, '').replace(/분야태그=[^·|\n]*/g, '').trim();
+  return String(text || '').split(N.MARKER).join('').replace(/ · 캘린더=등록/g, '').replace(/규칙=연장등록/g, '').replace(/분야태그=[^·|\n]*/g, '').replace(N.WAS_NO, '').trim();
 }
 /**
  * 샘플을 원래 분야로 돌려놓는다. 주제와 원고는 그대로 두고,

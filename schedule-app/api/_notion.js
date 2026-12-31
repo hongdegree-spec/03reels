@@ -913,6 +913,9 @@ function stepFromChildTitle(title) {
   return m ? STEP_BY_LABEL[m[1]] || '' : '';
 }
 
+/* 회차에 넣으면서 릴스 번호를 바꿨을 때 `일정 규칙`에 남긴 전 번호 */
+const WAS_NO = /\n?전번호=(\d+)/;
+
 function mapTaskPage(p, nameById) {
   const props = p.properties || {};
   const ruleText = plainRichText(props[P.taskRule]);
@@ -960,6 +963,7 @@ function mapTaskPage(p, nameById) {
     editor: plainRichText(props[P.taskEditor]),
     folder_url: folderUrl(props[P.taskResult]),
     calendar_linked: /캘린더=등록/.test(ruleText),
+    was_no: Number((WAS_NO.exec(ruleText) || [])[1] || 0),
     edit_seen: seenEdit(ruleText),
     feedback_at: feedbackAt(ruleText),
     history: historyOf(ruleText),
@@ -1090,6 +1094,7 @@ async function runWithConcurrency(items, limit, worker) {
 }
 
 module.exports = {
+  WAS_NO: WAS_NO,
   MARKER: MARKER,
   LINK_MARK: LINK_MARK,
   RENAME_MARK: RENAME_MARK,

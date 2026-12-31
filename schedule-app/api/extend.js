@@ -6,7 +6,7 @@
  * - do=spare    : 새 회차에 넣을 수 있는 기존 릴스 목록(읽기만)
  * - do=reels    : 편마다 고른 기존 릴스(use)를 새 회차에 넣거나, 상위 릴스 1행 + 단계별 하위 4행을 새로 만든다
  * - do=calendar : 그 회차의 원고·촬영·업로드 날짜를 구글 캘린더에 맞춤(등록하거나, 날짜가 바뀌었으면 옮김)
- * - do=folders  : 원고가 끝난 릴스만 대표님 드라이브 폴더 안에 번호별 폴더를 만들고 상위 릴스 `결과 링크`에 저장
+ * - do=folders  : 이미 있는 릴스 폴더의 번호를 노션 번호에 맞추고, 원고가 끝난 릴스는 폴더를 만들어 상위 릴스 `결과 링크`에 저장
  * - do=skip     : 연장하지 않기로 한 기록을 남겨 알림을 끈다
  * - do=settle·insight : 그 회차의 정산·인사이트를 끝냈다는 기록을 남겨 알림을 끈다
  * - do=unpaid   : 정산을 받기 전에 시작한 회차라는 기록(대기)을 남긴다. settle이 이 행을 완료로 바꾼다
@@ -81,10 +81,12 @@ function nextRoundName(last, start, used, test) {
 /* 이 대표님의 상위 릴스 전부와 직전 회차. 대표님 연결 없이 이름만 적힌 릴스도 읽는다(번호·기간만 보고 고치지 않는다) */
 function startOf(p) { return N.dateStart(p.properties[P.taskRoundStart]).slice(0, 10); }
 function endOf(p) { return N.dateStart(p.properties[P.taskRoundEnd]).slice(0, 10) || startOf(p); }
-async function loadTops(client, start, tag) {
+async function loadTops(client, start, tag, loose) {
   function tops(filter) { return N.queryPages('task', { and: [filter, { property: P.taskParent, relation: { is_empty: true } }] }); }
   const prefix = prefixOf(client, start);
-  let all = (await tops({ property: P.taskClientLink, relation: { contains: client.id } })).filter(reelNo);
+  // loose: 아직 회차가 없으면 제목에 번호가 없는 페이지도 읽는다(2027-01-01 사용자 결정). 앱이 남긴 기록과 단건 할 일은 생성 키나 표시가 있어 빠진다
+  function fits(p) { return reelNo(p) || (loose && !keyOf(p) && !N.hasMarker(p, P.taskRule) && !startOf(p) && !N.selectName(p.properties[P.taskRound])); }
+  let all = (await tops({ property: P.taskClientLink, relation: { contains: client.id } })).filter(fits);
   // 직전 회차의 마지막 릴스. 계약 시작일이 비어 있으면 번호가 가장 큰 릴스를 직전으로 본다
   const last = all.filter(function (p) { return keyOf(p).indexOf(prefix) !== 0 && startOf(p) < start; }).sort(function (a, b) {
     return startOf(a) < startOf(b) ? 1 : (startOf(a) > startOf(b) ? -1 : reelNo(b) - reelNo(a));
@@ -96,7 +98,7 @@ async function loadTops(client, start, tag) {
     const have = {};
     all.forEach(function (p) { have[bare(p.id)] = true; });
     all = all.concat((await tops({ property: P.taskClientName, select: { equals: name } })).filter(function (p) {
-      return reelNo(p) && !have[bare(p.id)] && (name === label || !S.fieldOf(p));
+      return fits(p) && !have[bare(p.id)] && (name === label || !S.fieldOf(p));
     }));
   }
   return { all: all, last: last, label: label };
@@ -105,7 +107,7 @@ async function loadTops(client, start, tag) {
  * 상위 릴스를 새 회차에 넣을 수 없는 까닭. 넣을 수 있으면 ''
  * 완료되지 않았고, 어느 회차에도 묶이지 않았고, 이 대표님 것만 쓸 수 있다. 진행 중이어도 된다(2026-12-31 사용자 결정)
  */
-function whyNot(p, client, all) {
+function whyNot(p, client) {
   const status = N.selectName(p.properties[P.taskStatus]) || '대기';
   const round = N.selectName(p.properties[P.taskRound]);
   const owners = N.relationIds(p.properties[P.taskClientLink]);
@@ -113,9 +115,23 @@ function whyNot(p, client, all) {
   if (status === '완료') return '이미 완료했어요';
   if (keyOf(p)) return '다른 일정에서 만든 릴스예요';
   if (owners.some(function (id) { return bare(id) !== bare(client.id); })) return '다른 대표님과 연결돼 있어요';
-  const twin = all.filter(function (x) { return x !== p && reelNo(x) === reelNo(p); })[0];
-  if (twin) return '같은 번호의 릴스가 노션에 또 있어요';
   return '';
+}
+/**
+ * 릴스 번호(2027-01-01 사용자 결정): 회차가 진행되는 순서대로 이어서 매긴다.
+ * 회차에 묶였거나 끝난 릴스의 가장 큰 번호를 돌려준다. 아직 고를 수 있는 릴스는 회차에 넣을 때 다시 매기므로 세지 않는다
+ */
+function lastNo(client, all, prefix) {
+  return Math.max.apply(null, [0].concat(all.filter(function (p) {
+    const owners = N.relationIds(p.properties[P.taskClientLink]);
+    return keyOf(p).indexOf(prefix) !== 0 && whyNot(p, client) && (!owners.length || owners.some(function (id) { return bare(id) === bare(client.id); }));
+  }).map(reelNo)));
+}
+/* 제목의 숫자만 바꾼다. 번호가 없던 제목은 앞에 번호를 붙이고 원래 내용을 남긴다 */
+function renumber(title, no) {
+  const text = String(title || '').trim();
+  if (/^릴스\s*_?\s*\d+/.test(text)) return text.replace(/^(릴스\s*_?\s*)\d+/, '$1' + p2(no));
+  return '릴스' + p2(no) + '_' + (text.replace(/^릴스(\s*_\s*|\s+|$)/, '') || '마감');
 }
 async function kidsOf(ids) {
   const out = {};
@@ -133,11 +149,12 @@ function rankOf(x) { return x.script === '완료' ? 0 : x.script !== '대기' ? 
 /* 새 회차에 넣을 수 있는 기존 릴스와, 회차는 없지만 쓸 수 없는 릴스(까닭과 함께). 읽기만 한다 */
 async function spare(client, body) {
   const tag = await L.clientLabel(client.title, client.id);
-  const got = await loadTops(client, day(body.start, '시작일'), tag.fresh ? '' : tag.name);
-  const free = got.all.map(function (p) { return { page: p, why: whyNot(p, client, got.all) }; })
+  const got = await loadTops(client, day(body.start, '시작일'), tag.fresh ? '' : tag.name, true);
+  const free = got.all.map(function (p) { return { page: p, why: whyNot(p, client) }; })
     .filter(function (x) { return !x.why || !(startOf(x.page) || endOf(x.page) || N.selectName(x.page.properties[P.taskRound])); })
     .filter(function (x) { return N.selectName(x.page.properties[P.taskStatus]) !== '완료'; })
-    .sort(function (a, b) { return reelNo(a.page) - reelNo(b.page); });
+    // 번호가 없는 페이지는 번호가 있는 릴스 뒤에 둔다
+    .sort(function (a, b) { return (reelNo(a.page) || Infinity) - (reelNo(b.page) || Infinity) || 0; });
   // 분야별 남은 샘플. 숨긴 분야와 다른 대표님이 쓰는 샘플은 뺀다
   const more = await Promise.all([S.tops(), S.hiddenRows()]);
   const off = more[1].map(function (p) { return S.keyOf(p).slice(S.HIDE.length); });
@@ -156,12 +173,12 @@ async function spare(client, body) {
     const list = (kids[bare(x.page.id)] || []).map(function (k) { return N.mapTaskPage(k); });
     const done = list.filter(function (t) { return t.status !== '대기'; });
     const up = list.filter(function (t) { return t.step === 'upload'; })[0];
-    return { id: x.page.id, upload: ((up && up.due) || N.dateStart(x.page.properties[P.taskDue])).slice(0, 10), no: reelNo(x.page), topic: N.plainRichText(x.page.properties[P.taskTopic]), why: x.why, steps: done.map(function (t) { return t.stage + ' ' + t.status; }) };
+    return { id: x.page.id, upload: ((up && up.due) || N.dateStart(x.page.properties[P.taskDue])).slice(0, 10), no: reelNo(x.page), title: N.pageTitle(x.page), topic: N.plainRichText(x.page.properties[P.taskTopic]), why: x.why, steps: done.map(function (t) { return t.stage + ' ' + t.status; }) };
   }
   return {
-    next: Math.max.apply(null, [0].concat(got.all.map(reelNo))) + 1,
+    next: lastNo(client, got.all, prefixOf(client, body.start)) + 1,
     reels: free.filter(function (x) { return !x.why; }).map(info),
-    locked: free.filter(function (x) { return x.why; }).map(info),
+    locked: free.filter(function (x) { return x.why && reelNo(x.page); }).map(info),
     samples: samples,
     field: (lastSample && S.fieldOf(lastSample)) || client.field || '',
   };
@@ -190,13 +207,13 @@ async function makeReels(client, body) {
 
   const prefix = prefixOf(client, start);
   const label = await L.clientLabel(client.title, client.id);
-  const got = await Promise.all([loadTops(client, start, label.fresh ? '' : label.name), roundRows(prefix)]);
+  const got = await Promise.all([loadTops(client, start, label.fresh ? '' : label.name, true), roundRows(prefix)]);
   // 앞에서 만든 줄이 노션 검색에 아직 다 안 나왔으면 기다린다. 모르고 이어서 만들면 같은 릴스가 겹친다
   const seen = Number(body.seen) || 0;
   for (let i = 0; i < 8 && got[1].length < seen; i += 1) {
     await new Promise(function (ok) { setTimeout(ok, 1500); });
     got[1] = await roundRows(prefix);
-    if (got[1].length >= seen) got[0] = await loadTops(client, start, label.fresh ? '' : label.name);
+    if (got[1].length >= seen) got[0] = await loadTops(client, start, label.fresh ? '' : label.name, true);
   }
   if (got[1].length < seen) throw bad('노션에서 방금 만든 릴스를 아직 다 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.', 502);
   const known = {};
@@ -230,39 +247,28 @@ async function makeReels(client, body) {
     if (!id) return null;
     const p = all.filter(function (x) { return bare(x.id) === id; })[0] || outside[id];
     const mine = p && keyOf(p) === prefix + p2(i + 1) + ':parent';
-    const why = p ? (mine ? '' : outside[id] ? S.whyNot(p) : whyNot(p, client, all)) : '노션에서 찾지 못했어요';
-    if (why) throw bad((p ? '릴스' + p2(reelNo(p)) + ': ' : '고른 릴스를 ') + why + '. 창을 닫고 다시 골라 주세요.', 409);
+    const why = p ? (mine ? '' : outside[id] ? S.whyNot(p) : whyNot(p, client)) : '노션에서 찾지 못했어요';
+    if (why) throw bad((p ? (reelNo(p) ? '릴스' + p2(reelNo(p)) : '‘' + N.pageTitle(p) + '’') + ': ' : '고른 릴스를 ') + why + '. 창을 닫고 다시 골라 주세요.', 409);
     const other = rows[p2(i + 1) + ':parent'];
     if (other && bare(other.id) !== id) throw bad('이 회차에 이미 다른 릴스를 넣었어요. 새로고침해서 확인해 주세요.', 409);
     return p;
   });
-  // 앞선 시도에서 만든 릴스가 있으면 그 번호를 기준으로 이어 붙여, 다시 시도해도 번호가 밀리지 않는다
+  // 번호는 앞 회차에 이어 편 순서대로 매긴다. 이 회차의 릴스는 빼고 세므로 다시 시도해도 밀리지 않는다
+  const before = lastNo(client, all, prefix);
   function slotOf(p) { return Number(keyOf(p).slice(prefix.length).split(':')[0]) - 1; }
   function firstOf(read, from, seat, sample) {
     if (sample) return read(sample) - seat(slotOf(sample));
     return Math.max.apply(null, [0].concat(from.map(read))) + 1;
   }
-  // 새로 만드는 릴스끼리만 번호를 잇는다
-  const fresh = use.map(function (id, i) { return i; }).filter(function (i) { return !use[i]; });
   function orderOf(p) { return numberOf(p, P.taskRoundOrder); }
-  // 샘플 번호가 이 대표님의 다른 릴스와 겹치지 않으면 그대로 쓰고, 겹치면 새 릴스 다음 번호로 바꾼다
-  const nos = {};
-  all.forEach(function (p) { nos[reelNo(p)] = true; });
-  const own = {};
-  use.forEach(function (id) {
-    const n = outside[id] ? reelNo(outside[id]) : 0;
-    if (n && !nos[n]) { nos[n] = true; own[id] = n; }
-  });
-  const kept = Object.keys(own).map(function (id) { return outside[id]; });
-  const firstNo = firstOf(reelNo, all.concat(kept), function (i) { return fresh.indexOf(i); }, made.filter(function (p) { return fresh.indexOf(slotOf(p)) >= 0; })[0]);
-  let topNo = Math.max.apply(null, [firstNo + fresh.length - 1].concat(Object.keys(nos).map(Number)));
-  use.forEach(function (id) { if (outside[id] && !own[id]) own[id] = topNo += 1; });
   const firstOrder = firstOf(orderOf, all.filter(function (p) { return last ? startOf(p) === startOf(last) : N.relationIds(p.properties[P.taskClientLink]).length; }), function (i) { return i; }, made[0]);
   // 계약 순번을 릴스 번호와 같게 써 온 대표님은 그대로 따른다
   const sameOrder = !!last && orderOf(last) === reelNo(last);
   const slots = uploads.map(function (d, i) {
-    const no = use[i] ? own[use[i]] || reelNo(picked[i]) : firstNo + fresh.indexOf(i);
-    return { slot: p2(i + 1), upload: d, page: picked[i] || rows[p2(i + 1) + ':parent'] || null, old: !!use[i], no: no, order: sameOrder ? no : firstOrder + i };
+    const had = rows[p2(i + 1) + ':parent'];
+    // 앞선 시도에서 이미 넣은 릴스는 그때 매긴 번호를 그대로 쓴다
+    const no = (had && reelNo(had)) || before + i + 1;
+    return { slot: p2(i + 1), upload: d, page: picked[i] || had || null, old: !!use[i], no: no, order: sameOrder ? no : firstOrder + i };
   });
   const errors = [];
   let created = 0;
@@ -340,7 +346,11 @@ async function makeReels(client, body) {
       top[P.taskRoundEnd] = N.dateProp(end);
       top[P.taskGoal] = N.numberProp(slots.length);
       if (!N.relationIds(s.page.properties[P.taskClientLink]).length) top[P.taskClientLink] = N.relationProp([client.id]);
-      if (reelNo(s.page) !== s.no) top[P.taskTitle] = N.titleProp('릴스' + p2(s.no) + '_마감');
+      if (reelNo(s.page) !== s.no) {
+        top[P.taskTitle] = N.titleProp(renumber(N.pageTitle(s.page), s.no));
+        // 드라이브 폴더와 직접 적은 캘린더 일정에는 전 번호가 적혀 있어, 이어서 찾을 수 있게 남긴다
+        top[P.taskRule] = N.richText((N.plainRichText(s.page.properties[P.taskRule]).replace(N.WAS_NO, '') + (reelNo(s.page) ? '\n전번호=' + reelNo(s.page) : '')).trim());
+      }
       if (S.fieldOf(s.page)) claim(s.page, top);
       await join(s.page, s.slot + ':parent', top);
     } catch (e) { errors.push(e.message); }
@@ -446,12 +456,19 @@ async function makeEvents(client, body) {
 /* 원고가 끝난 릴스만 만든다. 나머지는 원고를 완료할 때 api/tasks가 만든다 */
 async function makeFolders(client, body) {
   const cfg = google();
-  const reels = (await loadRound(client, body)).filter(function (r) { return r.script && N.selectName(r.script.properties[P.taskStatus]) === '완료'; });
-  if (!reels.length) return { folders: [] };
-  const box = await F.openClient(cfg, client);
-  const out = [];
-  for (const r of reels) out.push(await F.linkFolder(box, r.parent));
-  return { folders: out };
+  const all = await loadRound(client, body);
+  const reels = all.filter(function (r) { return r.script && N.selectName(r.script.properties[P.taskStatus]) === '완료'; });
+  let box = null;
+  // 원고가 끝난 릴스가 없으면 번호만 맞추는 일이라, 대표님 폴더가 없어도 등록을 막지 않는다
+  try { box = await F.openClient(cfg, client); } catch (e) { if (reels.length || !e.missing) throw e; return { folders: [] }; }
+  const moved = await F.alignNumbers(box, all.map(function (r) { return r.parent; }));
+  const out = moved.done.filter(function (x) { return !reels.some(function (r) { return r.parent.id === x.id; }); });
+  for (const r of reels) {
+    const was = moved.done.filter(function (x) { return x.id === r.parent.id; })[0];
+    out.push(Object.assign(await F.linkFolder(box, r.parent, moved.found[r.parent.id]), was ? { was: was.was } : {}));
+  }
+  if (moved.errors.length) throw bad(moved.errors[0], 502);
+  return { folders: out.sort(function (a, b) { return a.no - b.no; }) };
 }
 
 /* 회차마다 1행만 두는 기록. 답한 알림을 끄거나(완료), 정산·중지처럼 아직 남은 일을 적어 둔다(대기) */
@@ -668,7 +685,7 @@ async function period(client, body) {
 }
 
 function bareRule(text) {
-  return text.split(N.MARKER).join('').replace(/ · 캘린더=등록/g, '').replace(/규칙=연장등록/g, '').replace(HELD, '').replace(ENDED, '').trim();
+  return text.split(N.MARKER).join('').replace(/ · 캘린더=등록/g, '').replace(/규칙=연장등록/g, '').replace(HELD, '').replace(ENDED, '').replace(N.WAS_NO, '').trim();
 }
 async function remove(client, body) {
   const start = day(body.start, '시작일');
