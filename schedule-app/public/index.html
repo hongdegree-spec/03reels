@@ -3551,7 +3551,12 @@
       if (typing) $('tl-form').querySelector('[data-tl-time]').focus();
     }
     if (sched && !sched.saving) refreshSched();
-    if (ext && $('ext-ev') && !ext.busy) $('ext-ev').innerHTML = extEv();
+    if (ext && $('ext-ev') && !ext.busy) {
+      var had = $('ext-ev').innerHTML, on = document.activeElement && document.activeElement.getAttribute('data-ext-at');
+      $('ext-ev').innerHTML = extEv();
+      // 촬영일을 누른 뒤에 일정이 늦게 왔으면 물음이 보이게 다시 맞춘다
+      if (on && on === ext.at && had !== $('ext-ev').innerHTML) showExtCal(on);
+    }
   }
   /* past: 끝난 촬영이라 오늘까지의 일정만 보여 준다 */
   function evHtml(g, v, past) {
@@ -4904,10 +4909,12 @@
     if (ext.view === 'edit') return editEv();
     return ext.view === 'form' && ext.at === 'shoot' ? evHtml(extRound(), { d: ext.guess ? '' : ext.shoot, ev: ext.ev }) : '';
   }
-  /* 캘린더 일정이 있으면 물음이, 없으면 달력이 보이게 한다 */
-  function showExtCal() {
-    var ask = $('ext-ev') && $('ext-ev').innerHTML ? $('ext-ev') : $('ext-cal');
-    ask.scrollIntoView({ block: ask === $('ext-cal') ? 'nearest' : 'start' });
+  /* 날짜 칸을 누른 뒤: 촬영일이면 캘린더 일정을 묻는 자리가, 나머지는 달력이 보이게 한다 */
+  function showExtCal(at) {
+    if (!$('ext-ev').innerHTML) { $('ext-cal').scrollIntoView({ block: 'nearest' }); focusBy('data-ext-at', at, $('ext-form')); return; }
+    // 누른 칸으로 다시 내려가지 않게 초점만 옮긴다
+    Array.prototype.forEach.call($('ext-form').querySelectorAll('[data-ext-at]'), function (b) { if (b.getAttribute('data-ext-at') === at) b.focus({ preventScroll: true }); });
+    $('ext-ev').scrollIntoView({ block: 'start' });
   }
   function setExtTitle() { ext.title = ext.g.name + ' · ' + roundLabel(ext.test ? '테스트' : '', ext.start, todayKstYmd()); }
   function setExtStart(d) {
@@ -5112,7 +5119,7 @@
     }
     if (el.hasAttribute('data-ext-tab')) { ext.field = ext.pick.field = el.getAttribute('data-ext-tab'); renderExt(); focusBy('data-ext-tab', ext.pick.field, $('ext-form')); return; }
     var at = el.getAttribute('data-ext-at');
-    if (at) { ext.at = at; ext.month = ''; renderExt(); focusBy('data-ext-at', at, $('ext-form')); showExtCal(); return; }
+    if (at) { ext.at = at; ext.month = ''; renderExt(); showExtCal(at); return; }
     if (el.hasAttribute('data-ev-again')) { evs = {}; renderExt(); return; }
     var ev = el.getAttribute('data-ev');
     if (ev) {
@@ -5470,7 +5477,7 @@
   }
   function onEditClick(el) {
     var at = el.getAttribute('data-ext-at');
-    if (at) { ext.at = at; ext.month = ''; renderExt(); focusBy('data-ext-at', at, $('ext-form')); showExtCal(); return; }
+    if (at) { ext.at = at; ext.month = ''; renderExt(); showExtCal(at); return; }
     var go = el.getAttribute('data-ed-go');
     if (go) {
       var g = ext.g, id = ext.reel;
