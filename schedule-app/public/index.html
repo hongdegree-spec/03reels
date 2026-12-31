@@ -4652,12 +4652,7 @@
       ext.start = (view === 'settle' && settleRows(m).filter(function (x) { return x.g === g; }).map(function (x) { return x.start; })[0]) || g.start; ext.end = g.end; ext.title = g.title;
     } else {
       var next = g.first ? { start: g.from } : nextPeriod(g);
-      STEPS.forEach(function (st) {
-        // 담당자는 직전 회차의 마지막 릴스를 이어받는다. 노션 사람이 아니면 미배정으로 시작한다
-        var r = g.reels.slice().sort(function (a, b) { return b.no - a.no; }).filter(function (x) { return x.steps[st.key]; })[0];
-        ext.people[st.key] = (r && r.steps[st.key].assignee_ids) || [];
-        ext.who[st.key] = ext.people[st.key].length ? r.steps[st.key].assignee : '';
-      });
+      // 담당자는 직전 회차에서 이어받지 않는다. 모든 단계가 미배정으로 시작한다(2027-01-01 사용자 결정)
       setExtStart(next.start);
       if (g.to && g.to !== ext.end) { ext.auto = false; setExtEnd(g.to); }
     }
