@@ -2,6 +2,7 @@
 
 > 문서 상태: **2027-01-01 갱신.** 웹사이트(`schedule-app/`) 기준이다. 이전 아티팩트의 화면 지도와 배지 표는 지웠다
 > 관련 문서: [README](../README.md) · [00 최종본](./00-service-blueprint.md) · [02 할 일 탭](./02-todo-tab/README.md) · [03 대표님 탭](./03-clients-tab/README.md) · [04 공통 팝업](./04-common-popups/README.md) · [05 동기화·데이터](./05-sync-and-data-rules.md) · [06 구글 연동](./06-google-sync.md)
+> 화면에 나오는 글자: [멘트 모음](./04-messages.md). 어느 자리에, 어떤 상황에 나오는지 모두 있다
 > `[미리보기]`는 만들었지만 실서버에는 아직 없는 것, `[개발 전]`은 정했지만 아직 만들지 않은 것이다. `D-` 번호는 [README](../README.md) 6절을 가리킨다.
 
 ---
