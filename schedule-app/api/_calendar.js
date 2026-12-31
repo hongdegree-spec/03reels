@@ -5,7 +5,7 @@
  * - 연장 등록으로 만든 회차의 일정을 넣고, 날짜가 바뀌면 앱이 넣은 일정만 옮긴다.
  * - 앱이 넣은 일정을 사람이 캘린더에서 옮기면 그 날짜를 찾아 준다(pullMoves). 노션에 쓰는 일은 부르는 쪽이 한다.
  * - 직접 적은 촬영 일정은 릴스와 이어지면 표식(own)만 붙인다. 그 뒤로 날짜를 함께 옮기고 제목은 바꾸지 않는다.
- * - 어떤 일정도 지우지 않는다.
+ * - 어떤 일정도 지우지 않는다. 대표님을 삭제할 때만 예외로, 앱이 넣은 일정 중 오늘부터 남은 것을 지운다(removeLeft).
  * - 규칙: schedule-system/docs/05-sync-and-data-rules.md 5절
  */
 
@@ -104,8 +104,10 @@ function planOf(prefix, who, reels) {
     });
     Object.keys(groups).forEach(function (k) {
       const g = groups[k];
-      const nos = g.reels.map(function (r) { return r.no; }).sort(function (a, b) { return a - b; });
-      g.nos = nos;
+      // 테스트 릴스는 번호가 모두 00이라 한 번만 적는다
+      const nos = g.reels.map(function (r) { return r.no; }).filter(function (n, i, list) { return list.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
+      // 직접 적은 일정에는 바꾸기 전 번호가 적혀 있을 수 있다
+      g.nos = nos.concat(g.reels.map(function (r) { return r.was; }).filter(Boolean));
       g.done = g.reels.every(function (r) { return r.steps[step].status === '완료'; });
       const run = nos.length > 1 && nos[nos.length - 1] - nos[0] === nos.length - 1;
       g.title = '[' + { script: '원고', shoot: '촬영', upload: '업로드' }[step] + '] ' + who + ' | 릴스' +
@@ -227,6 +229,43 @@ async function retag(token, from, to) {
   }));
 }
 
+/**
+ * 대표님을 삭제할 때만 쓴다. 그 대표님의 앱 일정 중 한국 시간 오늘부터 남은 것을 지운다.
+ * - owner: 'round:{대표님 행 ID}:'. 표식 round와 key가 모두 이것으로 시작하는 일정만 지운다. 제목과 이름은 보지 않는다.
+ *   회차를 중지하거나 지워서 [취소]로 남은 일정도 앱 일정이라 함께 지운다.
+ * - 지난 일정과 직접 적은 일정(표식이 없거나 own)은 그대로 둔다. keep에 든 회차의 일정도 남긴다.
+ * - 세 캘린더를 모두 읽은 뒤에 지운다. 하나라도 못 읽으면 아무것도 지우지 않는다.
+ * - until이 지나면 멈추고 남은 건수(left)를 돌려준다. 다시 부르면 남은 것만 이어서 지운다.
+ */
+async function removeLeft(token, owner, keep, until) {
+  const today = todayKst();
+  const lists = await Promise.all(REEL_STEPS.filter(calendarId).map(async function (step) {
+    const all = await listEvents(token, step, { timeMin: today + 'T00:00:00+09:00' });
+    return { step: step, events: all.filter(function (e) {
+      return e.round.indexOf(owner) === 0 && e.key.indexOf(e.round) === 0 && e.key.slice(-step.length - 1) === ':' + step &&
+        !e.own && e.date >= today && keep.indexOf(e.round) < 0;
+    }) };
+  }));
+  const out = { removed: 0, left: 0, errors: [] };
+  await Promise.all(lists.map(async function (x) {
+    let n = 0;
+    try {
+      while (n < x.events.length) {
+        const r = await call(token, calendarId(x.step), '/' + x.events[n].id, null, 'DELETE');
+        // 404·410: 그 사이 사람이 먼저 지운 일정
+        if (!r.ok && r.status !== 404 && r.status !== 410) throw fail(x.step, r.status);
+        n += 1;
+        if (Date.now() > until) break;
+      }
+    } catch (e) {
+      out.errors.push(e);
+    }
+    out.removed += n;
+    out.left += x.events.length - n;
+  }));
+  return out;
+}
+
 module.exports = {
-  retag: retag,
+  retag: retag, removeLeft: removeLeft,
   problem: problem, SCOPE: SCOPE, NAMES: NAMES, REEL_STEPS: REEL_STEPS, calendarId: calendarId, planOf: planOf, pullMoves: pullMoves, ownShoots: ownShoots, syncEvents: syncEvents };

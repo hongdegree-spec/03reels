@@ -26,6 +26,7 @@
   }
   function reel(c, no, o) {
     var id = c + '-r' + no;
+    while (tasks.some(function (t) { return t.id === id; })) id += 'n'; // 번호를 다시 매기면 같은 번호가 남을 수 있다
     var base = { client_id: c, client_name: clients.filter(function (x) { return x.id === c; })[0].name, gen_key: '', editor: '', topic: '', folder_url: '', is_cycle: false, calendar_linked: false, notion_url: 'https://www.notion.so/demo', created_time: '' };
     function row(x) { tasks.push(Object.assign({}, base, x)); }
     row({ id: id, title: '릴스' + pad(no) + '_마감', step: 'etc', status: '대기', due: o.upload || '', parent_id: '', round: o.round, round_order: no, round_start: o.start, round_end: o.end, topic: o.topic || '', folder_url: o.folder || '', gen_key: o.key ? o.key + ':parent' : '', calendar_linked: !!o.cal });
@@ -126,6 +127,10 @@
   function byId(id) { return tasks.filter(function (t) { return t.id === id; })[0]; }
   function fail(text) { return { ok: false, error: text }; }
 
+  // 제목에 번호가 없는 노션 페이지. 회차에 넣으면 번호가 붙는다
+  var loose = [{ id: 'z-loose', client_id: 'z', title: '첫 상담에서 자주 묻는 것', topic: '' }];
+  function noOf(t) { return Number((/^릴스\s*_?\s*(\d+)/.exec(t.title) || [])[1] || 0); }
+  function lastNo(id, key) { return Math.max.apply(null, [0].concat(tasks.filter(function (t) { return t.client_id === id && !t.parent_id && t.gen_key.indexOf(key + ':') !== 0 && (t.round_start || t.status === OK) && !/테스트/.test(t.round); }).map(noOf))); }
   function extend(b) {
     var key = 'round:' + b.client_id + ':' + b.start;
     var mine = tasks.filter(function (t) { return t.gen_key.indexOf(key + ':') === 0 && /:parent$/.test(t.gen_key); });
@@ -186,31 +191,31 @@
       var tops = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
       var free = tops.filter(function (t) { return !t.round_start && t.status !== OK; });
       function info(t) {
-        return { id: t.id, no: Number(/\d+/.exec(t.title)[0]), topic: t.topic, why: '', upload: t.due, steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
+        return { id: t.id, no: noOf(t), numbered: /^릴스\d/.test(t.title), title: t.title, topic: t.topic, why: '', upload: t.due, steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
       }
-      return { ok: true, next: Math.max.apply(null, [0].concat(tops.map(function (t) { return info(t).no; }))) + 1, reels: free.map(info).filter(function (x) { return !x.why; }), locked: free.map(info).filter(function (x) { return x.why; }),
+      return { ok: true, next: lastNo(b.client_id, key) + 1, reels: free.map(info).filter(function (x) { return !x.why; }).concat(loose.filter(function (x) { return x.client_id === b.client_id; }).map(info)), locked: free.map(info).filter(function (x) { return x.why; }),
         samples: pool.filter(function (x) { return !x.used && !fields.some(function (f) { return f.name === x.field && f.hidden; }); }),
         field: (tops.filter(function (t) { return t.sample_field; }).pop() || {}).sample_field || (clients.filter(function (c) { return c.id === b.client_id; })[0] || {}).sample_field || '' };
     }
     if (b['do'] === 'reels') {
       if (mine.length) return { ok: true, created: 0 };
       var old = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
-      var no = Math.max.apply(null, [0].concat(old.map(function (t) { return Number(/\d+/.exec(t.title)[0]); })));
+      var no = lastNo(b.client_id, key);
       var round = Math.max.apply(null, [0].concat(old.map(function (t) { return parseInt(t.round, 10) || 0; }))) + 1;
       var name = b.test ? '테스트' : round + '회차';
       clients.forEach(function (c) { if (c.id === b.client_id) c.check_status = b.test ? '테스트 진행' : '진행 중'; });
       b.uploads.forEach(function (d, n) {
+        var at = b.test ? 0 : no + n + 1;
         var old = byId((b.use || [])[n]);
+        var bare = loose.filter(function (x) { return x.id === (b.use || [])[n]; })[0];
         var smp = pool.filter(function (x) { return x.id === (b.use || [])[n]; })[0];
         if (smp) {
-          var at = tasks.some(function (t) { return t.client_id === b.client_id && t.title === '릴스' + pad(smp.no) + '_마감'; }) ? no + 1 : smp.no;
-          no = Math.max(no, at);
           smp.used = reel(b.client_id, at, { round: name, start: b.start, end: b.end, topic: smp.topic, script: b.script, shoot: b.shoot, upload: d, key: key + ':' + pad(n + 1), st: { script: smp.script } });
           byId(smp.used).sample_field = smp.field;
           return;
         }
         if (old) {
-          Object.assign(old, { round: name, round_start: b.start, round_end: b.end, due: d, gen_key: key + ':' + pad(n + 1) + ':parent' });
+          Object.assign(old, { title: '릴스' + pad(at) + '_마감', round: name, round_start: b.start, round_end: b.end, due: d, gen_key: key + ':' + pad(n + 1) + ':parent' });
           tasks.forEach(function (k) {
             if (k.parent_id !== old.id || k.status === OK) return;
             k.due = { script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, edit: '', upload: d }[k.step];
@@ -218,8 +223,8 @@
           });
           return;
         }
-        no += 1;
-        var id = reel(b.client_id, no, { round: name, start: b.start, end: b.end, script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, upload: d, key: key + ':' + pad(n + 1) });
+        var id = reel(b.client_id, at, { topic: bare ? bare.title : '', round: name, start: b.start, end: b.end, script: b.script, shoot: b.shoot && b.time ? b.shoot + 'T' + b.time + ':00+09:00' : b.shoot, upload: d, key: key + ':' + pad(n + 1) });
+        loose = loose.filter(function (x) { return x !== bare; });
         STEPS.forEach(function (s) { Object.assign(byId(id + '-' + s[0]), { assignee: (b.who || {})[s[0]] || '미배정', assignee_ids: (b.people || {})[s[0]] || [] }); });
       });
       return { ok: true, created: b.uploads.length * 5 };

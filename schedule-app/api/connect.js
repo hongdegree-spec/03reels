@@ -21,7 +21,7 @@ async function loadReels(clientId) {
   const tops = (await N.queryPages('task', { and: [
     { property: P.taskClientLink, relation: { contains: client.id } },
     { property: P.taskParent, relation: { is_empty: true } },
-  ] })).filter(reelNo);
+  ] })).filter(N.isReel);
   const kids = {};
   // 하위 단계 행에는 대표님 연결이 없을 수 있어 상위 릴스로 찾는다
   for (let i = 0; i < tops.length; i += 50) {
