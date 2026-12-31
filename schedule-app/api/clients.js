@@ -10,12 +10,14 @@
  *         일정 생성 키(cycle:{name}:{YYYY-MM}:{NN}:{step})가 이미 있으면 건너뛴다 → 중복 0건.
  * - DELETE: 이 웹 앱이 표시한 클라이언트(진행 요약에 [웹앱등록])를 삭제한다. 연결된 업무DB 행의 `일정 규칙`에서
  *           [웹앱등록]만 떼어 화면에서 빼고, 마지막에 클라이언트 DB 행을 휴지통으로 보낸다. 업무DB 행은 지우지 않는다.
- *           행이 많으면 { more: true, left }를 돌려주고, 같은 요청을 다시 받으면 남은 것부터 이어 간다.
+ *           노션을 바꾸기 전에 구글 캘린더에서 이 대표님의 앱 일정 중 오늘부터 남은 것을 지운다. 실패하면 거기서 멈춘다.
+ *           많으면 { more: true, left }를 돌려주고, 같은 요청을 다시 받으면 남은 것부터 이어 간다. left는 노션 줄 수이고, what: 'calendar'면 캘린더 일정 수다.
  */
 
 const N = require('./_notion');
 const D = require('./_drive');
 const L = require('./_label');
+const C = require('./_calendar');
 
 function normalizeClientInput(body) {
   const rawName = body && body.name != null ? String(body.name) : '';
@@ -340,10 +342,11 @@ async function handlePost(req, res) {
   });
 }
 
-/* 이 대표님의 업무DB 행 중 아직 화면에 보이는 것. 하위 단계 행은 대표님 연결이 비어 있을 수 있어 상위 릴스를 따른다 */
+function bare(v) { return String(v || '').replace(/-/g, '').toLowerCase(); }
+/* 이 대표님의 업무DB 행 중 아직 화면에 보이는 것(rows). 하위 단계 행은 대표님 연결이 비어 있을 수 있어 상위 릴스를 따른다.
+   keep: 화면에 있는 다른 대표님의 릴스가 든 회차의 캘린더 표식. 두 대표님이 함께 쓰는 회차도 들어간다 */
 async function rowsOf(id) {
   const P = N.P;
-  function bare(v) { return String(v || '').replace(/-/g, '').toLowerCase(); }
   const got = await Promise.all([
     N.queryMarkedPages('task', P.taskRule),
     N.queryPages('task', { property: P.taskClientLink, relation: { contains: id } }),
@@ -355,9 +358,24 @@ async function rowsOf(id) {
   function shared(p) { return N.relationIds(p.properties[P.taskClientLink]).some(function (x) { return others[bare(x)]; }); }
   const mine = {};
   got[1].forEach(function (p) { if (!shared(p)) mine[bare(p.id)] = true; });
-  return got[0].filter(function (p) {
-    return mine[bare(p.id)] || (!shared(p) && mine[bare(N.relationIds(p.properties[P.taskParent])[0])]);
-  });
+  return {
+    rows: got[0].filter(function (p) {
+      return mine[bare(p.id)] || (!shared(p) && mine[bare(N.relationIds(p.properties[P.taskParent])[0])]);
+    }),
+    // 회차 표식은 생성 키에 있고, 노션에 원래 있던 회차는 대표님 행 ID와 계약 시작일로 만든다(api/_sync.js roundsOf)
+    keep: got[0].filter(shared).map(function (p) {
+      const m = /^round:[0-9a-f]{32}:\d{4}-\d{2}-\d{2}:/.exec(N.plainRichText(p.properties[P.taskGenKey]));
+      if (m) return m[0];
+      const here = N.relationIds(p.properties[P.taskClientLink]).some(function (x) { return bare(x) === bare(id); });
+      return here ? 'round:' + bare(id) + ':' + N.dateStart(p.properties[P.taskRoundStart]).slice(0, 10) + ':' : '';
+    }).filter(Boolean),
+  };
+}
+/* 이 대표님의 앞으로 남은 캘린더 일정을 지운다. 구글이 연결돼 있지 않으면 지울 것도 없다 */
+async function clearCalendar(id, keep, until) {
+  const cfg = D.driveConfig();
+  if (!cfg || !C.REEL_STEPS.some(C.calendarId)) return { removed: 0, left: 0, errors: [] };
+  return C.removeLeft(await D.accessToken(cfg, C.SCOPE), 'round:' + bare(id) + ':', keep, until);
 }
 function unmark(text) {
   const s = text.split(N.MARKER).join('').replace(/[ \t]+\n/g, '\n').trim();
@@ -389,9 +407,16 @@ async function handleDelete(req, res) {
     });
   }
 
-  // 2) 업무DB 행은 [웹앱등록] 표시만 뗀다. 원고·날짜·상태·태그는 그대로 둔다(2026-12-31 사용자 결정)
+  // 2) 구글 캘린더부터 정리한다. 노션을 먼저 바꾸면 실패했을 때 대표님은 사라지고 일정만 남는다
   const until = Date.now() + 35000;
-  const rows = await rowsOf(id);
+  const got = await rowsOf(clientPage.id);
+  let cal;
+  try { cal = await clearCalendar(clientPage.id, got.keep, until); } catch (e) { cal = { removed: 0, errors: [e] }; }
+  if (cal.errors.length) return N.send(res, 502, { ok: false, error: '구글 캘린더 일정을 ' + (cal.removed ? '일부만 지웠어요.' : '지우지 못했어요.') + ' 대표님은 아직 남아 있으니 다시 눌러 주세요. (' + (cal.errors[0].status ? cal.errors[0].message : '구글에 연결하지 못했어요.') + ')' });
+  if (cal.left) return N.send(res, 200, { ok: true, more: true, what: 'calendar', left: cal.left, events: cal.removed });
+
+  // 3) 업무DB 행은 [웹앱등록] 표시만 뗀다. 원고·날짜·상태·태그는 그대로 둔다(2026-12-31 사용자 결정)
+  const rows = got.rows;
   const errors = [];
   let left = rows.length;
   await N.runWithConcurrency(rows, 3, async function (p) {
@@ -401,12 +426,12 @@ async function handleDelete(req, res) {
     try { await N.updatePage(p.id, patch); left -= 1; } catch (e) { errors.push(e); }
   });
   if (errors.length) return N.send(res, 502, { ok: false, error: '일부만 처리했어요. 대표님은 아직 남아 있으니 삭제를 다시 눌러 이어서 해 주세요. (' + errors[0].message + ')' });
-  if (left) return N.send(res, 200, { ok: true, more: true, left: left });
+  if (left) return N.send(res, 200, { ok: true, more: true, left: left, events: cal.removed });
 
-  // 3) 클라이언트 행은 마지막에 휴지통으로 보낸다. 먼저 보내면 남은 행이 누구 것인지 찾을 수 없다
+  // 4) 클라이언트 행은 마지막에 휴지통으로 보낸다. 먼저 보내면 남은 행이 누구 것인지 찾을 수 없다
   await N.archivePage(id);
 
-  return N.send(res, 200, { ok: true, archived_client: id });
+  return N.send(res, 200, { ok: true, archived_client: id, events: cal.removed });
 }
 
 module.exports = async function handler(req, res) {
