@@ -1,6 +1,6 @@
 # 홍프로듀싱 스케줄·할일 관리 시스템: 기획서 진입점
 
-> 문서 상태: **2026-12-31 갱신.** 웹사이트(`schedule-app/`) 기준이다. 이전 아티팩트의 화면·버튼·규칙 설명은 2026-12-31에 모두 지웠다
+> 문서 상태: **2027-01-01 갱신.** 웹사이트(`schedule-app/`) 기준이다. 이전 아티팩트의 화면·버튼·규칙 설명은 2026-12-31에 모두 지웠다
 > **가장 먼저 볼 문서: [00 서비스 전체 설계 최종본](./docs/00-service-blueprint.md)** — 개요, IA, 정보 구조, 상황별 처리, 연결 방법
 > 관련 문서: [PROJECT_STATE](./PROJECT_STATE.md) · [01 정보구조](./docs/01-information-architecture.md) · [02 할 일](./docs/02-page-todo-urgent.md) · [03 대표님](./docs/03-page-clients.md) · [04 모달·플로우](./docs/04-modals-and-flows.md) · [05 동기화·데이터](./docs/05-sync-and-data-rules.md) · [06 구글 연동](./docs/06-google-sync.md) · [07 기능 정의서](./docs/07-functional-spec.md) · [schedule-app 수정 규칙](../schedule-app/AGENTS.md)
 
@@ -18,7 +18,7 @@
 3. 맡은 작업에 해당하는 문서 (아래 표)
 4. 노션·캘린더·드라이브를 건드리면 [05 동기화·데이터](./docs/05-sync-and-data-rules.md) 필독
 5. 웹앱 코드를 고치면 [schedule-app/AGENTS.md](../schedule-app/AGENTS.md) 필독
-6. 배포 상태·계약 이력은 [PROJECT_STATE.md](./PROJECT_STATE.md). 스케줄 범위·역할 분담은 **PROJECT_STATE.md 0·1·5절**, 할 일 판정·문구는 **[02 문서 2절](./docs/02-page-todo-urgent.md)**이 기준본이다
+6. 배포 상태·역할 분담은 [PROJECT_STATE.md](./PROJECT_STATE.md) 1절, 계약 현황은 2절. 회차 기간과 이름은 **[05 문서 3-0절](./docs/05-sync-and-data-rules.md)**, 할 일 판정·문구는 **[02 문서 2절](./docs/02-page-todo-urgent.md)**이 기준본이다
 
 ### 문서 지도
 
@@ -29,10 +29,10 @@
 | [02-page-todo-urgent](./docs/02-page-todo-urgent.md) | `할 일` 탭, `긴급태스크` 판정표, `진행 중 회차`, 담당자, 예외 | 할 일 화면을 고치거나 검수할 때 |
 | [03-page-clients](./docs/03-page-clients.md) | `대표님` 탭, 회차·정산 관리, 계약만료, 등록·이름 수정·삭제 | 대표님·계약 화면을 고칠 때 |
 | [04-modals-and-flows](./docs/04-modals-and-flows.md) | 날짜·담당자·완료·상태 창, 다음 회차 시작하기, 릴스 한 칸, 새 클라이언트 등록 | 버튼을 누른 뒤의 동작을 고칠 때 |
-| [05-sync-and-data-rules](./docs/05-sync-and-data-rules.md) | DB 스키마, 캘린더·드라이브 규칙, 일정 계산, 금지 사항 | 읽기·쓰기 코드를 고칠 때 |
+| [05-sync-and-data-rules](./docs/05-sync-and-data-rules.md) | DB 스키마, 회차 기간과 이름, 캘린더·드라이브 규칙, 일정 계산, 금지 사항 | 읽기·쓰기 코드를 고칠 때 |
 | [06-google-sync](./docs/06-google-sync.md) | 드라이브·캘린더 자동 연동 기준 | 구글 연동을 확인하거나 고칠 때 |
 | [07-functional-spec](./docs/07-functional-spec.md) | **기능 정의서.** 기능마다 누르는 것, 되는 일, 막히는 때. 규칙은 각 문서를 가리킨다 | 어떤 기능이 있는지 찾거나 테스트할 때 |
-| [PROJECT_STATE](./PROJECT_STATE.md) | 배포 이력, 계약·회차 사실, 진행 체크리스트 | 현재 사실을 확인할 때 |
+| [PROJECT_STATE](./PROJECT_STATE.md) | **현황 문서.** 진행 현황, 계약 현황, 변경 이력. 규칙은 두지 않는다 | 현재 사실을 확인할 때 |
 
 찾는 것별로 보면 **규칙**은 이 README 2절과 05, **플로우**는 00 5절과 04, **기능 정의**는 07, **정보 구조**는 01, **화면 디자인**은 [DESIGN_SYSTEM](./DESIGN_SYSTEM.md)이다.
 
@@ -41,7 +41,7 @@
 1. 규칙이 적힌 원래 문서 (00~06 중 한 곳). 없어진 내용은 지운다
 2. [07 기능 정의서](./docs/07-functional-spec.md)의 그 기능 줄. 새 기능이면 줄을 더한다
 3. 이 README의 5절(실서버와의 차이)과 6절(미결정)
-4. [PROJECT_STATE](./PROJECT_STATE.md)의 변경 이력
+4. [PROJECT_STATE](./PROJECT_STATE.md) 3절 변경 이력
 5. 코드를 읽는 안내인 [schedule-app/README](../schedule-app/README.md)와 [AGENTS](../schedule-app/AGENTS.md)
 6. 테스트 시나리오 보드. 새 시나리오를 더하고, 없어진 것은 취소선, 바뀐 것은 다시 테스트로 표시한다
 7. 노션의 대표님 이름·태그가 새 규칙과 맞는지. 맞지 않으면 목록만 만들고 고치기 전에 사용자에게 묻는다
@@ -64,7 +64,7 @@
 | 1 | 최상단 섹션 이름은 **`긴급태스크`**. 릴스마다 앞 단계부터 지금 할 일을 질문과 버튼으로 보여 주고, 회차 카드와 문구·버튼이 같다. | [02](./docs/02-page-todo-urgent.md) 2절 |
 | 2 | `긴급태스크`에는 회차명(월)과 기준 날짜 `MM/DD`만 쓴다. 기간 태그 `MM/DD~MM/DD`는 **`진행 중 회차`에만** 쓴다. | [02](./docs/02-page-todo-urgent.md) 2·3절 |
 | 3 | 앞 단계가 끝나지 않았으면 앞 단계를 먼저 묻는다. 줄은 빨강 → 초록 → 파랑, 같은 색은 날짜가 빠른 순이다. 같은 회차의 같은 할 일은 1줄로 묶는다. | [02](./docs/02-page-todo-urgent.md) 2절 |
-| 4 | 진행 중 계약의 회차는 **시작일의 달**로 부른다. 최영수 대표님도 `11월분`, `12월분`. | [01](./docs/01-information-architecture.md) 4절 |
+| 4 | 진행 중 계약의 회차는 **시작일의 달**로 부른다. 최영수 대표님도 `11월분`, `12월분`. | [05](./docs/05-sync-and-data-rules.md) 3-0절 |
 | 5 | 목록은 **릴스 1편 = 1행**. 지금 상태 1개와 담당자, 가장 급한 날짜, 할 일 버튼을 보여 준다. | [04](./docs/04-modals-and-flows.md) 10절 |
 | 6 | **원고 마감일 ≠ 촬영일 ≠ 업로드일.** 촬영일을 바꿔도 원고 마감일을 덮어쓰거나 다시 계산하지 않는다. | [04](./docs/04-modals-and-flows.md) |
 | 7 | 담당자 기본값은 전부 **`미배정`**. 특정인을 자동 배정하지 않고, 정하지 않아도 진행된다. | [02](./docs/02-page-todo-urgent.md) 6절 |
@@ -80,7 +80,7 @@
 |---|---|
 | 웹사이트 | <https://hongproducing-schedule-app.vercel.app>. 코드는 [`schedule-app/`](../schedule-app/), `main` 병합 시 자동 배포. 실서버는 PR #27까지 반영됐다 |
 | 미리보기 | 브랜치를 올리면 Vercel이 미리보기 주소를 만든다. 가상 데이터로 보려면 끝에 `?demo=1`을 붙인다 |
-| 화면에 보이는 대표님 | 클라이언트 DB `진행 요약`에 `[웹앱등록]` 표시가 있는 대표님 모두([PROJECT_STATE](./PROJECT_STATE.md) 5-4절) |
+| 화면에 보이는 대표님 | 클라이언트 DB `진행 요약`에 `[웹앱등록]` 표시가 있는 대표님 모두([05](./docs/05-sync-and-data-rules.md) 2-6절) |
 | 실제 노션에 저장하는 시험 | 새 등록, 대표님 삭제, 이름 수정, 테스트·정식 회차는 모의 노션으로만 시험했다(D-7) |
 | 읽고 고치는 범위 | `[웹앱등록]` 표시가 붙은 노션 행만. 분야별 샘플 원고는 회차 시작 창과 `분야 관리`에서만 읽는다 |
 | 공통 데이터 | 노션 `클라이언트 DB`, `업무DB`. 구글 드라이브·캘린더 연결됨([06](./docs/06-google-sync.md)) |
@@ -173,7 +173,7 @@
 | `긴급태스크`·`진행 중 회차`·드라이브 감지 | 02 |
 | 대표님 카드·회차 관리·등록 | 03 |
 | 버튼을 누른 뒤의 동작·모달 | 04, 01 동기화 매트릭스 |
-| DB 칸·캘린더·폴더·일정 계산 | 05, 01 동기화 매트릭스 |
+| DB 칸·회차 기간과 이름·캘린더·폴더·일정 계산 | 05, 01 동기화 매트릭스 |
 | 핵심 규칙 | README 2절과 해당 문서를 함께 |
 | 미결정 항목이 결정됨 | README 6절에서 지우고 해당 문서에 규칙으로 추가 |
 | 구현 차이가 해소됨 | README 5절에서 삭제 |
