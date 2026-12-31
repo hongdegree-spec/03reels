@@ -1874,8 +1874,8 @@
       a.name.localeCompare(b.name, 'ko') || (a.start < b.start ? -1 : (a.start > b.start ? 1 : 0)) || a.id.localeCompare(b.id);
   }
 
-  /* all: 대표님 필터와 상관없이 모두 */
-  function buildRounds(all) {
+  /* all: 대표님 필터와 상관없이 모두. ended: 계약만료 대표님의 회차까지(대표님 탭에서만) */
+  function buildRounds(all, ended) {
     var today = todayKstYmd();
     var got = collectReels();
     var only = clientFilter && !all ? clientKey(clientFilter) : '';
@@ -1883,7 +1883,12 @@
     var hasRound = {};
     var hiddenEnded = false;
     var reels = got.reels.filter(function (r) {
-      if (r.hidden) { hiddenEnded = true; return false; }
+      if (r.hidden) { 
+        hiddenEnded = true;
+        if (!ended) return false;
+        // 같은 이름으로 다시 등록한 대표님의 회차와 섞이지 않게 한다
+        if (r.client) r.key += '|' + bareId(r.client.id);
+      }
       return !only || r.key === only;
     });
     reels.forEach(function (r) { if (r.round || r.app) hasRound[r.key] = true; });
@@ -2639,7 +2644,7 @@
     $('clients-empty').hidden = !isEmpty || !loadedOnce;
     var box = $('client-list');
     if (isEmpty) { box.innerHTML = ''; return; }
-    var m = buildRounds(true);
+    var m = buildRounds(true, true);
     var last = lastRounds({ rounds: m.rounds, stopped: [] }, true);
     var wait = [];
     // 계약만료 대표님은 아래에 따로 묶는다(2026-12-31 사용자 결정)
@@ -2651,7 +2656,8 @@
       var own = m.rounds.filter(function (g) { return g.client && g.client.id === cl.id; });
       var list = own.filter(function (g) { return g.start && (g.kind === 'round' || g.kind === 'app'); }).sort(function (a, b) { return a.start < b.start ? 1 : -1; });
       var loose = own.filter(function (g) { return list.indexOf(g) < 0; }).reduce(function (n, g) { return n + g.reels.length; }, 0);
-      var next = last.filter(function (g) { return list.indexOf(g) >= 0; })[0];
+      // 계약만료 대표님은 지난 회차에 잇지 않고 오늘부터 다시 시작한다. 회차가 아직 안 끝났으면 그 다음 날부터
+      var next = endedOf(cl) ? null : last.filter(function (g) { return list.indexOf(g) >= 0; })[0];
       var rows = list.map(function (g) {
         var b = billOf(g);
         if (b && !isDone(b)) wait.push({ g: g, amount: b.amount });
@@ -2692,7 +2698,7 @@
      회차 관리 — 정산 여부·금액, 회차 중지·다시 시작·삭제
      ───────────────────────────────────────────── */
   function openMng(id) {
-    var g = buildRounds(true).rounds.filter(function (x) { return x.id === id; })[0];
+    var g = buildRounds(true, true).rounds.filter(function (x) { return x.id === id; })[0];
     if (!g || !g.client) return;
     var b = billOf(g);
     var amount = b && b.amount !== null && b.amount !== undefined ? b.amount : !b && g.client.price !== null && g.client.price !== undefined ? g.client.price : '';
@@ -4595,7 +4601,7 @@
   function openExt(el, fresh) {
     var m = buildRounds();
     var id = fresh ? fresh.id : el.getAttribute('data-ext-client');
-    var g = id ? blankRound(id, buildRounds(true)) : m.rounds.concat(m.stopped).filter(function (x) { return x.id === el.getAttribute('data-ext-round'); })[0];
+    var g = id ? blankRound(id, buildRounds(true, true)) : m.rounds.concat(m.stopped).filter(function (x) { return x.id === el.getAttribute('data-ext-round'); })[0];
     if (!g) return;
     if (fresh) { g.from = fresh.start; g.to = fresh.end; }
     var view = fresh ? 'ask' : el.getAttribute('data-ext');
