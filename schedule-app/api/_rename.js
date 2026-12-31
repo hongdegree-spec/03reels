@@ -88,10 +88,7 @@ async function plan(page, to) {
 }
 
 async function begin(page, job) {
-  let summary = N.renameRest(summaryOf(page));
-  // 노출 목록은 이름으로 찾으므로, 지금 보이는 대표님은 이름이 바뀌어도 보이게 표시해 둔다
-  if (N.isLiveClient(page) && summary.indexOf(N.SHOW_MARK) < 0) summary += ' · ' + N.SHOW_MARK;
-  const props = titlePatch(job.name, job, summary);
+  const props = titlePatch(job.name, job, summaryOf(page));
   // 드라이브 폴더는 이름으로 찾으므로, 저장된 주소가 없으면 바꾸기 전에 찾아 적어 둔다
   const link = page.properties[P.clientFolder];
   const cfg = D.driveConfig();

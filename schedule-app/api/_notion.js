@@ -57,12 +57,6 @@ const P = {
   taskField: '분야', // multi_select (연장 등록 때 직전 회차 값을 이어 쓴다)
 };
 
-// 실서버 노출 범위 — 2026-12-29 사용자 결정: 우선 아래 대표님만 화면에 보인다.
-// 환경변수 SCHEDULE_LIVE_CLIENT_NAMES="이름1,이름2"로 바꾸고, "*"이면 모두 보인다.
-const DEFAULT_LIVE_CLIENT_NAMES = '최영수대표님_약사';
-// 노션에서 이름을 짧게 바꾸는 중인 대표님. 둘 중 하나가 노출 목록에 있으면 어느 이름이든 보인다. 똑같은 이름만 보므로 1차 계약 행은 해당하지 않는다
-const SAME_CLIENT_NAMES = ['최영수대표님_약사', '최영수'];
-const SHOW_MARK = '화면=표시';  // 이 앱에서 새로 등록한 대표님은 노출 목록에 없어도 보인다
 const RENAME_MARK = '이름변경=';  // 이름을 바꾸는 동안만 적어 두는 기록. 항상 맨 뒤에 둔다 (api/_rename.js)
 const LINK_MARK = '연동=기존행';  // 노션에 원래 있던 클라이언트 행을 불러와 연결했다. 삭제하면 행은 남기고 연결만 푼다
 
@@ -532,9 +526,7 @@ function clientSummaryText(cycle) {
     ' · 기간 ' +
     cycle.contractStart +
     '~' +
-    cycle.contractEnd +
-    ' · ' +
-    SHOW_MARK
+    cycle.contractEnd
   );
 }
 
@@ -977,32 +969,19 @@ function mapTaskPage(p, nameById) {
   };
 }
 
-/** 화면에 보일 대표님인지 */
-function isLiveClient(page) {
-  const names = String(process.env.SCHEDULE_LIVE_CLIENT_NAMES || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-  const base = names.length ? names : [DEFAULT_LIVE_CLIENT_NAMES];
-  const live = SAME_CLIENT_NAMES.some(function (n) { return base.indexOf(n) !== -1; }) ? base.concat(SAME_CLIENT_NAMES) : base;
-  return live.indexOf('*') !== -1 || live.indexOf(pageTitle(page).trim()) !== -1 ||
-    plainRichText(page.properties && page.properties[P.clientSummary]).indexOf(SHOW_MARK) !== -1;
-}
-/** 계약만료 대표님. 노출 목록에 없어도 대표님 탭 아래 묶음에 보인다(2026-12-31 사용자 결정). 할 일 탭에서는 화면이 숨긴다 */
+/** 계약만료 대표님. 대표님 탭 아래 묶음에 보이고, 할 일 탭에서는 화면이 숨긴다(2026-12-31 사용자 결정) */
 function isEndedClient(page) {
   return selectName(page.properties && page.properties[P.clientCheckStatus]).replace(/\s/g, '') === '계약만료';
 }
-function isShownClient(page) { return isLiveClient(page) || isEndedClient(page); }
-/** 숨긴 대표님의 할 일을 뺀다. 하위 단계 행은 대표님 연결이 비어 있을 수 있어 상위 릴스를 따른다 */
-function onlyLiveTasks(tasks, shown, hidden) {
+/** 화면에 없는 대표님에게 연결된 할 일을 뺀다. 하위 단계 행은 대표님 연결이 비어 있을 수 있어 상위 릴스를 따른다 */
+function onlyShownTasks(tasks, clients) {
   function norm(id) { return String(id || '').replace(/-/g, '').toLowerCase(); }
-  function short(name) { return String(name || '').replace(/\s*대표님.*$/, '').replace(/\s+/g, ''); }
-  const live = new Set(shown.map(function (c) { return norm(c.id); }));
-  const hiddenNames = new Set(hidden.map(function (p) { return short(pageTitle(p)); }));
-  shown.forEach(function (c) { hiddenNames.delete(short(c.name)); });
+  const shown = new Set(clients.map(function (c) { return norm(c.id); }));
   const byId = {};
   tasks.forEach(function (t) { byId[norm(t.id)] = t; });
   return tasks.filter(function (t) {
-    const top = byId[norm(t.parent_id)] || t;
-    const id = norm(top.client_id || t.client_id);
-    return id ? live.has(id) : !hiddenNames.has(short(top.client_name));
+    const id = norm((byId[norm(t.parent_id)] || t).client_id || t.client_id);
+    return !id || shown.has(id);
   });
 }
 
@@ -1017,14 +996,15 @@ async function buildState() {
     listPeople().catch(function () { return []; }),
     listEditors().catch(function () { return []; }),
   ]);
-  const clientPages = both[0].filter(isShownClient);
+  // `진행 요약`에 [웹앱등록]이 있으면 모두 보인다(2026-12-31 사용자 결정)
+  const clientPages = both[0];
   const taskPages = both[1];
   const clients = clientPages.map(mapClientPage).sort(function (a, b) {
     return String(a.name).localeCompare(String(b.name), 'ko');
   });
   const nameById = {};
   clients.forEach(function (c) { nameById[c.id] = c.name; });
-  const tasks = onlyLiveTasks(taskPages.map(function (p) { return mapTaskPage(p, nameById); }), clients, both[0].filter(function (p) { return !isShownClient(p); }));
+  const tasks = onlyShownTasks(taskPages.map(function (p) { return mapTaskPage(p, nameById); }), clients);
   tasks.sort(function (a, b) {
     const da = a.due || '9999-12-31';
     const db = b.due || '9999-12-31';
@@ -1111,13 +1091,11 @@ async function runWithConcurrency(items, limit, worker) {
 
 module.exports = {
   MARKER: MARKER,
-  SHOW_MARK: SHOW_MARK,
   LINK_MARK: LINK_MARK,
   RENAME_MARK: RENAME_MARK,
   renameJob: renameJob,
   renameRest: renameRest,
   isEndedClient: isEndedClient,
-  isLiveClient: isLiveClient,
   P: P,
   STEPS: STEPS,
   STEP_BY_KEY: STEP_BY_KEY,

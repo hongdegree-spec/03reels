@@ -190,6 +190,7 @@
       var no = Math.max.apply(null, [0].concat(old.map(function (t) { return Number(/\d+/.exec(t.title)[0]); })));
       var round = Math.max.apply(null, [0].concat(old.map(function (t) { return parseInt(t.round, 10) || 0; }))) + 1;
       var name = b.test ? '테스트' : round + '회차';
+      clients.forEach(function (c) { if (c.id === b.client_id) c.check_status = b.test ? '테스트 진행' : '진행 중'; });
       b.uploads.forEach(function (d, n) {
         var old = byId((b.use || [])[n]);
         var smp = pool.filter(function (x) { return x.id === (b.use || [])[n]; })[0];

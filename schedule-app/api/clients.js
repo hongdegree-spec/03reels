@@ -222,7 +222,7 @@ async function handlePost(req, res) {
     const props = {};
     props[N.P.clientMonthly] = N.numberProp(input.monthly_count);
     props[N.P.clientCheckStatus] = N.selectProp('테스트 진행');
-    props[N.P.clientSummary] = N.richText(N.MARKER + ' ' + N.SHOW_MARK + ' · 샘플=' + input.field + linkTail(linkPage));
+    props[N.P.clientSummary] = N.richText(N.MARKER + ' 샘플=' + input.field + linkTail(linkPage));
     await N.updatePage(linkPage.id, props);
     return N.send(res, 200, { ok: true, client_page_id: linkPage.id, created_client: false, linked_client: true, created_tasks: 0, skipped_tasks: 0 });
   }
@@ -233,7 +233,7 @@ async function handlePost(req, res) {
     props[N.P.clientName] = N.titleProp(input.name);
     props[N.P.clientMonthly] = N.numberProp(input.monthly_count);
     props[N.P.clientCheckStatus] = N.selectProp('테스트 진행');
-    props[N.P.clientSummary] = N.richText(N.MARKER + ' ' + N.SHOW_MARK + ' · 샘플=' + input.field);
+    props[N.P.clientSummary] = N.richText(N.MARKER + ' 샘플=' + input.field);
     const made = await N.createPage('client', props);
     return N.send(res, 200, { ok: true, client_page_id: made.id, created_client: true, created_tasks: 0, skipped_tasks: 0 });
   }
@@ -247,7 +247,7 @@ async function handlePost(req, res) {
     props[N.P.clientPeriod] = N.richText(cycle.contractStart + ' ~ ' + cycle.contractEnd);
     const was = linkPage ? N.selectName(linkPage.properties && linkPage.properties[N.P.clientCheckStatus]) : '';
     if (!was || was === '계약만료') props[N.P.clientCheckStatus] = N.selectProp('진행 중');
-    props[N.P.clientSummary] = N.richText(N.MARKER + ' 월 ' + input.monthly_count + '편 · 기간 ' + cycle.contractStart + '~' + cycle.contractEnd + ' · ' + N.SHOW_MARK + (linkPage ? linkTail(linkPage) : ''));
+    props[N.P.clientSummary] = N.richText(N.MARKER + ' 월 ' + input.monthly_count + '편 · 기간 ' + cycle.contractStart + '~' + cycle.contractEnd + (linkPage ? linkTail(linkPage) : ''));
     if (linkPage) await N.updatePage(linkPage.id, props);
     else props[N.P.clientName] = N.titleProp(cycle.name);
     const id = linkPage ? linkPage.id : (await N.createPage('client', props)).id;

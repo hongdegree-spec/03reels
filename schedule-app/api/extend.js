@@ -48,7 +48,7 @@ async function loadClient(id) {
   if (!/^[0-9a-f]{32}$/.test(bare(id))) throw bad('대표님 정보를 찾지 못했어요.');
   const page = await N.getPage(id);
   if (!page || page.archived || page.in_trash || !N.hasMarker(page, P.clientSummary)) throw bad('이 앱에서 관리하는 대표님이 아니에요.', 403);
-  return { id: page.id, title: N.pageTitle(page), name: D.bareName(N.pageTitle(page)), folderUrl: N.folderUrl(page.properties[P.clientFolder]), price: N.priceOf(page), field: N.mapClientPage(page).sample_field };
+  return { id: page.id, status: N.selectName(page.properties[P.clientCheckStatus]), title: N.pageTitle(page), name: D.bareName(N.pageTitle(page)), folderUrl: N.folderUrl(page.properties[P.clientFolder]), price: N.priceOf(page), field: N.mapClientPage(page).sample_field };
 }
 function prefixOf(client, start) { return 'round:' + bare(client.id) + ':' + start + ':'; }
 async function roundRows(prefix) {
@@ -82,8 +82,8 @@ async function loadTops(client, start) {
   const last = all.filter(function (p) { return keyOf(p).indexOf(prefix) !== 0 && startOf(p) < start; }).sort(function (a, b) {
     return startOf(a) < startOf(b) ? 1 : (startOf(a) > startOf(b) ? -1 : reelNo(b) - reelNo(a));
   })[0];
-  // 샘플 릴스의 `클라이언트` 칸에는 분야 이름이 적혀 있다. 그 이름으로 찾으면 다른 대표님의 샘플까지 섞이므로 보지 않는다
-  const label = last && !S.fieldOf(last) ? N.selectName(last.properties[P.taskClientName]) : '';
+  // 테스트 회차에 넣은 샘플 릴스의 `클라이언트` 칸에는 분야 이름이 적혀 있다. 그 이름으로 찾으면 다른 대표님의 샘플까지 섞이므로 보지 않는다
+  const label = last && (!S.fieldOf(last) || S.tagBefore(last)) ? N.selectName(last.properties[P.taskClientName]) : '';
   if (label) {
     const have = {};
     all.forEach(function (p) { have[bare(p.id)] = true; });
@@ -264,13 +264,20 @@ async function makeReels(client, body) {
   // 기존 릴스는 회차·날짜·표시만 넣는다. 주제와 상태는 그대로 두고, 완료된 단계의 날짜도 바꾸지 않는다
   const olds = slots.filter(function (s) { return s.old; });
   const have = olds.length ? await kidsOf(olds.map(function (s) { return s.page.id; })) : {};
+  /* 정식 회차에 넣은 샘플은 이 대표님 릴스가 된다. 원래 적힌 분야 이름은 회차를 지울 때 돌려놓으려고 남긴다 */
+  function claim(page, patch) {
+    const was = S.tagOf(page);
+    if (body.test === true || !label.name || !was || was === label.name) return;
+    patch[P.taskClientName] = N.selectProp(label.name);
+    if (!S.tagBefore(page)) patch[P.taskRule] = N.richText(((patch[P.taskRule] && N.plainRichText(patch[P.taskRule])) || N.plainRichText(page.properties[P.taskRule])) + '\n분야태그=' + was);
+  }
   function join(page, key, patch) {
     const rule = N.plainRichText(page.properties[P.taskRule]);
     if (!keyOf(page)) patch[P.taskGenKey] = N.richText(prefix + key);
     if (!N.hasMarker(page, P.taskRule)) patch[P.taskRule] = N.richText(((patch[P.taskRule] && N.plainRichText(patch[P.taskRule])) || rule) + '\n' + N.MARKER);
     return N.updatePage(page.id, patch);
   }
-  await N.runWithConcurrency(olds, 2, async function (s) {
+  await N.runWithConcurrency(olds, label.fresh && !created ? 1 : 2, async function (s) {
     try {
       const done = {};
       for (const k of have[bare(s.page.id)] || []) {
@@ -286,7 +293,7 @@ async function makeReels(client, body) {
           if (h.ids.length) patch[P.taskPeople] = N.peopleProp(h.ids);
           else patch[P.taskRule] = N.richText(N.withAssignee(N.plainRichText(k.properties[P.taskRule]), h.name));
         }
-        if (S.fieldOf(s.page)) patch[P.taskClientLink] = N.relationProp([client.id]);
+        if (S.fieldOf(s.page)) { patch[P.taskClientLink] = N.relationProp([client.id]); claim(k, patch); }
         await join(k, s.slot + ':' + t.step, patch);
       }
       // 상위 릴스는 마지막에 묶는다. 중간에 멈추면 아직 고를 수 있는 릴스로 남는다
@@ -299,6 +306,7 @@ async function makeReels(client, body) {
       top[P.taskGoal] = N.numberProp(slots.length);
       if (!N.relationIds(s.page.properties[P.taskClientLink]).length) top[P.taskClientLink] = N.relationProp([client.id]);
       if (reelNo(s.page) !== s.no) top[P.taskTitle] = N.titleProp('릴스' + p2(s.no) + '_마감');
+      if (S.fieldOf(s.page)) claim(s.page, top);
       await join(s.page, s.slot + ':parent', top);
     } catch (e) { errors.push(e.message); }
   });
@@ -317,6 +325,13 @@ async function makeReels(client, body) {
     props[P.taskParent] = N.relationProp([k.s.page.id]);
     try { await N.createPage('task', props); created += 1; } catch (e) { errors.push(e.message); }
   });
+  // 테스트 회차인지 정식 회차인지는 회차를 만들 때 고른 값만 따른다(2026-12-31 사용자 결정)
+  const state = body.test === true ? '테스트 진행' : !client.status || ['계약만료', '테스트 진행'].indexOf(client.status) >= 0 ? '진행 중' : client.status;
+  if (!errors.length && state !== client.status) {
+    const patch = {};
+    patch[P.clientCheckStatus] = N.selectProp(state);
+    try { await N.updatePage(client.id, patch); } catch (e) { errors.push(e.message); }
+  }
   if (errors.length) {
     throw bad('노션에 일부만 만들었어요. 다시 누르면 남은 것만 이어서 만들어요. (' + errors[0] + ')', 502);
   }

@@ -4776,7 +4776,7 @@
         start: ext.start, end: ext.end, due: plusDays(ext.start, SHOOT_WITHIN), busy: busy, marks: marks }) + '</div><div class="sc-main">' +
         '<section class="sc-sec ex-later"><button type="button" class="btn small" data-ext-go="' + (undecided ? 'dates' : 'later') + '">' + (undecided ? '추천 날짜 채우기' : '날짜는 나중에 정하기') + '</button>' +
           (ext.at !== 'start' && ext.at !== 'end' && extValue(ext.at) ? '<button type="button" class="btn small" data-ext-go="blank">' + (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + ' 비우기</button>' : '') + '</section>' +
-        '<section class="sc-sec"><div class="sc-row"><label>회차명<select class="field-input" data-ext-in="name"><option value="">' + esc(roundLabel('', ext.start, todayKstYmd())) + ' (시작일에 맞춰 자동)</option><option value="test"' + (ext.test ? ' selected' : '') + '>테스트</option></select></label></div></section>' +
+        '<section class="sc-sec"><ul class="sc-each"><li class="ck"><span class="sc-name">회차 종류</span><div class="sc-mode" role="group" aria-label="회차 종류">' + [['', '정식'], ['test', '테스트']].map(function (o) { return '<button type="button" data-ext-kind="' + o[0] + '" aria-pressed="' + (!!ext.test === !!o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></li></ul></section>' +
         '<section class="sc-sec"><div class="sc-row">' + field('start', '시작일') + (ext.auto ? '<label>종료일<span class="field-input dfield fixed">' + dayFieldText(ext.end) + '</span></label>' : field('end', '종료일')) + '</div>' + autoEndHtml('data-ext-in="auto"', ext.auto) + '</section>' +
         '<section class="sc-sec"><div class="sc-row"><label>편수<select class="field-input" data-ext-in="count">' + counts + '</select></label>' + field('script', '원고 마감일') + '</div><div class="sc-row" style="margin-top:9px">' + field('shoot', '촬영 예정일') +
           '<label>시간 (선택)<input class="field-input" type="time" data-ext-in="time" value="' + esc(ext.time) + '"></label></div>' +
@@ -4809,13 +4809,6 @@
     var k = e.target.getAttribute('data-ext-in');
     if (k === 'time') ext.time = e.target.value;
     if (k === 'reel') ext.pick.id = e.target.value;
-    if (k === 'name') {
-      ext.test = e.target.value === 'test';
-      setExtTitle();
-      renderExt();
-      $('ext-form').querySelector('[data-ext-in="name"]').focus({ preventScroll: true });
-      return;
-    }
     if (k === 'auto') {
       ext.auto = e.target.checked;
       if (ext.auto) setExtEnd(monthEnd(ext.start));
@@ -4845,6 +4838,8 @@
     if (go === 'blank') { setExtValue(ext.at, ''); renderExt(); return; }
     if (go === 'retry') { runExt(); return; }
     if (go === 'spare') { loadSpare(); renderExt(); return; }
+    var kind = el.getAttribute('data-ext-kind');
+    if (kind !== null) { ext.test = kind === 'test'; setExtTitle(); renderExt(); focusBy('data-ext-kind', kind, $('ext-form')); return; }
     var slot = el.getAttribute('data-ext-pick');
     if (slot) {
       var now = ext.use[Number(slot)];
