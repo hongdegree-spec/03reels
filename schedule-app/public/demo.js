@@ -52,7 +52,7 @@
   // 대표님A: 회차가 곧 끝나 연장 확인
   client('a', '대표님A');
   ['환절기 건강 습관', '아침 공복 루틴', '물 마시는 시간', '수면 전 습관'].forEach(function (t, n) {
-    reel('a', 36 + n, { round: '2회차', start: off(-29), end: off(1), topic: t, script: off(-26), shoot: off(-21), upload: off(-14 + n * 5), folder: link('a' + n), st: { script: OK, shoot: OK, edit: OK, upload: n < 3 ? OK : '대기' } });
+    reel('a', 36 + n, { round: '2회차', start: off(-29), end: off(1), topic: t, script: n ? off(-26) : '', shoot: n > 1 ? off(-21) : '', upload: off(-14 + n * 5), folder: link('a' + n), st: { script: OK, shoot: OK, edit: OK, upload: n < 3 ? OK : '대기' } });
   });
   // 회차가 없는 기존 릴스: 다음 회차 시작하기에서 고를 수 있다. 42번은 이미 진행 중이라 고를 수 없다
   ['겨울 보습 루틴', '카페인 줄이기', '장 건강 음식'].forEach(function (t, n) { reel('a', 40 + n, { topic: t, script: '', st: n === 1 ? { script: OK } : {} }); });
@@ -70,7 +70,7 @@
     { topic: '각질 관리 방법', upload: off(9), files: { name: '17각질관리', maybe: true, shoot: found('s3', ['IMG_2130.MOV'], false) } },
     { topic: '건조한 피부 관리', upload: off(3), editor: '편집자1', edit: google ? '진행 중' : '검토 요청', files: { name: '08건조한피부', shoot: found('s4', ['IMG_2140.MOV']), edit: found('e4', ['건조한피부_1차.mp4']) } }
   ].forEach(function (o, n) {
-    reel('c', 5 + n, { round: '1회차', start: off(-12), end: off(18), topic: o.topic, script: off(-9), shoot: off(-4), upload: o.upload, editor: o.editor, files: o.files, st: { script: OK, shoot: OK, edit: o.edit } });
+    reel('c', 5 + n, { round: '1회차', start: off(-12), end: off(18), topic: o.topic, script: n === 1 ? '' : off(-9), shoot: off(-4), upload: o.upload, editor: o.editor, files: o.files, st: { script: OK, shoot: OK, edit: o.edit } });
   });
   // 대표님D: 촬영 지남 · 촬영 하루 전 · 업로드 당일
   client('d', '대표님D');
@@ -124,6 +124,13 @@
     });
   }
   var asks = [{ id: 'demo-cal-1', title: '대표님E 촬영', date: off(4), time: '14:00', client_id: 'e', tasks: [1, 2, 3, 4].map(function (n) { return 'e-r' + n + '-shoot'; }) }];
+  // `약속` 캘린더에 적힌 촬영 일정. 한 달 넘은 일정은 끝난 릴스의 촬영이라 긴급태스크에서 묻지 않는다
+  var booked = [
+    { id: 'demo-cal-1', client_id: 'e', title: '대표님E 촬영', date: off(4), time: '14:00' },
+    { id: 'demo-cal-2', client_id: 'a', title: '대표님A 촬영', date: off(-22), time: '10:30' },
+    { id: 'demo-cal-3', client_id: 'a', title: '대표님A 2차 촬영 (스튜디오)', date: off(-50), time: '' },
+    { id: 'demo-cal-4', client_id: 'd', title: '대표님D 촬영', date: off(5), time: '11:00' }
+  ];
   function byId(id) { return tasks.filter(function (t) { return t.id === id; })[0]; }
   function fail(text) { return { ok: false, error: text }; }
 
@@ -237,6 +244,12 @@
         return { id: t.id, no: n, name: files[t.id].name, url: t.folder_url };
       }) };
     }
+    if (b['do'] === 'shoots') return { ok: true, configured: true, events: booked.filter(function (e) { return e.client_id === b.client_id; }).sort(function (x, y) { return x.date + x.time < y.date + y.time ? -1 : 1; }) };
+    (b.shoots || []).forEach(function (s) {
+      var due = byId(s.id).due, d = due.slice(0, 10), hit = booked.filter(function (e) { return s.event ? e.id === s.event : e.client_id === b.client_id && e.date === d; })[0];
+      if (hit) hit.linked = true;
+      else booked.push({ id: 'demo-new-' + booked.length, client_id: b.client_id, title: '[촬영] ' + byId(s.id).client_name, date: d, time: due.slice(11, 16), linked: true });
+    });
     mine.forEach(function (t) { t.calendar_linked = true; });
     return { ok: true, created: mine.length + 2, linked: 0, moved: 0 };
   }
@@ -259,7 +272,10 @@
     if (!google && path === '/api/check') return { ok: true, configured: false, changed: { edit: 0, date: 0 }, errors: [], asks: [] };
     if (path === '/api/drive') return { ok: true, configured: true, reels: driveState(), missing: [] };
     if (path === '/api/check') {
-      return { ok: true, configured: true, changed: { edit: 0, date: 0 }, errors: [], asks: asks.filter(function (a) { return !a.tasks.some(function (id) { return byId(id).due.slice(0, 10) === a.date; }); }) };
+      return { ok: true, configured: true, changed: { edit: 0, date: 0 }, errors: [], asks: asks.map(function (a) {
+        if (!a.tasks.some(function (id) { return byId(id).due.slice(0, 10) === a.date; })) return a;
+        return Object.assign({}, a, { more: true, tasks: a.tasks.filter(function (id) { return !byId(id).due; }) });
+      }).filter(function (a) { return a.tasks.length; }) };
     }
     if (path === '/api/extend' && b['do'] === 'notshoot') { asks = asks.filter(function (a) { return a.id !== b.event; }); return { ok: true }; }
     if (path === '/api/extend') return extend(b);
@@ -279,6 +295,7 @@
         if (b.start && t.status === '대기') { log(t, '진행 중'); t.status = '진행 중'; }
       } else if (b.status) { log(t, b.status, b.undo); t.status = b.status; if (b.seen) t.edit_seen = b.seen; if (b.status === '수정 중') t.feedback_at = today; }
       else {
+        if (t.status === OK && (t.step === 'edit' || b.due > today)) return fail('오늘까지의 날짜를 골라 주세요.');
         t.due = b.time ? b.due + 'T' + b.time + ':00+09:00' : b.due;
         if (t.step === 'upload' && byId(t.parent_id)) byId(t.parent_id).due = b.due;
       }

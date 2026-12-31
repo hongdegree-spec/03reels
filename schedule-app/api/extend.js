@@ -6,6 +6,8 @@
  * - do=spare    : 새 회차에 넣을 수 있는 기존 릴스 목록(읽기만)
  * - do=reels    : 편마다 고른 기존 릴스(use)를 새 회차에 넣거나, 상위 릴스 1행 + 단계별 하위 4행을 새로 만든다
  * - do=calendar : 그 회차의 원고·촬영·업로드 날짜를 구글 캘린더에 맞춤(등록하거나, 날짜가 바뀌었으면 옮김)
+ *                  shoots=[{ id, event }]: 사람이 방금 촬영일을 직접 저장한 촬영. 이것만 완료됐거나 지난 날짜여도 일정을 만들거나 고른 일정(event)과 잇는다
+ * - do=shoots   : `약속` 캘린더에 이 대표님 이름으로 적힌 촬영 일정 목록(읽기만). 최근 8주 ~ 앞으로 60일
  * - do=folders  : 이미 있는 릴스 폴더의 번호를 노션 번호에 맞추고, 원고가 끝난 릴스는 폴더를 만들어 상위 릴스 `결과 링크`에 저장
  * - do=skip     : 연장하지 않기로 한 기록을 남겨 알림을 끈다
  * - do=settle·insight : 그 회차의 정산·인사이트를 끝냈다는 기록을 남겨 알림을 끈다
@@ -431,7 +433,10 @@ async function findRound(client, body) {
   let g = null;
   for (let i = 0; i < 5; i += 1) {
     if (i) await new Promise(function (ok) { setTimeout(ok, 1500); });
-    g = Y.roundsOf(await N.buildState()).filter(function (x) { return x.prefix === prefix; })[0];
+    const state = await N.buildState();
+    g = Y.roundsOf(state).filter(function (x) { return x.prefix === prefix; })[0];
+    // 한 일정을 다른 회차의 릴스와 함께 쓸 수 있어 같은 대표님의 다른 회차도 본다
+    if (g) g.others = Y.roundsOf(Y.withoutStopped(state)).filter(function (x) { return x.prefix !== prefix && x.prefix.indexOf('round:' + bare(client.id) + ':') === 0; });
     if (g && (!g.made || (g.reels.length >= want && g.reels.every(function (r) { return r.steps.script && r.steps.shoot && r.steps.upload; })))) return g;
   }
   throw bad('노션에서 이 회차의 릴스를 아직 다 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.', 502);
@@ -442,7 +447,13 @@ async function makeEvents(client, body) {
   const token = await D.accessToken(cfg, C.SCOPE);
   // 캘린더에서 먼저 옮겨 둔 날짜가 있으면 노션에 넣고 나서 맞춘다. 순서가 바뀌면 옮긴 날짜가 지워진다
   await Y.pullRound(token, g.prefix, client.name, g.reels);
-  const out = await C.syncEvents(token, g.prefix, C.planOf(g.prefix, client.name, g.reels));
+  const plan = askedPlan(C.planOf(g.prefix, client.name, g.reels), body.shoots);
+  const others = g.others.reduce(function (all, o) {
+    return all.concat(C.planOf(o.prefix, client.name, o.reels).filter(function (x) { return x.step === 'shoot'; }).map(function (x) { return Object.assign({ round: o.prefix }, x); }));
+  }, []);
+  const out = await C.syncEvents(token, g.prefix, plan, others);
+  // 고른 일정에만 시간이 있으면 노션에도 적는다
+  for (const x of out.timed) for (const r of x.item.reels) await Y.saveDue(r.steps.shoot, x.item.date, x.time);
   // 일부만 맞췄어도 이어진 일정을 자동 확인이 보도록 표시부터 남긴다
   if (out.created + out.linked + out.moved || !out.errors.length) {
     await N.runWithConcurrency(g.reels.filter(function (r) { return !r.linked; }), 3, async function (r) {
@@ -453,7 +464,47 @@ async function makeEvents(client, body) {
     });
   }
   if (out.errors.length) throw bad((out.created + out.linked + out.moved ? out.created + out.linked + out.moved + '건은 맞췄어요. ' : '') + out.errors.join(' '), 502);
-  return { created: out.created, linked: out.linked, moved: out.moved };
+  return { created: out.created, linked: out.linked, moved: out.moved, timed: out.timed.length };
+}
+/* 사람이 방금 촬영일을 직접 저장한 촬영에 표시한다. 자동 확인과 다른 저장은 shoots를 보내지 않는다 */
+function askedPlan(plan, shoots) {
+  const asked = {};
+  (Array.isArray(shoots) ? shoots : []).slice(0, 99).forEach(function (s) {
+    if (!s || !s.id) return;
+    const event = String(s.event || '');
+    if (event && !/^[\w-]{5,200}$/.test(event)) throw bad('고른 캘린더 일정을 찾지 못했어요. 다시 골라 주세요.');
+    asked[bare(s.id)] = { event: event };
+  });
+  plan.forEach(function (x) {
+    if (x.step !== 'shoot') return;
+    x.reels.forEach(function (r) {
+      const hit = asked[bare(r.steps.shoot.id)];
+      if (!hit) return;
+      x.asked = true;
+      x.event = x.event || hit.event;
+    });
+  });
+  return plan;
+}
+/* 촬영일을 고를 때 보여 줄, 이 대표님 이름으로 적힌 촬영 일정. '릴스 촬영이 아니에요'로 뺀 일정은 넣지 않는다 */
+async function shoots(client) {
+  const cfg = D.driveConfig();
+  if (!cfg || !C.calendarId('shoot')) return { configured: false, events: [] };
+  const no = 'event:' + bare(client.id) + ':';
+  const mine = 'round:' + bare(client.id) + ':';
+  const got = await Promise.all([
+    N.queryMarkedPages('client', P.clientSummary),
+    roundRows(no),
+    D.accessToken(cfg, C.SCOPE).then(function (token) { return C.shootsIn(token, Y.dayKst(Y.SHOOT_FROM), Y.dayKst(Y.SHOOT_TO)); }),
+  ]);
+  const clients = got[0].map(N.mapClientPage);
+  const skip = got[1].map(function (p) { return keyOf(p).slice(no.length); });
+  return { configured: true, events: got[2].filter(function (e) {
+    if (e.key) return e.round.indexOf(mine) === 0;
+    const who = Y.clientOf(clients, e.title);
+    return !!who && D.bareName(who.name) === client.name && skip.indexOf(e.id) < 0;
+  }).map(function (e) { return { id: e.id, title: e.title, date: e.date, time: e.time, linked: !!e.key }; })
+    .sort(function (a, b) { return a.date + a.time < b.date + b.time ? -1 : 1; }) };
 }
 
 /* 원고가 끝난 릴스만 만든다. 나머지는 원고를 완료할 때 api/tasks가 만든다 */
@@ -797,7 +848,7 @@ async function expire(client) {
   await N.updatePage(client.id, patch);
   return {};
 }
-const JOBS = { expire: expire, spare: spare, reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, unpaid: record, insight: record, bill: bill, period: period, price: price, stop: stop, resume: resume, remove: remove, rename: R.rename, notshoot: notShoot };
+const JOBS = { expire: expire, spare: spare, reels: makeReels, calendar: makeEvents, shoots: shoots, folders: makeFolders, skip: record, settle: record, unpaid: record, insight: record, bill: bill, period: period, price: price, stop: stop, resume: resume, remove: remove, rename: R.rename, notshoot: notShoot };
 
 module.exports = async function handler(req, res) {
   if ((req.method || 'GET').toUpperCase() !== 'POST') {
