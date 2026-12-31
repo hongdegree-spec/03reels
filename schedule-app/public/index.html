@@ -2425,7 +2425,9 @@
     var cls = 'reel-state ' + statusClass(r.fin ? '완료' : now ? now.status : '대기');
     var busy = STEPS.some(function (st) { return r.steps[st.key] && pendingIds[r.steps[st.key].id]; });
     var say = busy ? '저장 중…' : statusText(r);
-    if (r.closed || !(now || r.steps.upload)) return '<span class="' + cls + '">' + esc(say) + '</span>';
+    // 앱에서 업로드를 완료해 닫힌 릴스는 잘못 눌렀을 때 풀 수 있게 버튼으로 둔다. 노션에서 끝낸 예전 릴스는 지금처럼 글자로만 적는다
+    var byApp = isDone(r.steps.upload) && (r.steps.upload.history || []).some(function (h) { return h.k === 'd'; });
+    if ((r.closed && !byApp) || !(now || r.steps.upload)) return '<span class="' + cls + '">' + esc(say) + '</span>';
     return '<button type="button" class="' + cls + '" data-st="' + esc(r.id) + '"' + (busy ? ' disabled' : '') + ' aria-haspopup="dialog" aria-label="' + esc(no + ' ' + say + ', 상태 바꾸기') + '">' + esc(say) + '<i aria-hidden="true"></i></button>';
   }
   /* 회차의 남은 날짜를 모두 고치는 창을 여는 값. 누른 릴스의 날짜 칸부터 고른다 */
@@ -3000,8 +3002,14 @@
      상태 순환 (PATCH /api/tasks)
      ───────────────────────────────────────────── */
   function taskById(id) { return state.tasks.filter(function (t) { return t.id === id; })[0]; }
-  async function patchStatus(id, status, undo) {
-    var res = await fetch('/api/tasks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, status: status, undo: undo || undefined }) });
+  /* 업로드를 완료하면 상위 릴스도 완료로 바뀐다. 되돌릴 때 쓰려고 누르기 전 상위 상태를 함께 적어 둔다 */
+  function statusBefore(id) {
+    var t = taskById(id) || {};
+    var top = t.step === 'upload' && t.parent_id && taskById(t.parent_id);
+    return { id: id, status: t.status || '대기', parent: top ? top.status || '대기' : '' };
+  }
+  async function patchStatus(id, status, undo, parent) {
+    var res = await fetch('/api/tasks', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, status: status, undo: undo || undefined, parent: (undo && parent) || undefined }) });
     var j = await safeJson(res);
     if (!res.ok || !j || j.ok === false) throw new Error((j && j.error) || ('상태를 바꾸지 못했어요 (HTTP ' + res.status + ').'));
     return j;
@@ -3010,15 +3018,17 @@
   async function setTaskStatus(id, next, msg) {
     var task = taskById(id);
     if (!task || pendingIds[id]) return;
-    var old = task.status || '대기';
+    var before = statusBefore(id);
     pendingIds[id] = true;
     renderTasks();
     try {
       var j = await patchStatus(id, next);
       task.status = next;
-      var top = j.folder && taskById(task.parent_id);
-      if (top) top.folder_url = j.folder.url;
-      toast(j.folder_error ? '원고는 완료했어요. 드라이브 폴더는 못 만들었어요: ' + j.folder_error : msg, !!j.folder_error, function () { undoStatus([{ id: id, status: old }]); });
+      var top = taskById(task.parent_id);
+      if (top && j.folder) top.folder_url = j.folder.url;
+      if (top && j.parent) top.status = j.parent;
+      if (task.step === 'upload' && next === '완료') task.history = (task.history || []).concat({ k: 'd', d: todayKstYmd() });
+      toast(j.folder_error ? '원고는 완료했어요. 드라이브 폴더는 못 만들었어요: ' + j.folder_error : j.parent_error ? '업로드 상태는 바꿨어요. 릴스 전체 상태는 못 바꿨어요: ' + j.parent_error : msg, !!(j.folder_error || j.parent_error), function () { undoStatus([before]); });
     } catch (err) {
       toast((err && err.message) || '상태를 바꾸지 못했어요.', true);
     } finally {
@@ -3030,7 +3040,10 @@
     var bad = '';
     toast('되돌리고 있어요…');
     for (var i = 0; i < list.length; i += 1) {
-      try { await patchStatus(list[i].id, list[i].status, true); } catch (err) { bad = err.message; }
+      try {
+        var j = await patchStatus(list[i].id, list[i].status, true, list[i].parent);
+        if (j.parent_error) bad = '릴스 전체 상태: ' + j.parent_error;
+      } catch (err) { bad = err.message; }
     }
     await loadState({ silent: true });
     toast(bad ? '되돌리지 못한 것이 있어요: ' + bad : '되돌렸어요.', !!bad);
@@ -4572,7 +4585,7 @@
     }
     skips.forEach(function (it) { sched.reels.splice(sched.reels.indexOf(it.reel), 1); });
     var queue = items.slice();
-    var before = items.filter(function (it) { return it.status; }).map(function (it) { return { id: it.id, status: (taskById(it.id) || {}).status || '대기' }; });
+    var before = items.filter(function (it) { return it.status; }).map(function (it) { return statusBefore(it.id); });
     sched.saving = true;
     sched.errors = {};
     sched.saved = 0;
@@ -4592,6 +4605,7 @@
           var j = await safeJson(res);
           if (!res.ok || !j || j.ok === false) throw new Error((j && j.error) || '저장하지 못했어요 (HTTP ' + res.status + ').');
           if (j.folder_error) sched.folder = j.folder_error;
+          if (j.parent_error) sched.topBad = j.parent_error;
         } catch (err) {
           sched.errors[it.id] = (err && err.message) || '저장하지 못했어요.';
         }
@@ -4640,9 +4654,11 @@
     sched.saving = false;
     if (!failed.length && !unsure.length) {
       var noFolder = sched.folder;
+      var topBad = sched.topBad;
       closeSched();
       if (calBad) toast('노션에는 저장했어요. 구글 캘린더는 옮기지 못했어요: ' + calBad, true);
       else if (noFolder) toast('저장했어요. 드라이브 폴더는 못 만들었어요: ' + noFolder, true);
+      else if (topBad) toast('업로드 완료로 저장했어요. 릴스 전체 상태는 못 바꿨어요: ' + topBad, true);
       else toast(name + ' ' + label + '을 ' + (moved.length ? '노션과 구글 캘린더에' : '노션에') + ' 저장했어요.', false, before.length && before.length === items.length ? function () { undoStatus(before); } : null);
       return;
     }
