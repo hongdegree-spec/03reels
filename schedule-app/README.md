@@ -18,6 +18,7 @@
 | 클라이언트 등록 마커 | 클라이언트 DB `진행 요약` rich_text 맨 앞에 `[웹앱등록]` |
 | 할 일 생성 마커 | 업무DB `일정 규칙` rich_text 맨 앞에 `[웹앱등록]` |
 | 상태 변경 보호 | `PATCH /api/tasks`는 `일정 규칙`에 `[웹앱등록]`이 있는 행만 변경 (없으면 403) |
+| 기존 행 불러오기 (예외) | `+ 클라이언트 > 노션에서 불러오기`로 **사용자가 직접 고른** 클라이언트 DB 행 1개만 수정한다. 일정 칸(`월 진행 수량`·`첫 업로드 가능일`·`원고작성일`·`촬영일`·`계약 시작일`·`이번 제작기간`, 비었거나 `계약만료`인 `확인 상태`)과 `진행 요약`·`업무 연결`만 쓰고, 이름·드라이브 폴더·결제 칸은 건드리지 않는다. 바꾸기 전 값은 `진행 요약`의 `연동=기존행 · 이전=…`에 남긴다 |
 | 아카이브 보호 | `DELETE /api/clients`는 `진행 요약`에 `[웹앱등록]`이 있는 클라이언트와 그에 연결된 `[웹앱등록]` 업무 행만 `archived: true` |
 | 초기 화면 | 아무것도 없는 **0곳 · 0건 빈 화면**으로 시작 (`"등록된 클라이언트가 아직 없어요"`) |
 | 중복 방지 | `일정 생성 키`에 결정적 키를 저장, 서버가 같은 키를 이미 알고 있으면 건너뜀 → 재시도해도 **중복 0건** |
@@ -148,11 +149,19 @@
 - 응답: `{ ok:true, client_page_id, created_client, created_tasks, skipped_tasks, summary }`
 - 같은 이름·같은 첫 업로드일로 다시 호출하면 기존 클라이언트 행을 재사용하고 이미 있는 키는 건너뜁니다(재시도 멱등).
 - `monthly_count`는 2~6으로 클램프, 잘못된 날짜·빈 이름은 400.
+- `link_id`(클라이언트 DB 페이지 id)를 같이 보내면 새 클라이언트 행을 만들지 않고 그 기존 행에 일정을 채워 연결합니다. 이름은 노션 행 이름을 씁니다. 응답에 `linked_client:true`. 이미 앱에 보이는 행이면 409, 다른 DB의 페이지면 404.
+- 같은 이름의 대표님이 노션에 이미 있으면 409 `{ exists:true, match:[{id,name}] }` — 화면이 그 행과 연결하는 버튼을 보여 줍니다.
+
+### `GET /api/clients?candidates=1`
+
+- 노션 클라이언트 DB에 있지만 이 앱에 안 보이는 대표님 목록(불러오기 후보). 읽기만 합니다.
+- 응답: `{ ok:true, candidates:[{ id, name, check_status, test, monthly_count, first_upload, shoot_date, task_count, ended, notion_url }] }` — `계약만료`는 뒤로.
 
 ### `DELETE /api/clients?id={client_page_id}`
 
 - 마커 확인 후 연결된 `[웹앱등록]` 업무 행 → 클라이언트 행 순서로 `archived: true`.
 - 기존 노션 행이면 403. 응답: `{ ok:true, archived_client, archived_tasks }`.
+- 불러와 연결한 행(`연동=기존행`)은 휴지통에 넣지 않습니다. 앱이 만든 업무 행만 지우고, 클라이언트 행은 `이전=…`에 남긴 값으로 되돌립니다. 응답: `{ ok:true, unlinked_client, archived_tasks }`.
 
 ### `POST /api/tasks`
 
@@ -249,7 +258,7 @@ schedule-app/
 ├── api/
 │   ├── state.js      GET 화면에 필요한 노션 데이터
 │   ├── tasks.js      POST 할 일 추가 · PATCH 상태·날짜·담당자
-│   ├── clients.js    POST 클라이언트 등록 · DELETE 아카이브
+│   ├── clients.js    POST 클라이언트 등록(기존 행 불러오기 포함) · GET 불러오기 후보 · DELETE 아카이브
 │   ├── connect.js    노션 릴스 가져오기
 │   ├── fields.js     샘플 원고 분야 관리 (공용 규칙은 _samples.js)
 │   ├── drive.js      GET 드라이브 파일 찾기(읽기만)

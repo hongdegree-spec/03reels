@@ -483,6 +483,7 @@
   .sc-tab[aria-pressed="true"] small { color: var(--accent-ink); }
   .sc-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-2); }
   .sc-note.bad { color: var(--red); font-weight: 600; }
+  .form-error .link-btn { display: block; margin-top: 6px; }
   .sc-sec { border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; }
   .sc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
   .sc-top h3 { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
@@ -1102,13 +1103,23 @@
     <div class="sheet-head">
       <div>
         <h2 class="sheet-title">새 클라이언트 등록</h2>
-        <p class="sheet-sub">등록하면 실제 노션 클라이언트 DB에 1행, 업무DB에 원고·촬영·편집·업로드 할 일이 자동으로 만들어져요.</p>
+        <p class="sheet-sub" id="c-sub">등록하면 실제 노션 클라이언트 DB에 1행, 업무DB에 원고·촬영·편집·업로드 할 일이 자동으로 만들어져요.</p>
       </div>
       <button class="icon-btn" id="btn-close-modal" type="button" aria-label="닫기">✕</button>
     </div>
 
+    <div class="sc-tabs" id="c-mode" role="group" aria-label="등록 방식">
+      <button type="button" class="sc-tab" data-c-mode="new" aria-pressed="true">새로 입력<small>대표님명을 직접 적어요</small></button>
+      <button type="button" class="sc-tab" data-c-mode="link" aria-pressed="false">노션에서 불러오기<small>클라이언트 DB에 이미 있는 대표님</small></button>
+    </div>
+    <div class="field" id="c-link-box" hidden>
+      <label class="field-label" for="c-link">노션 클라이언트 DB의 대표님 <em>*</em> <small>이 앱에 아직 없는 대표님만 보여요</small></label>
+      <select class="field-input" id="c-link"><option value="">불러오는 중…</option></select>
+      <p class="sc-note" id="c-link-note" hidden></p>
+    </div>
+
     <div class="form-grid">
-      <label class="field">
+      <label class="field" id="c-name-box">
         <span class="field-label">대표님명 <em>*</em></span>
         <input class="field-input" id="c-name" type="text" maxlength="40" placeholder="예: 홍길동" required>
       </label>
@@ -1248,6 +1259,9 @@
   var pendingIds = {};
   var quickClientTouched = false;
   var submittingClient = false;
+  var clientMode = 'new';     // 'new' 새로 입력 · 'link' 노션 클라이언트 DB의 기존 행 불러오기
+  var linkList = null;        // 불러오기 후보 (창을 열 때마다 새로 읽는다)
+  var linkWant = '';          // 후보를 다 읽으면 고를 행 id
   var archiveTarget = null;
   var mng = null; // 회차 관리 창
   var toastTimer = null;
@@ -5081,7 +5095,9 @@
       '<div class="pv-row"><span class="pv-k">역산 미리보기</span><span class="pv-v">촬영 ' + esc(fullDate(toYmd(p.shoot))) +
         ' · 원고 ' + esc(fullDate(toYmd(p.script))) + ' · 1차 편집 ' + esc(fullDate(toYmd(p.editFirst))) + '</span></div>' +
       '<div class="pv-row"><span class="pv-k">업로드 ' + p.count + '회</span><span class="pv-v">' + esc(upTxt) + '</span></div>' +
-      '<div class="pv-note">등록하면 노션에 클라이언트 1행 + 업무DB 할 일 ' + (p.count * 4) + '건이 만들어져요.</div>';
+      '<div class="pv-note">' + (clientMode === 'link'
+        ? '등록하면 고른 노션 행에 일정을 채우고, 업무DB 할 일 ' + (p.count * 4) + '건을 만들어 그 행에 연결해요. 새 클라이언트 행은 만들지 않아요.'
+        : '등록하면 노션에 클라이언트 1행 + 업무DB 할 일 ' + (p.count * 4) + '건이 만들어져요.') + '</div>';
   }
 
   /* 샘플 분야를 고르면 날짜 칸을 감춘다. 날짜는 이어서 여는 회차 시작 창에서 정한다 */
@@ -5110,9 +5126,102 @@
     pickers['c-cal'].target = 'c-upload';
     pickers['c-cal'].month = '';
     document.body.classList.add('modal-open');
-    updatePreview();
+    linkList = null;
+    linkWant = '';
+    setClientMode('new');
     loadClientFields();
     setTimeout(function () { $('c-name').focus(); }, 60);
+  }
+
+  /* ─ 노션 클라이언트 DB에 이미 있는 대표님 불러오기 ─ */
+  function setClientMode(mode) {
+    clientMode = mode === 'link' ? 'link' : 'new';
+    document.querySelectorAll('[data-c-mode]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-c-mode') === clientMode)); });
+    var link = clientMode === 'link';
+    $('c-link-box').hidden = !link;
+    $('c-name-box').hidden = link;
+    $('c-sub').textContent = link
+      ? '테스트나 상담 때 노션 클라이언트 DB에 먼저 만들어 둔 대표님을 골라요. 그 행에 일정을 채워 이 앱에 연결하고, 업무DB에 할 일을 만들어요.'
+      : '등록하면 실제 노션 클라이언트 DB에 1행, 업무DB에 원고·촬영·편집·업로드 할 일이 자동으로 만들어져요.';
+    if (link && !linkList) loadLinkCandidates();
+    else if (link) pickLink();
+    else {
+      if ($('c-name').readOnly) $('c-name').value = '';
+      $('c-name').readOnly = false;
+      updatePreview();
+    }
+  }
+  async function loadLinkCandidates() {
+    var sel = $('c-link');
+    var note = $('c-link-note');
+    sel.innerHTML = '<option value="">불러오는 중…</option>';
+    sel.disabled = true;
+    note.hidden = true;
+    try {
+      var res = await fetch('/api/clients?candidates=1', { cache: 'no-store' });
+      var j = await safeJson(res);
+      if (!res.ok || !j || j.ok === false) throw new Error((j && j.error) || ('목록을 불러오지 못했어요 (HTTP ' + res.status + ').'));
+      linkList = j.candidates || [];
+    } catch (err) {
+      linkList = null;
+      sel.innerHTML = '<option value="">목록을 불러오지 못했어요</option>';
+      note.textContent = (err && err.message) || '목록을 불러오지 못했어요.';
+      note.className = 'sc-note bad';
+      note.hidden = false;
+      return;
+    }
+    sel.disabled = false;
+    function opt(c) {
+      var bits = [c.check_status, c.test ? '테스트용' : '', c.task_count ? '업무 ' + c.task_count + '건 연결됨' : ''].filter(Boolean);
+      return '<option value="' + esc(c.id) + '">' + esc(c.name) + (bits.length ? ' · ' + esc(bits.join(' · ')) : '') + '</option>';
+    }
+    var live = linkList.filter(function (c) { return !c.ended; });
+    var ended = linkList.filter(function (c) { return c.ended; });
+    sel.innerHTML = linkList.length
+      ? '<option value="">대표님을 골라 주세요 (' + linkList.length + '명)</option>' +
+        (live.length ? '<optgroup label="진행·테스트">' + live.map(opt).join('') + '</optgroup>' : '') +
+        (ended.length ? '<optgroup label="계약만료">' + ended.map(opt).join('') + '</optgroup>' : '')
+      : '<option value="">불러올 대표님이 없어요</option>';
+    if (!linkList.length) {
+      note.textContent = '노션 클라이언트 DB의 대표님이 모두 이 앱에 있어요. 새 대표님은 ‘새로 입력’으로 등록해 주세요.';
+      note.className = 'sc-note';
+      note.hidden = false;
+    }
+    if (linkWant) { sel.value = linkWant; linkWant = ''; }
+    pickLink();
+  }
+  function linkPicked() {
+    var id = $('c-link').value;
+    return (linkList || []).filter(function (c) { return c.id === id; })[0] || null;
+  }
+  function pickLink() {
+    var c = linkPicked();
+    var note = $('c-link-note');
+    if (!c) {
+      $('c-name').value = '';
+      if (linkList && linkList.length) note.hidden = true;
+      updatePreview();
+      return;
+    }
+    $('c-name').value = c.name;
+    $('c-name').readOnly = true;
+    // 노션 행에 적혀 있던 값을 먼저 채운다. 지난 날짜는 쓰지 않는다
+    var today = todayKstYmd();
+    pickers['c-cal'].month = '';
+    if (c.monthly_count >= 2 && c.monthly_count <= 6) $('c-count').value = String(c.monthly_count);
+    if (c.first_upload && c.first_upload.slice(0, 10) >= today) $('c-upload').value = c.first_upload.slice(0, 10);
+    $('c-shoot').value = c.shoot_date && c.shoot_date.slice(0, 10) >= today && c.shoot_date.slice(0, 10) <= $('c-upload').value ? c.shoot_date.slice(0, 10) : '';
+    note.className = 'sc-note';
+    note.textContent = '노션의 ‘' + c.name + '’ 행에 일정을 채워 이 앱에 연결해요. 이름·드라이브 폴더·결제 칸은 그대로 두고, 나중에 대표님을 삭제해도 이 행은 지우지 않고 연결 전으로 되돌려요.' +
+      (c.task_count ? ' 이 행에 원래 연결된 업무 ' + c.task_count + '건은 그대로 남아요. 등록한 뒤 대표님 카드의 ‘노션 릴스 가져오기’로 이어 붙일 수 있어요.' : '');
+    note.hidden = false;
+    updatePreview();
+  }
+  function useLinkFor(id) {
+    linkWant = id;
+    setClientMode('link');
+    if (linkList) { $('c-link').value = id; linkWant = ''; pickLink(); }
+    $('modal-error').hidden = true;
   }
   function closeClientModal() {
     if (submittingClient) return;
@@ -5140,7 +5249,9 @@
       errEl.scrollIntoView({ block: 'nearest' });
     }
     errEl.hidden = true;
-    var name = $('c-name').value.trim();
+    var picked = clientMode === 'link' ? linkPicked() : null;
+    if (clientMode === 'link' && !picked) { fail('불러올 대표님을 골라 주세요.'); $('c-link').focus(); return; }
+    var name = picked ? picked.name : $('c-name').value.trim();
     if (!name) { fail('대표님명을 입력해 주세요.'); $('c-name').focus(); return; }
     var first = $('c-upload').value;
     if (!parseYmd(first)) { fail('첫 업로드일을 선택해 주세요.'); document.querySelector('[data-day-for="c-upload"]').focus(); return; }
@@ -5154,8 +5265,9 @@
       cadence: $('c-cadence').value,
       shoot_date: shoot || '',
       field: $('c-field').value,
-      force: sameName === name
+      force: !picked && sameName === name
     };
+    if (picked) payload.link_id = picked.id;
 
     setClientSubmitting(true);
     try {
@@ -5167,15 +5279,19 @@
       var j = await safeJson(res);
       if (j && j.exists) sameName = name;
       if (!res.ok || !j || j.ok === false) {
-        throw new Error((j && j.error) || ('등록하지 못했어요 (HTTP ' + res.status + ').'));
+        var er = new Error((j && j.error) || ('등록하지 못했어요 (HTTP ' + res.status + ').'));
+        er.match = (j && j.match) || [];
+        throw er;
       }
       sameName = '';
+      linkList = null;
       $('client-form').reset();
       $('c-upload').value = '2027-01-19';
       $('c-count').value = '4';
       $('c-cadence').value = 'weekly';
       $('c-shoot').value = '';
       setClientSubmitting(false);
+      setClientMode('new');
       $('client-modal').hidden = true;
       document.body.classList.remove('modal-open');
 
@@ -5192,7 +5308,9 @@
       }
       switchTab('tasks');
       await loadState({ silent: true });
-      var msg = j.created_client === false
+      var msg = j.linked_client
+        ? '노션의 ‘' + clientShort(name) + '’ 행과 연결했어요 · 할 일 ' + (j.created_tasks || 0) + '건을 만들었어요.'
+        : j.created_client === false
         ? '이미 등록된 클라이언트예요 · 새로 만든 할 일 ' + (j.created_tasks || 0) + '건 (중복 ' + (j.skipped_tasks || 0) + '건 건너뜀)'
         : '등록 완료 · 노션 업무DB에 할 일 ' + (j.created_tasks || 0) + '건을 만들었어요.';
       toast(msg);
@@ -5200,6 +5318,14 @@
     } catch (err) {
       setClientSubmitting(false);
       fail((err && err.message) || '등록하지 못했어요.');
+      (err && err.match || []).slice(0, 3).forEach(function (m) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'link-btn';
+        b.textContent = '노션의 ‘' + m.name + '’ 행과 연결해서 등록하기';
+        b.addEventListener('click', function () { useLinkFor(m.id); });
+        errEl.appendChild(b);
+      });
     }
   }
 
@@ -5251,9 +5377,13 @@
      아카이브 (DELETE /api/clients)
      ───────────────────────────────────────────── */
   function openArchiveConfirm(id, name) {
-    archiveTarget = { id: id, name: name };
+    var cl = (state.clients || []).filter(function (c) { return c.id === id; })[0];
+    var linked = !!(cl && cl.linked);
+    archiveTarget = { id: id, name: name, linked: linked };
     $('confirm-title').textContent = '‘' + clientShort(name) + '’ 대표님을 삭제할까요?';
-    $('confirm-desc').textContent = '노션 클라이언트 DB 행과 이 웹 앱에서 만든 업무DB 할 일이 모두 노션 휴지통으로 이동해요. 업로드 전인 샘플 릴스는 원래 분야로 돌아가요. 노션에 원래 있던 다른 행은 건드리지 않아요.';
+    $('confirm-desc').textContent = linked
+      ? '노션에서 불러와 연결한 대표님이에요. 이 웹 앱에서 만든 업무DB 할 일만 노션 휴지통으로 옮기고, 클라이언트 DB 행은 지우지 않고 연결 전 값으로 되돌려요. 업로드 전인 샘플 릴스는 원래 분야로 돌아가요.'
+      : '노션 클라이언트 DB 행과 이 웹 앱에서 만든 업무DB 할 일이 모두 노션 휴지통으로 이동해요. 업로드 전인 샘플 릴스는 원래 분야로 돌아가요. 노션에 원래 있던 다른 행은 건드리지 않아요.';
     $('confirm-modal').hidden = false;
     document.body.classList.add('modal-open');
     setTimeout(function () { $('btn-confirm-ok').focus(); }, 40);
@@ -5280,7 +5410,9 @@
       closeArchiveConfirm();
       if (clientFilter === target.name) clientFilter = '';
       await loadState({ silent: true });
-      toast('‘' + target.name + '’ 대표님을 삭제했어요. 노션 휴지통에서 되돌릴 수 있어요.');
+      toast(j.unlinked_client
+        ? '‘' + target.name + '’ 대표님을 앱에서 뺐어요. 노션 클라이언트 DB 행은 연결 전으로 되돌렸어요.'
+        : '‘' + target.name + '’ 대표님을 삭제했어요. 노션 휴지통에서 되돌릴 수 있어요.');
     } catch (err) {
       toast((err && err.message) || '삭제하지 못했어요.', true);
     } finally {
@@ -5534,6 +5666,10 @@
       if (e.target === $('client-modal')) closeClientModal();
     });
     $('client-form').addEventListener('submit', submitClientForm);
+    document.querySelectorAll('[data-c-mode]').forEach(function (b) {
+      b.addEventListener('click', function () { if (!submittingClient) setClientMode(b.getAttribute('data-c-mode')); });
+    });
+    $('c-link').addEventListener('change', pickLink);
     $('c-field').addEventListener('change', showClientDates);
     ['c-count', 'c-cadence'].forEach(function (id) {
       $(id).addEventListener('input', updatePreview);

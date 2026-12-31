@@ -12,6 +12,12 @@
   function pad(n) { return String(n).padStart(2, '0'); }
   function link(id) { return 'https://drive.google.com/drive/folders/demo-' + id; }
   var clients = [];
+  // 노션 클라이언트 DB에는 있지만 이 앱에 아직 없는 대표님 (노션에서 불러오기 후보)
+  var waiting = [
+    { id: 'w1', name: '대표님D', check_status: '테스트 진행', test: false, monthly_count: 4, first_upload: '', shoot_date: '', task_count: 3, ended: false, notion_url: 'https://www.notion.so/demo', created_time: '' },
+    { id: 'w2', name: '대표님E (상담)', check_status: '', test: true, monthly_count: null, first_upload: '', shoot_date: '', task_count: 0, ended: false, notion_url: 'https://www.notion.so/demo', created_time: '' },
+    { id: 'w3', name: '대표님F', check_status: '계약만료', test: false, monthly_count: 3, first_upload: '', shoot_date: '', task_count: 8, ended: true, notion_url: 'https://www.notion.so/demo', created_time: '' }
+  ];
   var tasks = [];
   var files = {};  // 상위 릴스 id → 드라이브에서 찾은 파일
 
@@ -256,7 +262,24 @@
       if (b['do'] === 'rename') { pool.forEach(function (x) { if (x.field === fd.name) x.field = b.to; }); fd.name = b.to; }
       return { ok: true, fields: fieldList() };
     }
+    if (path === '/api/clients' && method === 'GET') return { ok: true, candidates: waiting };
+    if (path === '/api/clients' && method === 'POST' && b.link_id) {
+      var w = waiting.filter(function (x) { return x.id === b.link_id; })[0];
+      if (!w) return fail('고른 대표님을 노션 클라이언트 DB에서 찾지 못했어요. 목록을 새로 불러와 주세요.');
+      waiting = waiting.filter(function (x) { return x !== w; });
+      client(w.id, w.name);
+      var lc = clients[clients.length - 1];
+      lc.linked = true;
+      lc.monthly_count = b.monthly_count;
+      if (b.field) { lc.sample_field = b.field; return { ok: true, client_page_id: w.id, created_client: false, linked_client: true, created_tasks: 0 }; }
+      for (var ln = 0; ln < b.monthly_count; ln += 1) {
+        reel(w.id, ln + 1, { round: '1회차', start: off(-14, b.first_upload), end: off(16, b.first_upload), shoot: b.shoot_date || off(-7, b.first_upload), script: off(-11, b.first_upload), upload: off(ln * ({ weekly: 7, twice_weekly: 3, biweekly: 14 }[b.cadence] || 7), b.first_upload) });
+      }
+      return { ok: true, client_page_id: w.id, created_client: false, linked_client: true, created_tasks: b.monthly_count * 4 };
+    }
     if (path === '/api/clients' && method === 'POST') {
+      var same = waiting.filter(function (x) { return x.name.replace(/\s*\(.*$/, '') === b.name; });
+      if (!b.force && same.length) return { ok: false, exists: true, match: same.map(function (x) { return { id: x.id, name: x.name }; }), error: '노션에 ‘' + b.name + '’ 대표님이 이미 있어요. 새로 만들면 겹쳐요. 아래 ‘노션에서 불러오기’로 그 행과 연결하시거나, 그래도 새로 만들려면 한 번 더 눌러 주세요.' };
       if (b.field) { client('n' + clients.length, b.name); clients[clients.length - 1].sample_field = b.field; clients[clients.length - 1].monthly_count = b.monthly_count; return { ok: true, client_page_id: clients[clients.length - 1].id, created_client: true, created_tasks: 0 }; }
       if (!b.force && clients.some(function (c) { return c.name === b.name; })) return { ok: false, exists: true, error: '노션에 ‘' + b.name + '’ 대표님이 이미 있어요. 새로 만들면 겹쳐요. 그래도 만들려면 한 번 더 눌러 주세요.' };
       var id = 'n' + clients.length;
@@ -268,8 +291,10 @@
     }
     if (path === '/api/clients') {
       var gone = query.get('id');
+      var was = clients.filter(function (c) { return c.id === gone; })[0];
       clients = clients.filter(function (c) { return c.id !== gone; });
       tasks = tasks.filter(function (x) { return x.client_id !== gone; });
+      if (was && was.linked) { waiting.push({ id: was.id, name: was.name, check_status: '', test: false, monthly_count: null, first_upload: '', shoot_date: '', task_count: 0, ended: false, notion_url: was.notion_url, created_time: '' }); return { ok: true, unlinked_client: gone }; }
       return { ok: true };
     }
     return fail('테스트에서는 지원하지 않는 요청이에요.');

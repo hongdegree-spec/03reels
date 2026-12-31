@@ -61,6 +61,7 @@ const P = {
 // 환경변수 SCHEDULE_LIVE_CLIENT_NAMES="이름1,이름2"로 바꾸고, "*"이면 모두 보인다.
 const DEFAULT_LIVE_CLIENT_NAMES = '최영수대표님_약사';
 const SHOW_MARK = '화면=표시';  // 이 앱에서 새로 등록한 대표님은 노출 목록에 없어도 보인다
+const LINK_MARK = '연동=기존행';  // 노션에 원래 있던 클라이언트 행을 불러와 연결했다. 삭제하면 행은 남기고 연결만 푼다
 
 // 담당자는 정하기 전까지 미배정이다. 특정인을 자동으로 넣지 않는다 (schedule-system/docs/02 6절)
 const NOBODY = '미배정';
@@ -782,6 +783,7 @@ function mapClientPage(p) {
     folder_url: folderUrl(props[P.clientFolder]),
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
+    linked: summaryText.indexOf(LINK_MARK) !== -1,
   };
 }
 
@@ -976,6 +978,8 @@ async function runWithConcurrency(items, limit, worker) {
 module.exports = {
   MARKER: MARKER,
   SHOW_MARK: SHOW_MARK,
+  LINK_MARK: LINK_MARK,
+  isLiveClient: isLiveClient,
   P: P,
   STEPS: STEPS,
   STEP_BY_KEY: STEP_BY_KEY,
