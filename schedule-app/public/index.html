@@ -484,7 +484,7 @@
   .c-in { position: absolute; top: 0; right: 0; height: 48px; border: 0; background: none; font: inherit; font-size: 14px; cursor: pointer; }
   .c-plus { padding: 0 14px 0 10px; font-weight: 600; color: var(--accent-ink); }
   .c-x { width: 46px; color: var(--text-2); }
-  .c-linked { margin: 0; font-size: 14px; font-weight: 600; line-height: 21px; color: var(--green); }
+  .c-linked { margin: 8px 0 0; font-size: 14px; font-weight: 600; line-height: 21px; color: var(--green); }
   .c-picks { padding-top: 8px; }
   .c-picks h4 { margin: 14px 0 0; font-size: 13px; font-weight: 600; line-height: 19px; color: var(--muted); }
   .c-picks ul { list-style: none; margin: 0; padding: 0; }
@@ -897,7 +897,8 @@
   .mg-pick input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
   .mg-auto { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; font-size: 14px; font-weight: 500; cursor: pointer; }
   .c-grid { gap: 14px 10px; }
-  .c-grid .mg-auto { align-self: end; min-height: 48px; margin: 0; line-height: 20px; }
+  .c-top { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); }
+  .c-grid .mg-auto { grid-column: 1 / -1; margin: -6px 0 0; }
   .mg-auto input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
   .dfield.fixed { display: flex; align-items: center; background: none; color: var(--muted); cursor: default; }
   .mg-pick b, .mg-pick small { display: block; }
@@ -1115,12 +1116,26 @@
       <button class="icon-btn" id="btn-close-modal" type="button" aria-label="닫기">✕</button>
     </div>
 
-    <div class="field" id="c-name-box">
-      <label class="field-label" for="c-name">대표님명 <em>*</em></label>
-      <div class="c-name-in" id="c-name-in">
-        <input class="field-input" id="c-name" type="text" maxlength="40" placeholder="예: 홍길동" required>
-        <button class="c-in c-plus" id="btn-c-notion" type="button" aria-expanded="false" aria-controls="c-link-box">노션에서 선택 +</button>
-        <button class="c-in c-x" id="btn-c-clear" type="button" aria-label="입력한 이름 지우기" hidden>✕</button>
+    <div id="c-name-box">
+      <div class="form-grid c-top">
+        <div class="field">
+          <label class="field-label" for="c-name">대표님명 <em>*</em></label>
+          <div class="c-name-in" id="c-name-in">
+            <input class="field-input" id="c-name" type="text" maxlength="40" placeholder="예: 홍길동" required>
+            <button class="c-in c-plus" id="btn-c-notion" type="button" aria-expanded="false" aria-controls="c-link-box">노션에서 선택 +</button>
+            <button class="c-in c-x" id="btn-c-clear" type="button" aria-label="입력한 이름 지우기" hidden>✕</button>
+          </div>
+        </div>
+        <label class="field">
+          <span class="field-label">월 편수 <em>*</em></span>
+          <select class="field-input" id="c-count">
+            <option value="2">2편</option>
+            <option value="3">3편</option>
+            <option value="4" selected>4편</option>
+            <option value="5">5편</option>
+            <option value="6">6편</option>
+          </select>
+        </label>
       </div>
       <p class="c-linked" id="c-linked" role="status" hidden>노션 클라이언트 DB에 연결됨</p>
       <p class="sc-note" id="c-link-note" hidden></p>
@@ -1131,16 +1146,6 @@
       <label class="field">
         <span class="field-label">계약 시작일 <em>*</em></span>
         <input id="c-start" type="hidden" value=""><button class="field-input dfield" type="button" data-day-for="c-start" data-name="계약 시작일"></button>
-      </label>
-      <label class="field">
-        <span class="field-label">월 진행 편수 <em>*</em></span>
-        <select class="field-input" id="c-count">
-          <option value="2">2편</option>
-          <option value="3">3편</option>
-          <option value="4" selected>4편</option>
-          <option value="5">5편</option>
-          <option value="6">6편</option>
-        </select>
       </label>
       <label class="field">
         <span class="field-label">계약 종료일 <em>*</em></span>
