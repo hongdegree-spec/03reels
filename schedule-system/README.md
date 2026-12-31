@@ -2,7 +2,7 @@
 
 > 문서 상태: **2027-01-01 갱신.** 웹사이트(`schedule-app/`) 기준이다. 이전 아티팩트의 화면·버튼·규칙 설명은 2026-12-31에 모두 지웠다
 > **가장 먼저 볼 문서: [00 서비스 전체 설계 최종본](./docs/00-service-blueprint.md)** — 개요, IA, 정보 구조, 상황별 처리, 연결 방법
-> 관련 문서: [PROJECT_STATE](./PROJECT_STATE.md) · [01 정보구조](./docs/01-information-architecture.md) · [02 할 일 탭](./docs/02-todo-tab/README.md) · [03 대표님 탭](./docs/03-clients-tab/README.md) · [04 공통 팝업](./docs/04-common-popups/README.md) · [05 동기화·데이터](./docs/05-sync-and-data-rules.md) · [06 구글 연동](./docs/06-google-sync.md) · [schedule-app 수정 규칙](../schedule-app/AGENTS.md)
+> 관련 문서: [PROJECT_STATE](./PROJECT_STATE.md) · [01 정보구조](./docs/01-information-architecture.md) · [02 할 일 탭](./docs/02-todo-tab/README.md) · [03 대표님 탭](./docs/03-clients-tab/README.md) · [04 공통 팝업](./docs/04-common-popups/README.md) · [05 동기화·데이터](./docs/05-sync-and-data-rules.md) · [06 구글 연동](./docs/06-google-sync.md) · [07 추후 추가 개발 필요 기능](./docs/07-future-features.md) · [schedule-app 수정 규칙](../schedule-app/AGENTS.md)
 
 **한 줄 설명:** 숏폼 제작 대행사 홍프로듀싱이 대표님(클라이언트)별 릴스 회차를 `원고 → 촬영 → 편집 → 업로드` 순서로 관리하는 앱. 노션이 원본이고 구글 캘린더·드라이브를 함께 본다.
 
@@ -31,6 +31,7 @@
 | [04-common-popups](./docs/04-common-popups/README.md) | **기능 정의서: 공통 팝업.** 날짜, 담당자, 완료와 검수, 상태와 릴스 일정, 머리글과 안내 | 여러 화면에서 쓰는 팝업을 고치거나 검수할 때 |
 | [05-sync-and-data-rules](./docs/05-sync-and-data-rules.md) | DB 스키마, 회차 기간과 이름, 캘린더·드라이브 규칙, 일정 계산, 금지 사항 | 읽기·쓰기 코드를 고칠 때 |
 | [06-google-sync](./docs/06-google-sync.md) | 드라이브·캘린더 자동 연동 기준 | 구글 연동을 확인하거나 고칠 때 |
+| [07-future-features](./docs/07-future-features.md) | **추후 추가 개발 필요 기능.** 나중에 만들 기능 목록. 개발 승인이 아니다 | 다음에 무엇을 만들지 볼 때, 나중에 만들 기능이 새로 나왔을 때 |
 | [tests](./docs/tests/README.md) | **테스트 시나리오와 결과, 찾은 오류.** 이어받는 안내, 시나리오 418개, 개선 사항 82개 | 테스트를 이어 가거나 결과를 적을 때 |
 | [PROJECT_STATE](./PROJECT_STATE.md) | **현황 문서.** 진행 현황, 계약 현황, 변경 이력. 규칙은 두지 않는다 | 현재 사실을 확인할 때 |
 
@@ -196,6 +197,8 @@
 | 여러 화면에서 쓰는 팝업·머리글 | 04, 01 동기화 매트릭스 |
 | DB 칸·회차 기간과 이름·캘린더·폴더·일정 계산 | 05, 01 동기화 매트릭스 |
 | 핵심 규칙 | README 2절과 해당 문서를 함께 |
+| 나중에 만들 기능이 새로 나옴 | [07](./docs/07-future-features.md)에 줄을 더한다 |
+| 07에 있던 기능을 만들기로 함 | 07에서 지우고 README 5절과 해당 화면 문서에 적는다 |
 | 미결정 항목이 결정됨 | README 6절에서 지우고 해당 문서에 규칙으로 추가 |
 | 구현 차이가 해소됨 | README 5절에서 삭제 |
 | 배포·클라이언트 상태·계약 사실 | `PROJECT_STATE.md`, README 3절 |
