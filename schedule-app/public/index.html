@@ -1192,6 +1192,7 @@
   <div class="sheet confirm-sheet" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
     <h2 class="sheet-title" id="confirm-title">대표님을 삭제할까요?</h2>
     <p class="confirm-desc" id="confirm-desc"></p>
+    <p class="sc-warn" id="confirm-bad" role="alert" style="margin:0" hidden></p>
     <div class="sheet-actions">
       <button class="btn" id="btn-confirm-cancel" type="button">취소</button>
       <button class="btn danger-solid" id="btn-confirm-ok" type="button">대표님 삭제</button>
@@ -5476,7 +5477,11 @@
     var left = expire ? buildRounds().rounds.reduce(function (n, g) { return n + (g.client && g.client.id === id ? g.left.length : 0); }, 0) : 0;
     $('btn-confirm-ok').textContent = expire ? '계약 만료' : '대표님 삭제';
     $('confirm-title').textContent = expire ? '‘' + clientShort(name) + '’ 대표님 계약을 만료할까요?' : '‘' + clientShort(name) + '’ 대표님을 삭제할까요?';
-    $('confirm-desc').textContent = expire ? (left ? '아직 끝나지 않은 릴스 ' + left + '편도 할 일 탭에서 사라져요. ' : '할 일 탭에는 더 나오지 않아요. ') + '노션의 릴스와 캘린더 일정은 그대로 남고, 새 회차를 시작하면 다시 진행 중이 돼요.' : '이 대표님과 할 일이 웹사이트에서 사라져요. 노션 업무 DB의 릴스와 원고는 지우지 않고 그대로 남아요.';
+    $('confirm-desc').textContent = expire ? (left ? '아직 끝나지 않은 릴스 ' + left + '편도 할 일 탭에서 사라져요. ' : '할 일 탭에는 더 나오지 않아요. ') + '노션의 릴스와 캘린더 일정은 그대로 남고, 새 회차를 시작하면 다시 진행 중이 돼요.' : '이 대표님과 할 일이 웹사이트에서 사라져요. ' +
+      // 구글이 연결돼 있지 않은 것이 확실할 때만 캘린더 이야기를 뺀다
+      (drive.state === '' ? '' : '웹사이트가 구글 캘린더에 넣은 일정은 오늘부터 남은 것만 지워요. 지난 일정과 캘린더에 직접 적은 일정은 그대로 둬요. ') +
+      '노션 업무 DB의 릴스와 원고는 지우지 않고 그대로 남아요.';
+    $('confirm-bad').hidden = true;
     $('confirm-modal').hidden = false;
     document.body.classList.add('modal-open');
     setTimeout(function () { $('btn-confirm-ok').focus(); }, 40);
@@ -5494,6 +5499,7 @@
     btn.disabled = true;
     var oldLabel = btn.textContent;
     btn.textContent = target.expire ? '저장 중…' : '삭제 중…';
+    $('confirm-bad').hidden = true;
     try {
       if (target.expire) {
         await extCall('expire', { client: { id: target.id }, start: '', count: 1 });
@@ -5506,20 +5512,25 @@
         return;
       }
       // 할 일이 많으면 서버가 나눠서 처리한다. 끝날 때까지 이어 보낸다
+      var events = 0;
       for (var j = { more: true }; j.more;) {
         var res = await fetch('/api/clients?id=' + encodeURIComponent(target.id), { method: 'DELETE' });
         j = await safeJson(res);
         if (!res.ok || !j || j.ok === false) {
           throw new Error((j && j.error) || ('삭제하지 못했어요 (HTTP ' + res.status + '). 다시 눌러 주세요.'));
         }
-        if (j.more) btn.textContent = '삭제 중… ' + j.left + '줄 남음';
+        events += j.events || 0;
+        if (j.more) btn.textContent = '삭제 중… ' + (j.what === 'calendar' ? '캘린더 일정 ' + j.left + '건 남음' : j.left + '줄 남음');
       }
       closeArchiveConfirm();
       if (clientFilter === target.name) clientFilter = '';
       await loadState({ silent: true });
-      toast('‘' + target.name + '’ 대표님을 삭제했어요.');
+      toast('‘' + target.name + '’ 대표님을 삭제했어요.' + (events ? ' 캘린더 일정 ' + events + '건도 지웠어요.' : ''));
     } catch (err) {
-      toast((err && err.message) || (target.expire ? '저장하지 못했어요.' : '삭제하지 못했어요.'), true);
+      var bad = (err && err.message) || (target.expire ? '저장하지 못했어요.' : '삭제하지 못했어요.');
+      // 삭제에 실패하면 창을 닫지 않고 이유를 남겨, 읽고 나서 바로 다시 누를 수 있게 한다
+      if (!target.expire && archiveTarget === target) { $('confirm-bad').textContent = bad; $('confirm-bad').hidden = false; }
+      else toast(bad, true);
     } finally {
       btn.disabled = false;
       btn.textContent = oldLabel;
