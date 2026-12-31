@@ -31,7 +31,7 @@ function normalizeClientInput(body) {
     const n = Number(body.monthly_count);
     if (isFinite(n)) monthly = Math.round(n);
   }
-  monthly = Math.min(10, Math.max(1, monthly));
+  monthly = Math.min(99, Math.max(1, monthly));
 
   // 계약 시작일로 일정을 잡는다. 종료일을 안 보내면 그날부터 한 달. 예전 방식(첫 업로드일)도 API로는 받는다
   const startRaw = body && body.contract_start != null ? String(body.contract_start).trim() : '';

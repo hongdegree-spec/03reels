@@ -168,6 +168,10 @@ async function spare(client, body) {
 }
 
 async function makeReels(client, body) {
+  // 편수가 많으면 한 번에 다 만들 수 없다. 시간이 다 되면 { more, seen }을 돌려주고, 화면이 이어서 부른다
+  const until = Date.now() + 30000;
+  let left = 0;
+  function late() { if (Date.now() < until) return false; left += 1; return true; }
   const start = day(body.start, '시작일');
   const end = day(body.end, '종료일');
   const uploads = (Array.isArray(body.uploads) ? body.uploads : []).map(function (d) { return day(d, '업로드일', true); });
@@ -175,7 +179,8 @@ async function makeReels(client, body) {
   const shoot = day(body.shoot, '촬영일', true);
   const time = String(body.time || '');
   if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw bad('촬영 시간을 다시 골라 주세요.');
-  if (uploads.length < 1 || uploads.length > 10) throw bad('편수는 1편부터 10편까지 등록할 수 있어요.');
+  // 회차 안의 자리 번호가 두 자리라 99편까지 넣을 수 있다
+  if (uploads.length < 1 || uploads.length > 99) throw bad('편수를 다시 확인해 주세요.');
   if (days(start, end) < 1 || days(start, end) > 62) throw bad('회차 기간을 다시 확인해 주세요.');
   const who = body.who && typeof body.who === 'object' ? body.who : {};
   const people = body.people && typeof body.people === 'object' ? body.people : {};
@@ -186,6 +191,16 @@ async function makeReels(client, body) {
   const prefix = prefixOf(client, start);
   const label = await L.clientLabel(client.title, client.id);
   const got = await Promise.all([loadTops(client, start, label.fresh ? '' : label.name), roundRows(prefix)]);
+  // 앞에서 만든 줄이 노션 검색에 아직 다 안 나왔으면 기다린다. 모르고 이어서 만들면 같은 릴스가 겹친다
+  const seen = Number(body.seen) || 0;
+  for (let i = 0; i < 8 && got[1].length < seen; i += 1) {
+    await new Promise(function (ok) { setTimeout(ok, 1500); });
+    got[1] = await roundRows(prefix);
+    if (got[1].length >= seen) got[0] = await loadTops(client, start, label.fresh ? '' : label.name);
+  }
+  if (got[1].length < seen) throw bad('노션에서 방금 만든 릴스를 아직 다 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.', 502);
+  const known = {};
+  got[1].forEach(function (p) { known[bare(p.id)] = true; });
   const all = got[0].all;
   const last = got[0].last;
 
@@ -262,6 +277,7 @@ async function makeReels(client, body) {
     return props;
   }
   await N.runWithConcurrency(slots.filter(function (s) { return !s.page; }), label.fresh ? 1 : 3, async function (s) {
+    if (late()) return;
     const props = base(s.slot + ':parent', '', '', s.upload);
     props[P.taskTitle] = N.titleProp('릴스' + p2(s.no) + '_마감');
     props[P.taskRound] = N.selectProp(round);
@@ -270,7 +286,7 @@ async function makeReels(client, body) {
     props[P.taskRoundEnd] = N.dateProp(end);
     props[P.taskGoal] = N.numberProp(slots.length);
     if (field && field.length) props[P.taskField] = { multi_select: field.map(function (o) { return { name: o.name }; }) };
-    try { s.page = await N.createPage('task', props); created += 1; } catch (e) { errors.push(e.message); }
+    try { s.page = await N.createPage('task', props); known[bare(s.page.id)] = true; created += 1; } catch (e) { errors.push(e.message); }
   });
   const dues = function (s) { return { script: script, shoot: shoot, edit: '', upload: s.upload }; };
   function helper(key) {
@@ -290,9 +306,11 @@ async function makeReels(client, body) {
     const rule = N.plainRichText(page.properties[P.taskRule]);
     if (!keyOf(page)) patch[P.taskGenKey] = N.richText(prefix + key);
     if (!N.hasMarker(page, P.taskRule)) patch[P.taskRule] = N.richText(((patch[P.taskRule] && N.plainRichText(patch[P.taskRule])) || rule) + '\n' + N.MARKER);
+    known[bare(page.id)] = true;
     return N.updatePage(page.id, patch);
   }
   await N.runWithConcurrency(olds, label.fresh && !created ? 1 : 2, async function (s) {
+    if (late()) return;
     try {
       const done = {};
       for (const k of have[bare(s.page.id)] || []) {
@@ -332,6 +350,7 @@ async function makeReels(client, body) {
     if (s.page) N.STEPS.forEach(function (st) { if (!rows[s.slot + ':' + st.key]) kids.push({ s: s, st: st }); });
   });
   await N.runWithConcurrency(kids, label.fresh && !created ? 1 : 3, async function (k) {
+    if (late()) return;
     const st = k.st;
     const h = helper(st.key);
     const name = h.name;
@@ -340,8 +359,9 @@ async function makeReels(client, body) {
     if (h.ids.length) props[P.taskPeople] = N.peopleProp(h.ids);
     props[P.taskTitle] = N.titleProp(st.stage);
     props[P.taskParent] = N.relationProp([k.s.page.id]);
-    try { await N.createPage('task', props); created += 1; } catch (e) { errors.push(e.message); }
+    try { known[bare((await N.createPage('task', props)).id)] = true; created += 1; } catch (e) { errors.push(e.message); }
   });
+  if (left && !errors.length) return { more: true, seen: Object.keys(known).length };
   // 테스트로 진행한 샘플도 정식 회차를 시작하면 이 대표님 이름으로 바꾼다. 회차·날짜는 테스트 때 그대로 두고, 편수에도 넣지 않는다
   const samples = errors.length ? [] : tests.filter(S.fieldOf);
   if (samples.length) {
@@ -369,7 +389,7 @@ async function makeReels(client, body) {
 /* 드라이브 폴더용: 편수가 맞을 때까지 잠깐 기다린다 */
 async function loadRound(client, body) {
   const start = day(body.start, '시작일');
-  const want = Math.min(10, Math.max(1, Number(body.count) || 1));
+  const want = Math.min(99, Math.max(1, Number(body.count) || 1));
   const prefix = prefixOf(client, start);
   for (let i = 0; i < 5; i += 1) {
     const rows = await roundRows(prefix);
@@ -394,7 +414,7 @@ function google() {
 /* 방금 만든 행은 노션 검색에 조금 늦게 나올 수 있어 다 보일 때까지 잠깐 기다린다 */
 async function findRound(client, body) {
   const prefix = prefixOf(client, day(body.start, '시작일'));
-  const want = Math.min(10, Math.max(1, Number(body.count) || 1));
+  const want = Math.min(99, Math.max(1, Number(body.count) || 1));
   let g = null;
   for (let i = 0; i < 5; i += 1) {
     if (i) await new Promise(function (ok) { setTimeout(ok, 1500); });
