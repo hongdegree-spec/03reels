@@ -156,6 +156,7 @@
       tasks.forEach(function (t) { if (t.client_id === rc.id) t.client_name = b.to; });
       return { ok: true, name: b.to };
     }
+    if (b['do'] === 'expire') { clients.filter(function (c) { return c.id === b.client_id; })[0].check_status = '계약만료'; return { ok: true }; }
     if (b['do'] === 'price') { clients.filter(function (c) { return c.id === b.client_id; })[0].price = b.amount === '' ? null : Number(b.amount); return { ok: true }; }
     if (b['do'] === 'stop' || b['do'] === 'resume') {
       tasks = tasks.filter(function (t) { return t.gen_key !== 'stop:' + b.client_id + ':' + b.start; });
