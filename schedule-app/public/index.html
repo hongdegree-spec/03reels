@@ -2155,6 +2155,8 @@
     var days = row.items.map(function (x) { return x.due.k === k && (k !== 'round' || near) ? x.due.d : ''; }).filter(Boolean).sort();
     // 확인하는 일이 늦었으면 버튼은 초록으로 두고 날짜 배지만 빨강으로 알린다
     row.mark = row.cls === 'ok' && rush && when && row.tag === when ? 'bad' : row.cls;
+    // 대표님이 검토해야 다음 일이 이어지는 '검토 필요'는 늘 빨강으로 적는다. 버튼 색과 순서는 그대로다(2027-01-01 사용자 결정)
+    if (/Review$/.test(row.name) && row.tag === a.tag) row.mark = 'bad';
     row.day = days.length ? slashDate(days[0]) + (days[days.length - 1] !== days[0] ? '~' + slashDate(days[days.length - 1]) : '') : '';
     row.near = !row.later && !!d && d <= plusDays(today, 1) && ['script', 'shoot', 'upload'].indexOf(k) >= 0;
     if (row.missing) {
@@ -2572,7 +2574,7 @@
         '<div class="cy-title"><h3>' + esc(g.title) + '</h3><span class="pl">' + total + '편' + (g.trial ? ' + 테스트 ' + trialCount(g) + '편' : '') + '</span></div>' +
         '<div class="cy-sub">' + (g.start ? '<span class="pl per">' + slashDate(g.start) + '~' + slashDate(g.end) + '</span>' : '') +
           '<span class="pl ' + g.badge[1] + '">' + esc(g.badge[0]) + '</span>' +
-          (review ? '<span class="pl ok">원고 검토 필요 ' + review + '편</span>' : '') +
+          (review ? '<span class="pl bad">원고 검토 필요 ' + review + '편</span>' : '') +
           (g.handoff.length ? '<span class="pl blue">편집 할당 전 ' + g.handoff.length + '편</span>' : '') +
         '</div>' + bars + '</div>' +
         '<button type="button" class="btn small cy-toggle" data-round-toggle="' + esc(g.id) + '" aria-expanded="' + (on ? 'true' : 'false') + '" ' +
