@@ -2464,9 +2464,10 @@
     // 왼쪽에는 다음 날짜의 일자만 크게 적는다. 끝난 릴스는 올린 날을 초록색으로 적는다
     var big = r.fin ? r.upload.d : lead && r[lead].d;
     var mark = big ? String(Number(big.slice(8, 10))) : '';
+    // +를 누르면 그 릴스의 지난 일과 예정을 모두 보고 고친다(2027-01-01 사용자 결정).
     // 숫자를 누르면 회차를 시작할 때처럼 회차의 날짜를 한 창에서 모두 보고 고친다. 끝난 릴스는 지난 일정만 보여 준다
-    var tile = '<button type="button" class="day' + (r.fin ? ' done' : !big ? ' none' : n > 0 ? '' : ' late') + '"' + (r.fin || !lead ? ' data-tl="' + esc(r.id) + '"' : wholeAttr(g, r.id, lead)) +
-      ' aria-label="' + esc(no + (r.fin ? ' 지난 일정 보기' : ' 회차 전체 일정 보고 바꾸기') + (big ? ', ' + dayText(big) : '')) + '">' + (mark || (r.fin ? '✓' : '+')) + '</button>';
+    var tile = '<button type="button" class="day' + (r.fin ? ' done' : !big ? ' none' : n > 0 ? '' : ' late') + '"' + (r.fin || !big ? ' data-tl="' + esc(r.id) + '"' : wholeAttr(g, r.id, lead)) +
+      ' aria-label="' + esc(no + (r.fin ? ' 지난 일정 보기' : big ? ' 회차 전체 일정 보고 바꾸기' : ' 일정 보고 바꾸기') + (big ? ', ' + dayText(big) : '')) + '">' + (mark || (r.fin ? '✓' : '+')) + '</button>';
     var when = r.fin || !lead || !(steps[lead] || r[lead].d) ? '' : '<p class="reel-when">' + dateItem(lead) +
       (r[lead].d ? '<em' + (n > 0 ? '' : ' class="bad"') + '>' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>' : '') + '</p>';
     // '자세히'에는 단계마다 날짜(편집은 편집자)와 담당자를 한 줄로 적는다. 날짜는 밖에서 고치므로 글자로만 두고, 담당자와 편집자는 눌러 바꾼다. 끝난 단계는 기록으로만 남긴다
@@ -3392,7 +3393,7 @@
       if (!t || r.closed) return '';
       var name = DATE_NAME[k] + (r[k].d ? ' 변경' : isDone(t) ? ' 적기' : ' 등록');
       if (isDone(t)) return k === 'shoot' ? '<button type="button" class="btn" data-tl-shoot>' + name + '</button>' : '';
-      return '<button type="button" class="btn" data-sched="' + esc(g.id) + '" data-sched-step="' + k + '" data-sched-reel="' + esc(r.id) + '">' + name + '</button>';
+      return '<button type="button" class="btn" data-sched="' + esc(g.id) + '" data-sched-step="' + k + '" data-sched-reel="' + esc(r.id) + '" data-sched-reels="' + esc(r.id) + '">' + name + '</button>';
     }
     var rows = list.map(function (x) {
       return '<li class="' + (x.plan ? 'plan' : '') + (x.d === tl.day ? ' on' : '') + '"><time datetime="' + x.d + '">' + dayText(x.d) + '</time><span><b>' + esc(x.say) + '</b>' + (x.t ? ' ' + x.t : '') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span>' + (x.date ? dateBtn(x.date) : '') + '</li>';
@@ -3425,7 +3426,7 @@
     var day = e.target.closest('[data-cal-day]');
     var go = e.target.closest('[data-sched]');
     if (e.target.closest('[data-tl-close]')) { closeTl(); return; }
-    if (go) { closeTl(); openSched(go); return; }
+    if (go) { var from = tl.id; closeTl(); openSched(go); if (sched) sched.back = from; return; }
     if (e.target.closest('[data-tl-period]')) { var hit = tlReel(); closeTl(); openPeriod(hit); return; }
     if (e.target.closest('[data-tl-shoot]') || e.target.closest('[data-tl-back]')) {
       var r = tlReel().r;
@@ -3926,10 +3927,13 @@
   }
   function closeSched() {
     if (sched && sched.saving) return;
+    var back = sched && sched.back;
     sched = null;
     $('sched-modal').hidden = true;
     $('sched-form').innerHTML = '';
     document.body.classList.remove('modal-open');
+    // 릴스 일정 창에서 연 것이면 그 창으로 돌아간다
+    if (back) openTl(back);
   }
 
   function dateField(kind, key, v, label) {
