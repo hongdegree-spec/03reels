@@ -802,6 +802,7 @@
   .reel-top { align-items: flex-start; gap: 6px; }
   .reel-top b { font-size: 16px; font-weight: 600; line-height: 24px; color: #333d4b; }
   .reel-top b span { letter-spacing: -0.02em; }
+  .reel-top b .trial { display: inline-block; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 6px; font-size: 12px; font-weight: 500; line-height: 18px; letter-spacing: 0; color: var(--text-2); vertical-align: 1px; }
   .more { flex: none; width: 28px; height: 32px; margin: -4px -10px 0 -6px; padding: 0; display: grid; place-items: center; }
   .more i { width: 8px; height: 8px; border: solid #8b95a1; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); }
   .more[aria-expanded="true"] i { transform: rotate(-135deg) translate(-2px, -2px); }
@@ -1897,6 +1898,15 @@
       if (g.stop) g.main = false;
       return finishRound(g, today);
     }).sort(byUrgency);
+    // 테스트 회차의 릴스는 그 뒤 첫 정식 회차에 함께 보인다. 정식 편수에는 넣지 않는다(2026-12-31 결정).
+    // 정식 회차가 아직 시작 전이고 테스트가 진행 중이면 테스트 회차 카드로 둔다
+    function named(g) { return !!g.client && !!g.start && !g.stop && (g.kind === 'round' || g.kind === 'app'); }
+    rounds.filter(function (g) { return named(g) && /테스트/.test(g.round); }).sort(function (a, b) { return a.start < b.start ? -1 : 1; }).forEach(function (t) {
+      var to = rounds.filter(function (g) { return named(g) && g.key === t.key && !/테스트/.test(g.round) && g.start >= t.start; }).sort(function (a, b) { return a.start < b.start ? -1 : 1; })[0];
+      if (!to || (t.main && !to.main)) return;
+      t.join = to;
+      (to.trial = to.trial || []).push(t);
+    });
     // 중지한 회차는 할 일에서 빼고 대표님 탭에서만 보여 준다
     var stopped = rounds.filter(function (g) { return g.stop; });
     if (!all) rounds = rounds.filter(function (g) { return !g.stop; });
@@ -2256,6 +2266,8 @@
   /* 긴급태스크 줄을 누르면 아래 회차 카드를 펼치고 그 릴스를 잠깐 강조한다 */
   function goRound(id, reels) {
     function find() { return Array.prototype.filter.call(document.querySelectorAll('.cy'), function (x) { return x.getAttribute('data-round-id') === id; })[0]; }
+    // 정식 회차에 함께 보이는 테스트 편은 그 정식 회차 카드로 간다
+    id = buildRounds().rounds.filter(function (g) { return g.id === id && g.join; }).map(function (g) { return g.join.id; })[0] || id;
     roundOpen[id] = true;
     if (!buildRounds().rounds.some(function (g) { return g.id === id && g.main; })) foldOpen = true;
     renderTasks();
@@ -2381,7 +2393,8 @@
   var LINK_AT = 'date';
   /* 자세히에 단계별 날짜·담당자 목록을 보일지. 날짜와 담당자를 밖에 적으므로 지금은 숨긴다(2026-12-30 사용자 결정) */
   var PLAN_IN_MORE = false;
-  function reelRow(r, today, g) {
+  function trialCount(g) { return (g.trial || []).reduce(function (n, t) { return n + t.reels.length; }, 0); }
+  function reelRow(r, today, g, trial) {
     var gid = g.id;
     var had = trail(r);
     var rows = r.fin ? [] : (r.acts || []).map(function (x) { return dress({ name: x.name, missing: x.missing, later: x.later, g: x.g, items: [x], due: x.due }, today); }).sort(rowOrder);
@@ -2451,7 +2464,7 @@
     // 상태는 지금 단계 하나만 적는다
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       tile + '<div class="reel-body">' +
-      '<div class="reel-top"><b>' + (r.no ? '<span>릴스' + pad2(r.no) + '</span> ' : '') + esc(r.topic || '주제 미정') + '</b>' + (LINK_AT === 'title' ? links : '') + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
+      '<div class="reel-top"><b>' + (r.no ? '<span>릴스' + pad2(r.no) + '</span> ' : '') + (trial ? '<span class="trial">테스트</span> ' : '') + esc(r.topic || '주제 미정') + '</b>' + (LINK_AT === 'title' ? links : '') + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
       '<div class="reel-sub">' + stateTag(r, now, no) + whoNow + (r.fin && big ? '<span>업로드 ' + dayText(big) + '</span>' : '') + (LINK_AT === 'date' && !when ? links : '') + '</div>' + (LINK_AT === 'date' ? when.replace('</p>', links.replace(/div/g, 'span') + '</p>') : when) +
       had.fresh + fixWait(r, today) + rows.map(function (row) {
         return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
@@ -2461,7 +2474,7 @@
     '</div></li>';
   }
 
-  function roundCard(g, m, hot, reels) {
+  function roundCard(g, m, hot, reels, pick) {
     var today = m.today;
     // 진행 중인 회차는 처음부터 펼쳐 둔다. 나중 회차와 끝난 회차만 접어 둔다
     var on = roundOpen[g.id] === undefined ? (g.main && !g.done) || !!clientFilter || stageFilter !== 'all' : roundOpen[g.id];
@@ -2477,9 +2490,10 @@
     var list = reels.slice().sort(function (a, b) {
       return (a.fin ? 1 : 0) - (b.fin ? 1 : 0) || (b.stage === '넘기기' ? 1 : 0) - (a.stage === '넘기기' ? 1 : 0) || a.no - b.no || (a.id < b.id ? -1 : 1);
     });
+    var trial = (g.trial || []).map(function (t) { return { g: t, reels: pick(t) }; });
     return '<article class="cy' + (hot ? ' hot' : '') + '" data-round-id="' + esc(g.id) + '">' +
       '<div class="cy-head"><div class="cy-main">' +
-        '<div class="cy-title"><h3>' + esc(g.title) + '</h3><span class="pl">' + total + '편</span></div>' +
+        '<div class="cy-title"><h3>' + esc(g.title) + '</h3><span class="pl">' + total + '편' + (g.trial ? ' + 테스트 ' + trialCount(g) + '편' : '') + '</span></div>' +
         '<div class="cy-sub">' + (g.start ? '<span class="pl per">' + slashDate(g.start) + '~' + slashDate(g.end) + '</span>' : '') +
           '<span class="pl ' + g.badge[1] + '">' + esc(g.badge[0]) + '</span>' +
           (review ? '<span class="pl ok">원고 검수 대기 ' + review + '편</span>' : '') +
@@ -2487,8 +2501,10 @@
         '</div>' + bars + '</div>' +
         '<button type="button" class="btn small cy-toggle" data-round-toggle="' + esc(g.id) + '" aria-expanded="' + (on ? 'true' : 'false') + '" ' +
           'aria-label="' + esc(g.title) + (on ? ' 접기' : ' 펼치기') + '">' + (on ? '접기' : '펼치기') + '</button></div>' +
-      (on ? cardTools(g, m, togetherRows(g, reels, today)) : '') +
-      (on ? '<ul class="reels">' + list.map(function (r) { return reelRow(r, today, g); }).join('') + '</ul>' : '') +
+      (on ? cardTools(g, m, trial.reduce(function (rows, t) { return rows.concat(togetherRows(t.g, t.reels, today)); }, togetherRows(g, reels, today))) : '') +
+      (on ? '<ul class="reels">' + list.map(function (r) { return reelRow(r, today, g); }).join('') + trial.map(function (t) {
+        return t.reels.map(function (r) { return reelRow(r, today, t.g, true); }).join('');
+      }).join('') + '</ul>' : '') +
     '</article>';
   }
 
@@ -2551,9 +2567,9 @@
       });
     }
     function cards(list, hot) {
-      return list.map(function (g, i) { return roundCard(g, m, hot && i === 0, pick(g)) + nextCard(g, m); }).join('');
+      return list.map(function (g, i) { return roundCard(g, m, hot && i === 0, pick(g), pick) + nextCard(g, m); }).join('');
     }
-    var shown = m.rounds.filter(function (g) { return pick(g).length; });
+    var shown = m.rounds.filter(function (g) { return !g.join && (pick(g).length || (g.trial || []).some(function (t) { return pick(t).length; })); });
     var main = shown.filter(function (g) { return g.main; });
     var rest = shown.filter(function (g) { return !g.main; }).sort(function (a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0) || byUrgency(a, b); });
     var others = m.others.filter(function (t) {
@@ -2620,7 +2636,7 @@
         var at = g.stop ? ['중지', 'bad'] : g.done ? ['완료', 'ok'] : g.start > m.today ? ['시작 전', ''] : ['진행 중', 'blue'];
         var up = g.reels.filter(function (r) { return r.fin; }).length;
         return '<li class="mr"><div class="mr-main"><div class="mr-name"><b>' + esc(g.label) + '</b><span class="pl ' + at[1] + '">' + at[0] + '</span></div>' +
-          '<div class="cy-sub"><span class="pl per">' + slashDate(g.start) + '~' + slashDate(g.end) + '</span><span class="pl">업로드 ' + up + '/' + g.reels.length + '편</span></div>' +
+          '<div class="cy-sub"><span class="pl per">' + slashDate(g.start) + '~' + slashDate(g.end) + '</span><span class="pl">업로드 ' + up + '/' + g.reels.length + '편</span>' + (g.trial ? '<span class="pl">테스트 ' + trialCount(g) + '편 따로</span>' : '') + '</div>' +
           '<div class="cy-sub">' + (b ? '<span class="pl ' + (isDone(b) ? 'ok' : 'bad') + '">' + (isDone(b) ? '정산 완료' : '정산 전') + '</span>' + (b.amount === null || b.amount === undefined ? '' : '<span class="pl">' + won(b.amount) + '</span>') : '<span class="pl">정산 기록 없음</span>') + '</div></div>' +
           '<button type="button" class="btn small" data-mng="' + esc(g.id) + '" aria-label="' + esc(g.title) + ' 관리">관리</button></li>';
       }).join('');
@@ -4560,7 +4576,7 @@
     if (!g) return;
     if (fresh) { g.from = fresh.start; g.to = fresh.end; }
     var view = fresh ? 'ask' : el.getAttribute('data-ext');
-    ext = { g: g, fresh: !!fresh, view: view, who: {}, people: {}, paid: true, count: fresh ? fresh.count : g.first ? Math.min(10, Math.max(1, Number(g.client.monthly_count) || 4)) : g.reels.length, auto: true, at: 'shoot', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
+    ext = { g: g, fresh: !!fresh, view: view, who: {}, people: {}, paid: true, count: fresh ? fresh.count : g.first || /테스트/.test(g.round) ? Math.min(10, Math.max(1, Number(g.client.monthly_count) || 4)) : g.reels.length, auto: true, at: 'shoot', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
     if (view === 'run') {
       ext.start = g.start; ext.end = g.end; ext.title = g.title;
       ext.jobs = { reels: 'ok', settle: 'ok', folders: unfinished(g).indexOf('드라이브 폴더') >= 0 ? '' : 'ok', calendar: unfinished(g).indexOf('구글 캘린더') >= 0 ? '' : 'ok' };

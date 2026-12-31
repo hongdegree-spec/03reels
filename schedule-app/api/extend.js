@@ -57,6 +57,13 @@ async function roundRows(prefix) {
 }
 
 /* 직전 회차 이름을 이어 간다: 2회차 → 3회차, 12월분 → 1월분. 이미 쓴 이름이면 연도를 붙인다 */
+function isTest(p) { return /테스트/.test(N.selectName(p.properties[P.taskRound])); }
+/* 이 정식 회차에 함께 보일 테스트 회차의 릴스. 앞선 정식 회차가 없거나, 그 뒤에 진행한 테스트만 해당한다(2026-12-31 사용자 결정) */
+function testsBefore(client, all, start) {
+  const own = all.filter(function (p) { return startOf(p) && N.hasMarker(p, P.taskRule) && N.relationIds(p.properties[P.taskClientLink]).some(function (id) { return bare(id) === bare(client.id); }); });
+  const prev = own.filter(function (p) { return !isTest(p) && startOf(p) < start; }).map(startOf).sort().pop() || '';
+  return own.filter(function (p) { return isTest(p) && startOf(p) > prev && startOf(p) <= start; });
+}
 function nextRoundName(last, start, used, test) {
   // 테스트 회차를 여러 번 만들어도 이름이 겹치면 한 회차로 합쳐지므로 번호를 붙인다
   if (test) {
@@ -176,7 +183,9 @@ async function makeReels(client, body) {
   const last = got[0].last;
   const label = await L.clientLabel(client.title, client.id);
 
-  const taken = all.filter(function (p) { return keyOf(p).indexOf(prefix) !== 0 && startOf(p) && startOf(p) <= end && endOf(p) >= start; });
+  // 테스트 기간이 끝나기 전에도 정식 회차를 시작할 수 있다
+  const tests = body.test === true ? [] : testsBefore(client, all, start);
+  const taken = all.filter(function (p) { return keyOf(p).indexOf(prefix) !== 0 && startOf(p) && startOf(p) <= end && endOf(p) >= start && (body.test === true || tests.indexOf(p) < 0); });
   if (taken.length) throw bad('이 기간과 겹치는 회차가 노션에 이미 있어요. 새로 만들지 않았어요.', 409);
 
   const rows = {};
@@ -325,6 +334,17 @@ async function makeReels(client, body) {
     props[P.taskParent] = N.relationProp([k.s.page.id]);
     try { await N.createPage('task', props); created += 1; } catch (e) { errors.push(e.message); }
   });
+  // 테스트로 진행한 샘플도 정식 회차를 시작하면 이 대표님 이름으로 바꾼다. 회차·날짜는 테스트 때 그대로 두고, 편수에도 넣지 않는다
+  const samples = errors.length ? [] : tests.filter(S.fieldOf);
+  if (samples.length) {
+    const by = await kidsOf(samples.map(function (p) { return p.id; }));
+    const rest = samples.reduce(function (list, p) { return list.concat(by[bare(p.id)] || []); }, []).concat(samples);
+    await N.runWithConcurrency(rest, 3, async function (p) {
+      const patch = {};
+      claim(p, patch);
+      try { if (Object.keys(patch).length) await N.updatePage(p.id, patch); } catch (e) { errors.push(e.message); }
+    });
+  }
   // 테스트 회차인지 정식 회차인지는 회차를 만들 때 고른 값만 따른다(2026-12-31 사용자 결정)
   const state = body.test === true ? '테스트 진행' : !client.status || ['계약만료', '테스트 진행'].indexOf(client.status) >= 0 ? '진행 중' : client.status;
   if (!errors.length && state !== client.status) {
@@ -640,6 +660,13 @@ async function remove(client, body) {
       if (S.fieldOf(p)) samples.push({ top: p, kids: by[bare(p.id)] || [] });
     });
   }
+  // 정식 회차를 지우면 함께 보이던 테스트 샘플의 이름도 테스트 때처럼 분야 이름으로 돌린다
+  let tests = [];
+  if (tops.length && !tops.some(isTest)) {
+    tests = testsBefore(client, (await loadTops(client, start)).all, start).filter(S.tagBefore);
+    const by = await kidsOf(tests.map(function (p) { return p.id; }));
+    tests = tests.reduce(function (list, p) { return list.concat(by[bare(p.id)] || []); }, []).filter(S.tagBefore).concat(tests);
+  }
   const records = [];
   for (const k of ['settle', 'stop', 'insight']) records.push.apply(records, await roundRows(k + ':' + bare(client.id) + ':' + start));
   if (!tops.length && !kids.length && !records.length) throw bad('노션에서 이 회차를 찾지 못했어요. 새로고침해서 확인해 주세요.', 404);
@@ -653,6 +680,12 @@ async function remove(client, body) {
     if (errors.length) throw bad('일부만 지웠어요. 다시 누르면 남은 것만 이어서 지워요. (' + errors[0] + ')', 502);
   }
   function trash(p) { return N.archivePage(p.id); }
+  await each(tests, function (p) {
+    const patch = {};
+    patch[P.taskClientName] = N.selectProp(S.tagBefore(p));
+    patch[P.taskRule] = N.richText(N.plainRichText(p.properties[P.taskRule]).replace(/\n?분야태그=[^·|\n]*/g, ''));
+    return N.updatePage(p.id, patch);
+  });
   // 샘플 릴스는 지우지 않고 원래 분야로 돌려놓는다
   const count = tops.length;
   await each(samples, function (x) { return S.giveBack(x.top, x.kids); });

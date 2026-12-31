@@ -88,6 +88,13 @@
   [['f', off(-30), today], ['g', off(-38), off(-8)]].forEach(function (x) {
     for (i = 1; i <= 2; i += 1) reel(x[0], i, { round: '1회차', start: x[1], end: x[2], topic: ['첫 상담 안내', '자주 받는 질문'][i - 1], script: x[1], shoot: off(5, x[1]), upload: off(12 + i, x[1]), st: { script: OK, shoot: OK, edit: OK, upload: OK } });
   });
+  // 대표님H: 테스트 1편 뒤 정식 4편. 테스트 편은 정식 회차 카드에 배지로 함께 보인다 · 대표님I: 테스트만 진행
+  client('h', '대표님H');
+  reel('h', 1, { round: '테스트', start: off(-20), end: off(-4), topic: '첫 방문 안내', script: off(-18), shoot: off(-14), upload: off(-7), editor: '편집자1', st: { script: OK, shoot: OK, edit: OK, upload: OK } });
+  for (i = 2; i <= 5; i += 1) reel('h', i, { round: '1월분', start: off(-3), end: off(27), topic: ['예약 방법', '준비물 정리', '자주 묻는 질문', '이용 후기'][i - 2], script: off(3), shoot: off(6), upload: off(9 + i * 3) });
+  client('i', '대표님I');
+  reel('i', 1, { round: '테스트', start: off(-6), end: off(24), topic: '가게 소개', script: off(-4), shoot: off(2), upload: off(6), st: { script: OK } });
+  clients[clients.length - 1].check_status = '테스트 진행';
   // 대표님Z: 등록만 하고 회차가 없음. 대표님 카드의 첫 회차 시작하기
   client('z', '대표님Z');
   // 분야별 공통 샘플 원고. 회차에 넣기 전에는 할 일에 나오지 않는다
