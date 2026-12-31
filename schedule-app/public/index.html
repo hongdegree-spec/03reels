@@ -4621,7 +4621,7 @@
     if (view === 'run') runExt();
     if (view === 'ask' || view === 'form') loadSpare();
   }
-  /* 회차가 없는 기존 릴스를 찾아 번호순으로 먼저 채운다. 쓸지 새로 만들지는 편마다 고친다 */
+  /* 고를 수 있는 기존 릴스와 샘플을 찾아 둔다. 처음에는 모든 편이 새로 만들기이고, 편을 눌러 바꾼다(2026-12-31 사용자 결정) */
   async function loadSpare() {
     var mine = ext;
     mine.spare = null;
@@ -4632,7 +4632,8 @@
       if (ext !== mine) return;
       mine.spare = got;
       mine.use = [];
-      mine.field = got.field && sampleFields().indexOf(got.field) >= 0 ? got.field : '';
+      // 편을 눌렀을 때 먼저 열어 둘 탭: 이 대표님의 남은 릴스 → 마지막으로 쓴 분야 → 첫 분야
+      mine.field = got.reels.length ? '' : got.field && sampleFields().indexOf(got.field) >= 0 ? got.field : sampleFields()[0] || '';
       fillUse();
     } catch (err) {
       if (ext !== mine) return;
@@ -4643,13 +4644,8 @@
   }
   function fillUse() {
     if (!ext.spare) return;
-    var had = ext.use.length;
     ext.use = ext.use.slice(0, ext.count);
-    for (var i = had; i < ext.count; i += 1) {
-      // 이 대표님의 남은 릴스를 먼저, 그다음 고른 분야의 샘플을 추천한다. 주제도 없는 빈 샘플은 추천하지 않는다
-      var free = ext.spare.reels.concat(samplesOf(ext.field).filter(function (r) { return r.topic; })).filter(function (r) { return ext.use.indexOf(r.id) < 0; })[0];
-      ext.use.push(free ? free.id : '');
-    }
+    while (ext.use.length < ext.count) ext.use.push('');
   }
   /* 고를 수 있는 릴스: 이 대표님의 남은 릴스와 분야별 샘플 */
   function spareOf(id) { return ext.spare.reels.concat(ext.spare.samples || []).filter(function (r) { return r.id === id; })[0]; }
@@ -4676,10 +4672,6 @@
         (ext.bad ? '<button class="btn small" type="button" data-ext-go="spare" style="margin-top:8px">다시 찾기</button>' : '') + '</section>';
     }
     var html = '';
-    if (sampleFields().length) {
-      html = '<section class="sc-sec ex-first"><div class="sc-top"><h3>샘플 원고 분야</h3></div>' + fieldChips('data-ext-field', ext.field, [['', '안 쓰기']]) +
-        '<p class="sc-note">' + (ext.field ? '원고가 완료된 릴스부터 추천했어요. 편을 누르면 바꿀 수 있어요.' : '분야를 고르면 남은 샘플 릴스를 편마다 추천해요.') + '</p></section>';
-    }
     // 새로 만드는 릴스의 번호는 고른 샘플의 번호 다음부터다
     var next = ext.use.reduce(function (n, id) { var x = id && spareOf(id); return x && x.field ? Math.max(n, x.no + 1) : n; }, ext.spare.next);
     html += '<section class="sc-sec ex-first"><div class="sc-top"><h3>릴스와 업로드일</h3></div><ul class="ex-slots">' + ext.uploads.map(function (d, i) {
@@ -4883,22 +4875,14 @@
     if (slot) {
       var now = ext.use[Number(slot)];
       var x = now && spareOf(now);
-      ext.pick = { at: Number(slot), id: now || '', field: x ? x.field || '' : ext.field || (ext.spare.reels.length ? '' : sampleFields()[0] || ''), top: $('ext-form').querySelector('.sc-body').scrollTop };
+      ext.pick = { at: Number(slot), id: now || '', field: x ? x.field || '' : ext.field, top: $('ext-form').querySelector('.sc-body').scrollTop };
       ext.view = 'pick';
       renderExt();
       $('ext-form').querySelector('.sc-body').scrollTop = 0;
       $('ext-title').focus();
       return;
     }
-    if (el.hasAttribute('data-ext-tab')) { ext.pick.field = el.getAttribute('data-ext-tab'); renderExt(); focusBy('data-ext-tab', ext.pick.field, $('ext-form')); return; }
-    if (el.hasAttribute('data-ext-field')) {
-      ext.field = el.getAttribute('data-ext-field');
-      ext.use = [];
-      fillUse();
-      renderExt();
-      focusBy('data-ext-field', ext.field, $('ext-form'));
-      return;
-    }
+    if (el.hasAttribute('data-ext-tab')) { ext.field = ext.pick.field = el.getAttribute('data-ext-tab'); renderExt(); focusBy('data-ext-tab', ext.pick.field, $('ext-form')); return; }
     var at = el.getAttribute('data-ext-at');
     if (at) { ext.at = at; ext.month = ''; renderExt(); $('ext-cal').scrollIntoView({ block: 'nearest' }); focusBy('data-ext-at', at, $('ext-form')); return; }
     var move = el.getAttribute('data-cal-move');
