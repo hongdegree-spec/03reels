@@ -53,6 +53,7 @@ const P = {
   taskEditor: '편집자', // rich_text
   taskPeople: '담당자', // people (노션에 초대된 멤버·게스트)
   taskResult: '결과 링크', // url (폴더 주소일 때만 쓴다)
+  taskSample: '샘플 분야', // select (여러 대표님이 골라 쓰는 공통 샘플 원고의 분야. api/_samples.js)
   taskField: '분야', // multi_select (연장 등록 때 직전 회차 값을 이어 쓴다)
 };
 
@@ -497,7 +498,8 @@ function todayKst() { return new Date(Date.now() + 9 * 3600000).toISOString().sl
 function parseClientSummary(text) {
   const s = String(text || '');
   const cadenceM = /(주 1회|주 2회|격주)/.exec(s);
-  return { cadenceLabel: cadenceM ? cadenceM[1] : '' };
+  const fieldM = /샘플=([^·\n]+)/.exec(s);
+  return { cadenceLabel: cadenceM ? cadenceM[1] : '', field: fieldM ? fieldM[1].trim() : '' };
 }
 
 function inferStageFromTitle(title) {
@@ -776,6 +778,7 @@ function mapClientPage(p) {
     check_status: selectName(props[P.clientCheckStatus]),
     summary: summaryText,
     cadence_label: parsed.cadenceLabel,
+    sample_field: parsed.field,
     folder_url: folderUrl(props[P.clientFolder]),
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
@@ -831,6 +834,7 @@ function mapTaskPage(p, nameById) {
     round_start: dateStart(props[P.taskRoundStart]),
     round_end: dateStart(props[P.taskRoundEnd]),
     topic: plainRichText(props[P.taskTopic]),
+    sample_field: selectName(props[P.taskSample]),
     editor: plainRichText(props[P.taskEditor]),
     folder_url: folderUrl(props[P.taskResult]),
     calendar_linked: /캘린더=등록/.test(ruleText),
@@ -971,6 +975,7 @@ async function runWithConcurrency(items, limit, worker) {
 
 module.exports = {
   MARKER: MARKER,
+  SHOW_MARK: SHOW_MARK,
   P: P,
   STEPS: STEPS,
   STEP_BY_KEY: STEP_BY_KEY,

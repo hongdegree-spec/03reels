@@ -4,7 +4,8 @@
   "functions": {
     "api/state.js": { "maxDuration": 15 },
     "api/tasks.js": { "maxDuration": 30 },
-    "api/clients.js": { "maxDuration": 30 },
+    "api/clients.js": { "maxDuration": 60 },
+    "api/fields.js": { "maxDuration": 60 },
     "api/drive.js": { "maxDuration": 30 },
     "api/check.js": { "maxDuration": 60 },
     "api/extend.js": { "maxDuration": 60 },

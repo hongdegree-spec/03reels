@@ -251,6 +251,7 @@ schedule-app/
 │   ├── tasks.js      POST 할 일 추가 · PATCH 상태·날짜·담당자
 │   ├── clients.js    POST 클라이언트 등록 · DELETE 아카이브
 │   ├── connect.js    노션 릴스 가져오기
+│   ├── fields.js     샘플 원고 분야 관리 (공용 규칙은 _samples.js)
 │   ├── drive.js      GET 드라이브 파일 찾기(읽기만)
 │   ├── extend.js     다음 달 등록 · 캘린더 맞추기 · 정산 등 기록
 │   ├── check.js      GET 연결 상태 · POST 자동 확인

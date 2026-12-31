@@ -26,7 +26,7 @@
 
 ## 5. 폴더 구조와 실행
 - `public/index.html` — 프론트 한 파일(정적).
-- `api/state.js` · `tasks.js` · `clients.js` · `connect.js` · `drive.js` · `extend.js` · `check.js` — Vercel Serverless Functions. 공용 헬퍼는 `_notion.js` · `_drive.js` · `_calendar.js` · `_sync.js`.
+- `api/state.js` · `tasks.js` · `clients.js` · `connect.js` · `fields.js` · `drive.js` · `extend.js` · `check.js` — Vercel Serverless Functions. 공용 헬퍼는 `_notion.js` · `_samples.js` · `_drive.js` · `_calendar.js` · `_sync.js`.
 - `public/demo.js` — 가상 데이터 미리보기. `google/auto-check.gs` — 10분마다 자동 확인을 부르는 구글 스크립트.
 - `vercel.json` — `outputDirectory: public`, 함수 maxDuration 설정.
 - 외부 npm 의존성 0개. 로컬 확인은 `npx vercel dev` (Vercel CLI), 환경변수는 `.env.local`(커밋 금지).

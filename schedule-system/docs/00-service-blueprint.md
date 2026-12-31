@@ -211,6 +211,7 @@
 | 상태·날짜·담당자 저장 | `api/tasks.js` | 구현 |
 | 클라이언트 등록·삭제 | `api/clients.js` | 구현 |
 | 노션 릴스 가져오기 | `api/connect.js` | 구현 |
+| 분야별 샘플 원고 | `api/fields.js` · `api/_samples.js` · `api/extend.js` | 구현 |
 | 다음 회차 시작, 회차 기간 변경, 정산, 회차 중지·삭제 | `api/extend.js` | 구현 |
 | 구글 자동 연동 | `api/drive.js`, `api/_drive.js`, `api/check.js`, `api/_sync.js`, `api/_calendar.js`, `google/auto-check.gs` | 구현, 실서버 연결 확인(읽기). 실제 쓰기는 시험 전 |
 | 연결 상태 확인 | `GET /api/check` | 구현 |

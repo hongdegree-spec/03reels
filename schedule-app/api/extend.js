@@ -23,6 +23,7 @@ const N = require('./_notion');
 const D = require('./_drive');
 const C = require('./_calendar');
 const Y = require('./_sync');
+const S = require('./_samples');
 const F = require('./_folder');
 
 const P = N.P;
@@ -45,7 +46,7 @@ async function loadClient(id) {
   if (!/^[0-9a-f]{32}$/.test(bare(id))) throw bad('대표님 정보를 찾지 못했어요.');
   const page = await N.getPage(id);
   if (!page || page.archived || page.in_trash || !N.hasMarker(page, P.clientSummary)) throw bad('이 앱에서 관리하는 대표님이 아니에요.', 403);
-  return { id: page.id, name: D.bareName(N.pageTitle(page)), folderUrl: N.folderUrl(page.properties[P.clientFolder]), price: N.priceOf(page) };
+  return { id: page.id, name: D.bareName(N.pageTitle(page)), folderUrl: N.folderUrl(page.properties[P.clientFolder]), price: N.priceOf(page), field: N.mapClientPage(page).sample_field };
 }
 function prefixOf(client, start) { return 'round:' + bare(client.id) + ':' + start + ':'; }
 async function roundRows(prefix) {
@@ -54,7 +55,13 @@ async function roundRows(prefix) {
 }
 
 /* 직전 회차 이름을 이어 간다: 2회차 → 3회차, 12월분 → 1월분. 이미 쓴 이름이면 연도를 붙인다 */
-function nextRoundName(last, start, used) {
+function nextRoundName(last, start, used, test) {
+  // 테스트 회차를 여러 번 만들어도 이름이 겹치면 한 회차로 합쳐지므로 번호를 붙인다
+  if (test) {
+    let n = 1;
+    while (used[n > 1 ? '테스트 ' + n : '테스트']) n += 1;
+    return n > 1 ? '테스트 ' + n : '테스트';
+  }
   const old = last ? N.selectName(last.properties[P.taskRound]) : '';
   const m = /^(.*?)(\d+)회차$/.exec(old);
   const month = Number(start.slice(5, 7)) + '월분';
@@ -73,7 +80,8 @@ async function loadTops(client, start) {
   const last = all.filter(function (p) { return keyOf(p).indexOf(prefix) !== 0 && startOf(p) < start; }).sort(function (a, b) {
     return startOf(a) < startOf(b) ? 1 : (startOf(a) > startOf(b) ? -1 : reelNo(b) - reelNo(a));
   })[0];
-  const label = last ? N.selectName(last.properties[P.taskClientName]) : '';
+  // 샘플 릴스의 `클라이언트` 칸에는 분야 이름이 적혀 있다. 그 이름으로 찾으면 다른 대표님의 샘플까지 섞이므로 보지 않는다
+  const label = last && !S.fieldOf(last) ? N.selectName(last.properties[P.taskClientName]) : '';
   if (label) {
     const have = {};
     all.forEach(function (p) { have[bare(p.id)] = true; });
@@ -108,6 +116,8 @@ async function kidsOf(ids) {
   }
   return out;
 }
+/* 샘플 추천 순서: 원고 완료 → 원고 쓰는 중 → 주제만 있음 → 주제도 없음 */
+function rankOf(x) { return x.script === '완료' ? 0 : x.script !== '대기' ? 1 : x.topic ? 2 : 3; }
 /* 새 회차에 넣을 수 있는 기존 릴스와, 회차는 없지만 쓸 수 없는 릴스(까닭과 함께). 읽기만 한다 */
 async function spare(client, body) {
   const got = await loadTops(client, day(body.start, '시작일'));
@@ -115,7 +125,20 @@ async function spare(client, body) {
     .filter(function (x) { return !x.why || !(startOf(x.page) || endOf(x.page) || N.selectName(x.page.properties[P.taskRound])); })
     .filter(function (x) { return N.selectName(x.page.properties[P.taskStatus]) !== '완료'; })
     .sort(function (a, b) { return reelNo(a.page) - reelNo(b.page); });
-  const kids = await kidsOf(free.filter(function (x) { return !x.why; }).map(function (x) { return x.page.id; }));
+  // 분야별 남은 샘플. 숨긴 분야와 다른 대표님이 쓰는 샘플은 뺀다
+  const more = await Promise.all([S.tops(), S.hiddenRows()]);
+  const off = more[1].map(function (p) { return S.keyOf(p).slice(S.HIDE.length); });
+  const pool = more[0].filter(function (p) { return !S.whyNot(p) && off.indexOf(S.fieldOf(p)) < 0; });
+  const kids = await kidsOf(free.filter(function (x) { return !x.why; }).map(function (x) { return x.page.id; }).concat(pool.map(function (p) { return p.id; })));
+  const samples = pool.map(function (p) {
+    const x = info({ page: p, why: '' });
+    const s = (kids[bare(p.id)] || []).map(function (k) { return N.mapTaskPage(k); }).filter(function (t) { return t.step === 'script'; })[0];
+    x.field = S.fieldOf(p);
+    x.script = s ? s.status : '대기';
+    return x;
+  }).sort(function (a, b) { return rankOf(a) - rankOf(b) || a.no - b.no; });
+  // 먼저 고를 분야: 이 대표님이 마지막으로 쓴 분야 → 등록할 때 고른 분야
+  const lastSample = got.all.filter(S.fieldOf).sort(function (a, b) { return startOf(a) < startOf(b) ? 1 : -1; })[0];
   function info(x) {
     const done = (kids[bare(x.page.id)] || []).map(function (k) { return N.mapTaskPage(k); }).filter(function (t) { return t.status !== '대기'; });
     return { id: x.page.id, no: reelNo(x.page), topic: N.plainRichText(x.page.properties[P.taskTopic]), why: x.why, steps: done.map(function (t) { return t.stage + ' ' + t.status; }) };
@@ -124,6 +147,8 @@ async function spare(client, body) {
     next: Math.max.apply(null, [0].concat(got.all.map(reelNo))) + 1,
     reels: free.filter(function (x) { return !x.why; }).map(info),
     locked: free.filter(function (x) { return x.why; }).map(info),
+    samples: samples,
+    field: (lastSample && S.fieldOf(lastSample)) || client.field || '',
   };
 }
 
@@ -158,14 +183,22 @@ async function makeReels(client, body) {
   const made = Object.keys(rows).filter(function (k) { return /:parent$/.test(k); }).map(function (k) { return rows[k]; });
   const used = {};
   all.forEach(function (p) { if (keyOf(p).indexOf(prefix) !== 0) used[N.selectName(p.properties[P.taskRound])] = true; });
-  const round = (made[0] && N.selectName(made[0].properties[P.taskRound])) || nextRoundName(last, start, used);
+  const round = (made[0] && N.selectName(made[0].properties[P.taskRound])) || nextRoundName(last, start, used, body.test === true);
   const field = last && last.properties[P.taskField] && last.properties[P.taskField].multi_select;
   // 고른 기존 릴스: 창을 연 뒤에 노션에서 바뀌었을 수 있어 저장 직전에 다시 확인한다
+  const outside = {};
+  for (const id of use) {
+    if (id && !all.some(function (x) { return bare(x.id) === id; })) {
+      if (!/^[0-9a-f]{32}$/.test(id)) throw bad('고른 릴스를 찾지 못했어요. 창을 닫고 다시 골라 주세요.', 409);
+      const p = await N.getPage(id);
+      if (p && !p.archived && !p.in_trash && p.properties && p.properties[P.taskSample]) outside[id] = p;
+    }
+  }
   const picked = use.map(function (id, i) {
     if (!id) return null;
-    const p = all.filter(function (x) { return bare(x.id) === id; })[0];
+    const p = all.filter(function (x) { return bare(x.id) === id; })[0] || outside[id];
     const mine = p && keyOf(p) === prefix + p2(i + 1) + ':parent';
-    const why = p ? (mine ? '' : whyNot(p, client, all)) : '노션에서 찾지 못했어요';
+    const why = p ? (mine ? '' : outside[id] ? S.whyNot(p) : whyNot(p, client, all)) : '노션에서 찾지 못했어요';
     if (why) throw bad((p ? '릴스' + p2(reelNo(p)) + ': ' : '고른 릴스를 ') + why + '. 창을 닫고 다시 골라 주세요.', 409);
     const other = rows[p2(i + 1) + ':parent'];
     if (other && bare(other.id) !== id) throw bad('이 회차에 이미 다른 릴스를 넣었어요. 새로고침해서 확인해 주세요.', 409);
@@ -180,12 +213,23 @@ async function makeReels(client, body) {
   // 새로 만드는 릴스끼리만 번호를 잇는다
   const fresh = use.map(function (id, i) { return i; }).filter(function (i) { return !use[i]; });
   function orderOf(p) { return numberOf(p, P.taskRoundOrder); }
-  const firstNo = firstOf(reelNo, all, function (i) { return fresh.indexOf(i); }, made.filter(function (p) { return fresh.indexOf(slotOf(p)) >= 0; })[0]);
+  // 샘플 번호가 이 대표님의 다른 릴스와 겹치지 않으면 그대로 쓰고, 겹치면 새 릴스 다음 번호로 바꾼다
+  const nos = {};
+  all.forEach(function (p) { nos[reelNo(p)] = true; });
+  const own = {};
+  use.forEach(function (id) {
+    const n = outside[id] ? reelNo(outside[id]) : 0;
+    if (n && !nos[n]) { nos[n] = true; own[id] = n; }
+  });
+  const kept = Object.keys(own).map(function (id) { return outside[id]; });
+  const firstNo = firstOf(reelNo, all.concat(kept), function (i) { return fresh.indexOf(i); }, made.filter(function (p) { return fresh.indexOf(slotOf(p)) >= 0; })[0]);
+  let topNo = Math.max.apply(null, [firstNo + fresh.length - 1].concat(Object.keys(nos).map(Number)));
+  use.forEach(function (id) { if (outside[id] && !own[id]) own[id] = topNo += 1; });
   const firstOrder = firstOf(orderOf, all.filter(function (p) { return !last || startOf(p) === startOf(last); }), function (i) { return i; }, made[0]);
   // 계약 순번을 릴스 번호와 같게 써 온 대표님은 그대로 따른다
   const sameOrder = !!last && orderOf(last) === reelNo(last);
   const slots = uploads.map(function (d, i) {
-    const no = use[i] ? reelNo(picked[i]) : firstNo + fresh.indexOf(i);
+    const no = use[i] ? own[use[i]] || reelNo(picked[i]) : firstNo + fresh.indexOf(i);
     return { slot: p2(i + 1), upload: d, page: picked[i] || rows[p2(i + 1) + ':parent'] || null, old: !!use[i], no: no, order: sameOrder ? no : firstOrder + i };
   });
   const errors = [];
@@ -240,6 +284,7 @@ async function makeReels(client, body) {
           if (h.ids.length) patch[P.taskPeople] = N.peopleProp(h.ids);
           else patch[P.taskRule] = N.richText(N.withAssignee(N.plainRichText(k.properties[P.taskRule]), h.name));
         }
+        if (S.fieldOf(s.page)) patch[P.taskClientLink] = N.relationProp([client.id]);
         await join(k, s.slot + ':' + t.step, patch);
       }
       // 상위 릴스는 마지막에 묶는다. 중간에 멈추면 아직 고를 수 있는 릴스로 남는다
@@ -251,6 +296,7 @@ async function makeReels(client, body) {
       top[P.taskRoundEnd] = N.dateProp(end);
       top[P.taskGoal] = N.numberProp(slots.length);
       if (!N.relationIds(s.page.properties[P.taskClientLink]).length) top[P.taskClientLink] = N.relationProp([client.id]);
+      if (reelNo(s.page) !== s.no) top[P.taskTitle] = N.titleProp('릴스' + p2(s.no) + '_마감');
       await join(s.page, s.slot + ':parent', top);
     } catch (e) { errors.push(e.message); }
   });
@@ -562,6 +608,7 @@ async function remove(client, body) {
   const errors = [];
   let tops = [];
   let kids = [];
+  let samples = [];
   if (body.app) {
     kids = await appKids(client, body.app);
   } else {
@@ -569,7 +616,10 @@ async function remove(client, body) {
       return startOf(p) === start && N.hasMarker(p, P.taskRule) && N.relationIds(p.properties[P.taskClientLink]).some(function (id) { return bare(id) === bare(client.id); });
     });
     const by = await kidsOf(tops.map(function (p) { return p.id; }));
-    tops.forEach(function (p) { kids = kids.concat(by[bare(p.id)] || []); });
+    tops.forEach(function (p) {
+      kids = kids.concat(by[bare(p.id)] || []);
+      if (S.fieldOf(p)) samples.push({ top: p, kids: by[bare(p.id)] || [] });
+    });
   }
   const records = [];
   for (const k of ['settle', 'stop', 'insight']) records.push.apply(records, await roundRows(k + ':' + bare(client.id) + ':' + start));
@@ -584,6 +634,13 @@ async function remove(client, body) {
     if (errors.length) throw bad('일부만 지웠어요. 다시 누르면 남은 것만 이어서 지워요. (' + errors[0] + ')', 502);
   }
   function trash(p) { return N.archivePage(p.id); }
+  // 샘플 릴스는 지우지 않고 원래 분야로 돌려놓는다
+  const count = tops.length;
+  await each(samples, function (x) { return S.giveBack(x.top, x.kids); });
+  samples.forEach(function (x) {
+    tops = tops.filter(function (p) { return p !== x.top; });
+    kids = kids.filter(function (p) { return x.kids.indexOf(p) < 0; });
+  });
   // 상위 릴스는 단계 다음에 처리한다. 중간에 멈춰도 다시 불러 이어서 할 수 있다
   if (body.keep === true && !body.app) {
     await each(kids, function (p) {
@@ -611,7 +668,7 @@ async function remove(client, body) {
     await each(tops, trash);
   }
   await each(records, trash);
-  return { reels: tops.length };
+  return { reels: count, returned: samples.length };
 }
 
 async function notShoot(client, body) {
