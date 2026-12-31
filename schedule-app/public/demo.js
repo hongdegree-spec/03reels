@@ -219,6 +219,9 @@
     mine.forEach(function (t) { t.calendar_linked = true; });
     return { ok: true, created: mine.length + 2, linked: 0, moved: 0 };
   }
+  // 계약이 끝난 대표님: 대표님 탭 아래 '계약만료' 묶음에만 보인다
+  client('z', '대표님G (1차 계약 · 마감)');
+  clients[clients.length - 1].check_status = '계약만료';
   // 계약 시작일부터 한 달. 실제 계산(api/_notion.js planMonth)을 흉내만 낸다
   function monthOf(b, n) {
     var st = b.contract_start || today;

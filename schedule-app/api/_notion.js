@@ -956,6 +956,11 @@ function isLiveClient(page) {
   return live.indexOf('*') !== -1 || live.indexOf(pageTitle(page).trim()) !== -1 ||
     plainRichText(page.properties && page.properties[P.clientSummary]).indexOf(SHOW_MARK) !== -1;
 }
+/** 계약만료 대표님. 노출 목록에 없어도 대표님 탭 아래 묶음에 보인다(2026-12-31 사용자 결정). 할 일 탭에서는 화면이 숨긴다 */
+function isEndedClient(page) {
+  return selectName(page.properties && page.properties[P.clientCheckStatus]).replace(/\s/g, '') === '계약만료';
+}
+function isShownClient(page) { return isLiveClient(page) || isEndedClient(page); }
 /** 숨긴 대표님의 할 일을 뺀다. 하위 단계 행은 대표님 연결이 비어 있을 수 있어 상위 릴스를 따른다 */
 function onlyLiveTasks(tasks, shown, hidden) {
   function norm(id) { return String(id || '').replace(/-/g, '').toLowerCase(); }
@@ -983,14 +988,14 @@ async function buildState() {
     listPeople().catch(function () { return []; }),
     listEditors().catch(function () { return []; }),
   ]);
-  const clientPages = both[0].filter(isLiveClient);
+  const clientPages = both[0].filter(isShownClient);
   const taskPages = both[1];
   const clients = clientPages.map(mapClientPage).sort(function (a, b) {
     return String(a.name).localeCompare(String(b.name), 'ko');
   });
   const nameById = {};
   clients.forEach(function (c) { nameById[c.id] = c.name; });
-  const tasks = onlyLiveTasks(taskPages.map(function (p) { return mapTaskPage(p, nameById); }), clients, both[0].filter(function (p) { return !isLiveClient(p); }));
+  const tasks = onlyLiveTasks(taskPages.map(function (p) { return mapTaskPage(p, nameById); }), clients, both[0].filter(function (p) { return !isShownClient(p); }));
   tasks.sort(function (a, b) {
     const da = a.due || '9999-12-31';
     const db = b.due || '9999-12-31';

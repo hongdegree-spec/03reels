@@ -58,9 +58,10 @@ function normalizeClientInput(body) {
 /* 기존 노션 행 불러오기 (연동=기존행)                                      */
 /* ------------------------------------------------------------------ */
 
-/** 이 앱에 이미 보이는 대표님인지: 마커가 있고 화면에 나오는 행 */
+/** 이 앱에 이미 등록된 대표님인지: [웹앱등록] 표시가 있으면 계약만료·화면 숨김과 상관없이 등록된 것으로 본다
+ *  (2026-12-31 사용자 결정: 불러오기 목록에는 마감 여부와 상관없이 앱에 없는 대표님만 보인다) */
 function isInApp(page) {
-  return N.hasMarker(page, N.P.clientSummary) && N.isLiveClient(page);
+  return N.hasMarker(page, N.P.clientSummary);
 }
 
 /** 이 클라이언트 DB의 행인지 (다른 DB 페이지 id를 넣어도 건드리지 않게) */
@@ -159,7 +160,7 @@ async function linkTarget(id) {
   if (!page || page.archived === true || page.in_trash === true || !isClientDbPage(page)) {
     return { status: 404, error: '고른 대표님을 노션 클라이언트 DB에서 찾지 못했어요. 목록을 새로 불러와 주세요.' };
   }
-  if (isInApp(page)) return { status: 409, error: '‘' + N.pageTitle(page) + '’ 대표님은 이미 이 앱에 있어요. 대표님 탭에서 다음 회차를 시작해 주세요.' };
+  if (isInApp(page)) return { status: 409, error: '‘' + N.pageTitle(page) + '’ 대표님은 이미 이 앱에 등록돼 있어요. 대표님 탭(계약만료는 아래 묶음)에서 확인해 주세요.' };
   if (!N.pageTitle(page).trim()) return { status: 400, error: '노션 행에 대표님명이 비어 있어요. 노션에서 이름을 먼저 적어 주세요.' };
   return { page: page };
 }

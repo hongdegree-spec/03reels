@@ -2610,7 +2610,12 @@
     var m = buildRounds(true);
     var last = lastRounds({ rounds: m.rounds, stopped: [] }, true);
     var wait = [];
-    var cards = state.clients.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); }).map(function (cl) {
+    // 계약만료 대표님은 아래에 따로 묶는다(2026-12-31 사용자 결정)
+    function endedOf(c) { return String(c.check_status || '').replace(/\s/g, '') === '계약만료'; }
+    var byName = function (a, b) { return String(a.name).localeCompare(String(b.name), 'ko'); };
+    var activeList = state.clients.filter(function (c) { return !endedOf(c); }).sort(byName);
+    var endedList = state.clients.filter(endedOf).sort(byName);
+    function cardOf(cl) {
       var own = m.rounds.filter(function (g) { return g.client && g.client.id === cl.id; });
       var list = own.filter(function (g) { return g.start && (g.kind === 'round' || g.kind === 'app'); }).sort(function (a, b) { return a.start < b.start ? 1 : -1; });
       var loose = own.filter(function (g) { return list.indexOf(g) < 0; }).reduce(function (n, g) { return n + g.reels.length; }, 0);
@@ -2628,6 +2633,7 @@
       var has = cl.price !== null && cl.price !== undefined;
       return '<article class="client-card" data-client-id="' + esc(cl.id) + '">' +
         '<div class="client-head"><button type="button" class="client-name" data-client-card="' + esc(cl.name) + '" aria-label="' + esc(clientShort(cl.name)) + ' 할 일 보기">' + esc(clientShort(cl.name)) + '</button>' +
+          (endedOf(cl) ? '<span class="pl">' + esc((/\(([^()]*)\)\s*$/.exec(cl.name) || [])[1] || '계약만료') + '</span>' : '') +
           '<div class="client-meta">' + (cl.monthly_count ? '<span>월 ' + cl.monthly_count + '편</span>' : '') + '<button type="button" class="link-btn" data-price="' + esc(cl.id) + '">' + (has ? '회차당 ' + won(cl.price) : '회차당 정산 금액 등록') + '</button></div></div>' +
         (rows ? '<ul class="mrs">' + rows + '</ul>' : '<p class="pn-none">등록된 회차가 없어요.</p>') +
         (loose ? '<p class="mr-loose">회차가 정해지지 않은 릴스 ' + loose + '편</p>' : '') +
@@ -2636,7 +2642,9 @@
         '<div class="reel-links">' + (cl.notion_url ? notionLink(cl.notion_url, '노션').replace(' ↗', '') : '') + (cl.folder_url ? notionLink(cl.folder_url, '드라이브').replace(' ↗', '') : '') +
           '<button type="button" class="tl-open" data-archive="' + esc(cl.id) + '" data-name="' + esc(cl.name) + '">대표님 삭제</button></div>' +
       '</article>';
-    }).join('');
+    }
+    var cards = activeList.map(cardOf).join('') +
+      (endedList.length ? '<section class="pn" aria-label="계약만료 대표님"><div class="pn-head"><h2>계약만료</h2><span class="pl">' + endedList.length + '명</span></div><p class="pn-none">계약이 끝난 대표님이에요. 할 일 탭에는 나오지 않아요.</p></section>' + endedList.map(cardOf).join('') : '');
     var known = wait.filter(function (b) { return b.amount !== null && b.amount !== undefined; });
     box.innerHTML = '<section class="pn ug"><div class="pn-head"><h2>받을 정산</h2><span class="pl' + (wait.length ? ' bad' : '') + '">' + wait.length + '건</span></div>' +
       (wait.length ? '<p class="mr-sum">' + (known.length ? won(known.reduce(function (n, b) { return n + b.amount; }, 0)) : '금액 미등록') + (known.length && known.length < wait.length ? '<small>금액 미등록 ' + (wait.length - known.length) + '건 제외</small>' : '') + '</p><ul class="mrs">' + wait.sort(function (a, b) { return a.g.start < b.g.start ? -1 : a.g.start > b.g.start ? 1 : 0; }).map(function (b) {
