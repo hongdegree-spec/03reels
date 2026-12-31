@@ -230,6 +230,8 @@
     var gap = Math.max(1, Math.floor(((Date.parse(end) - Date.parse(shoot)) / 86400000 - 3) / b.monthly_count));
     return { round: '1회차', start: st, end: end, script: off(3, st), shoot: shoot, upload: off(3 + n * gap, shoot) };
   }
+  // 등록 1단계: 대표님 행에 편수와 계약 기간만 적는다
+  function firstStep(c, b) { c.monthly_count = b.monthly_count; c.contract_start = b.contract_start; c.period = b.contract_start + ' ~ ' + b.contract_end; }
   function answer(path, method, b, query) {
     if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, people: [{ id: 'demo-guest-1', name: '게스트1 (예시)' }, { id: 'demo-guest-2', name: '게스트2 (예시)' }], editors: ['편집자1', '편집자2', '편집자3'], fetched_at: new Date().toISOString() };
     if (!google && path === '/api/drive') return { ok: true, configured: false, reels: [] };
@@ -282,6 +284,7 @@
       var lc = clients[clients.length - 1];
       lc.linked = true;
       lc.monthly_count = b.monthly_count;
+      if (b.client_only) { firstStep(lc, b); return { ok: true, client_page_id: w.id, created_client: false, linked_client: true, created_tasks: 0 }; }
       if (b.field) { lc.sample_field = b.field; return { ok: true, client_page_id: w.id, created_client: false, linked_client: true, created_tasks: 0 }; }
       for (var ln = 0; ln < b.monthly_count; ln += 1) {
         reel(w.id, ln + 1, monthOf(b, ln));
@@ -295,6 +298,7 @@
       if (!b.force && clients.some(function (c) { return c.name === b.name; })) return { ok: false, exists: true, error: '노션에 ‘' + b.name + '’ 대표님이 이미 있어요. 새로 만들면 겹쳐요. 그래도 만들려면 한 번 더 눌러 주세요.' };
       var id = 'n' + clients.length;
       client(id, b.name);
+      if (b.client_only) { firstStep(clients[clients.length - 1], b); return { ok: true, client_page_id: id, created_client: true, created_tasks: 0 }; }
       for (var n = 0; n < b.monthly_count; n += 1) {
         reel(id, n + 1, monthOf(b, n));
       }

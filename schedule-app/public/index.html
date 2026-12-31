@@ -453,15 +453,6 @@
   .field-label small { font-weight: 500; color: var(--muted); font-size: 10.5px; }
   .field .field-input { height: 42px; font-size: 13.5px; }
 
-  .preview {
-    background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px;
-    padding: 11px 12px; display: flex; flex-direction: column; gap: 5px; font-size: 12px;
-  }
-  .pv-row { display: flex; gap: 8px; flex-wrap: wrap; }
-  .pv-k { color: var(--muted); font-weight: 600; min-width: 74px; }
-  .pv-v { color: var(--text); font-weight: 600; flex: 1; }
-  .pv-note { color: var(--text-2); font-size: 11.5px; }
-  .pv-muted { color: var(--muted); }
   .form-error {
     background: var(--red-bg); color: #991B1B; border: 1px solid #F6CACA; border-radius: 10px;
     padding: 9px 11px; font-size: 12px; font-weight: 600; line-height: 1.45;
@@ -966,7 +957,7 @@
   .sc-warn { font-size: 13px; }
   .field-input, .field-input:focus { height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--surface-2); box-shadow: none; font-size: 16px; font-weight: 500; }
   .field .field-input, .sc-row .field-input, .sc-each .field-input, .who-row .field-input, .ex-slots .field-input { height: 48px; font-size: 16px; }
-  .field-input:focus, .dfield[aria-pressed="true"], .quick-add .field-input:focus:not(.qa-title) { background: #fff; box-shadow: inset 0 0 0 2px var(--accent); }
+  .field-input:focus, .dfield[aria-pressed="true"], .quick-add .field-input:focus:not(.qa-title) { background: #fff; box-shadow: inset 0 0 0 1px var(--accent); }
   .field-label, .sc-row label, .ex-slots label { font-size: 13px; font-weight: 500; color: var(--muted); }
   .who-row { font-size: 14px; }
   .cal { padding: 14px 10px 12px; border: 0; border-radius: 18px; background: #f9fafb; }
@@ -1119,7 +1110,7 @@
     <div class="sheet-head">
       <div>
         <h2 class="sheet-title">새 클라이언트 등록</h2>
-        <p class="sheet-sub" id="c-sub">등록하면 실제 노션 클라이언트 DB에 1행, 업무DB에 원고·촬영·편집·업로드 할 일이 자동으로 만들어져요.</p>
+        <p class="sheet-sub" id="c-sub">등록하면 바로 회차 등록으로 넘어가요. 원고·촬영·업로드 날짜는 거기서 정해요.</p>
       </div>
       <button class="icon-btn" id="btn-close-modal" type="button" aria-label="닫기">✕</button>
     </div>
@@ -1156,25 +1147,14 @@
         <input id="c-end" type="hidden" value=""><button class="field-input dfield" type="button" data-day-for="c-end" data-name="계약 종료일" hidden></button><span class="field-input dfield fixed" id="c-end-auto"></span>
       </label>
       <label class="mg-auto" id="c-auto-box"><input type="checkbox" id="c-auto" checked>종료일을 한 달 뒤로 자동 설정</label>
-      <label class="field span-2">
-        <span class="field-label">촬영일 <small>선택 · 비우면 계약 시작일 +9일(마지노선)로 잡아요. 고른 날을 다시 누르면 비워져요</small></span>
-        <input id="c-shoot" type="hidden"><button class="field-input dfield" type="button" data-day-for="c-shoot" data-name="촬영일"></button>
-      </label>
     </div>
 
-    <label class="field" id="c-field-box" hidden>
-      <span class="field-label">샘플 원고 분야 <small>테스트 대표님만 골라요</small></span>
-      <select class="field-input" id="c-field"></select>
-    </label>
-    <p class="sc-note" id="c-field-note" hidden>대표님만 먼저 등록하고, 이어서 샘플 릴스를 골라 첫 회차를 시작해요.</p>
-
     <div class="cal" id="c-cal"></div>
-    <div class="preview" id="modal-preview"></div>
     <div class="form-error" id="modal-error" hidden></div>
 
     <div class="sheet-actions">
       <button class="btn" id="btn-cancel-modal" type="button">취소</button>
-      <button class="btn primary wide" id="btn-submit-client" type="submit">등록하고 일정 만들기</button>
+      <button class="btn primary wide" id="btn-submit-client" type="submit">등록하고 회차 등록하기</button>
     </div>
   </form>
 </div>
@@ -1353,16 +1333,6 @@
     var dt = parseYmd(ymd);
     if (!dt) return '—';
     return (dt.getUTCMonth() + 1) + '/' + dt.getUTCDate() + ' (' + WEEKDAY[dt.getUTCDay()] + ')';
-  }
-  function mdDate(ymd) {
-    var dt = parseYmd(ymd);
-    if (!dt) return '—';
-    return (dt.getUTCMonth() + 1) + '/' + dt.getUTCDate();
-  }
-  function fullDate(ymd) {
-    var dt = parseYmd(ymd);
-    if (!dt) return '—';
-    return toYmd(dt) + ' (' + WEEKDAY[dt.getUTCDay()] + ')';
   }
   function relDue(due, status) {
     if (!due || status === '완료') return '';
@@ -3583,20 +3553,18 @@
   function dayFieldText(d) { return d ? dayText(d) : '날짜 고르기'; }
 
   /* 클라이언트 등록·단건 추가의 날짜 칸. 값은 숨은 input에 둔다 */
-  var pickers = { 'c-cal': { target: 'c-start', month: '' }, 'qa-cal': { target: 'qa-due', month: '' } };
+  /* 등록 창의 target: 비어 있으면 아직 고른 칸이 없는 상태이고, 달력을 누르면 시작일로 들어간다 */
+  var pickers = { 'c-cal': { target: '', month: '' }, 'qa-cal': { target: 'qa-due', month: '' } };
   function drawPicker(id) {
     var p = pickers[id];
-    var value = $(p.target).value;
-    var btn = document.querySelector('[data-day-for="' + p.target + '"]');
+    var target = p.target || 'c-start';
+    var value = $(target).value;
+    var btn = document.querySelector('[data-day-for="' + target + '"]');
     var o = { month: p.month || (value || $('c-start').value || todayKstYmd()).slice(0, 7), value: value, ask: btn.getAttribute('data-name') + '을 골라 주세요', marks: {} };
     p.month = o.month;
     if (id === 'c-cal') {
-      var pv = buildSchedulePreview({ monthly_count: $('c-count').value, contract_start: $('c-start').value, contract_end: $('c-end').value, shoot_date: $('c-shoot').value });
-      if (pv) { o.start = pv.start; o.end = pv.end; }
-      if (pv) [['script', pv.script], ['shoot', pv.shoot], ['edit', pv.editFirst]].concat(pv.uploads.map(function (d) { return ['upload', d]; })).forEach(function (x) {
-        var d = x[1];
-        (o.marks[d] = o.marks[d] || []).push({ step: x[0], text: STEP_SHORT[x[0]], say: STEP_SHORT[x[0]] + ' 예정' });
-      });
+      o.start = $('c-start').value;
+      o.end = $('c-end').value;
     } else {
       var g = buildRounds().rounds.filter(function (x) { return x.main && x.client && x.client.id === $('qa-client').value; })[0];
       if (g) { o.marks = roundMarks(g, []); o.start = g.start; o.end = g.end; o.due = g.noShoot.length ? g.fixBy : ''; }
@@ -3604,8 +3572,7 @@
     $(id).innerHTML = calHtml(o);
     document.querySelectorAll('[data-day-for]').forEach(function (b) {
       var v = $(b.getAttribute('data-day-for')).value;
-      var shootAuto = b.getAttribute('data-day-for') === 'c-shoot' && !v;
-      b.textContent = shootAuto ? '자동 계산' : dayFieldText(v);
+      b.textContent = dayFieldText(v);
       b.classList.toggle('empty', !v);
       b.setAttribute('aria-label', b.getAttribute('data-name') + ' ' + b.textContent);
       if (id === 'c-cal' && b.closest('#client-form')) b.setAttribute('aria-pressed', String(b.getAttribute('data-day-for') === p.target));
@@ -3623,9 +3590,15 @@
       }
       if (!day) return;
       var d = day.getAttribute('data-cal-day');
-      if (p.target === 'c-start') setClientStart(d);
-      else $(p.target).value = p.target === 'c-shoot' && $(p.target).value === d ? '' : d;
-      if (id === 'c-cal') { updatePreview(); focusBy('data-cal-day', d, $(id)); return; }
+      if (id === 'c-cal') {
+        // 종료일 칸을 고른 때만 종료일이고, 나머지는 모두 시작일이다. 자동 설정이 꺼져 있으면 시작일 다음에 종료일로 넘어간다
+        if (p.target === 'c-end') $('c-end').value = d;
+        else { setClientStart(d); clientStartPicked = true; p.target = $('c-auto').checked ? 'c-start' : 'c-end'; }
+        showClientForm();
+        focusBy('data-cal-day', d, $(id));
+        return;
+      }
+      $(p.target).value = d;
       drawPicker(id);
       toggleQuickCal(false);
       document.querySelector('[data-day-for="qa-due"]').focus();
@@ -4506,15 +4479,21 @@
     var today = todayKstYmd();
     var ends = m.rounds.concat(m.stopped).filter(function (g) { return g.client && g.client.id === id && g.start && g.end >= today; }).map(function (g) { return g.end; }).sort();
     var name = clientShort(c.name);
+    // 등록할 때 정한 계약 기간이 남아 있고 아직 회차가 없으면 그 기간으로 시작한다
+    var to = String(c.period || '').split('~').map(function (d) { return d.trim(); });
+    var kept = !ends.length && parseYmd(to[0]) && parseYmd(to[1]) && to[0] === splitDue(c.contract_start).d && to[1] >= today;
+    if (kept) return { id: '', key: clientKey(c.name), name: name, title: name, client: c, reels: [], start: '', end: '', first: true, from: to[0], to: to[1] };
     return { id: '', key: clientKey(c.name), name: name, title: name, client: c, reels: [], start: '', end: '', first: true, from: ends.length ? plusDays(ends[ends.length - 1], 1) : today };
   }
-  function openExt(el) {
+  /* fresh: 방금 등록한 대표님(id·편수·계약 기간). 등록 창에서 바로 이어서 연다 */
+  function openExt(el, fresh) {
     var m = buildRounds();
-    var id = el.getAttribute('data-ext-client');
+    var id = fresh ? fresh.id : el.getAttribute('data-ext-client');
     var g = id ? blankRound(id, buildRounds(true)) : m.rounds.concat(m.stopped).filter(function (x) { return x.id === el.getAttribute('data-ext-round'); })[0];
     if (!g) return;
-    var view = el.getAttribute('data-ext');
-    ext = { g: g, view: view, who: {}, people: {}, paid: true, count: g.first ? Math.min(10, Math.max(1, Number(g.client.monthly_count) || 4)) : g.reels.length, auto: true, at: 'shoot', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
+    if (fresh) { g.from = fresh.start; g.to = fresh.end; }
+    var view = fresh ? 'ask' : el.getAttribute('data-ext');
+    ext = { g: g, fresh: !!fresh, view: view, who: {}, people: {}, paid: true, count: fresh ? fresh.count : g.first ? Math.min(10, Math.max(1, Number(g.client.monthly_count) || 4)) : g.reels.length, auto: true, at: 'shoot', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
     if (view === 'run') {
       ext.start = g.start; ext.end = g.end; ext.title = g.title;
       ext.jobs = { reels: 'ok', settle: 'ok', folders: unfinished(g).indexOf('드라이브 폴더') >= 0 ? '' : 'ok', calendar: unfinished(g).indexOf('구글 캘린더') >= 0 ? '' : 'ok' };
@@ -4529,6 +4508,7 @@
         ext.who[st.key] = ext.people[st.key].length ? r.steps[st.key].assignee : '';
       });
       setExtStart(next.start);
+      if (g.to && g.to !== ext.end) { ext.auto = false; setExtEnd(g.to); }
     }
     $('ext-modal').hidden = false;
     document.body.classList.add('modal-open');
@@ -4652,6 +4632,7 @@
   }
   function closeExt() {
     if (!ext || ext.busy) return;
+    if (ext.fresh && (ext.view === 'ask' || ext.view === 'form')) toast('대표님은 등록됐어요. 회차는 대표님 카드의 ‘첫 회차 시작하기’에서 이어서 등록할 수 있어요.');
     ext = null;
     $('ext-modal').hidden = true;
     $('ext-form').innerHTML = '';
@@ -5068,34 +5049,9 @@
   /* ─────────────────────────────────────────────
      클라이언트 등록 모달
      ───────────────────────────────────────────── */
-  /* 새 대표님 일정: 계약 시작일부터 한 달이 기본이고, 체크를 풀면 종료일을 직접 고른다(2026-12-31 사용자 결정). 다음 회차 시작 창(monthPlan)과 같은 규칙이고,
-     서버 api/_notion.js planMonth도 같은 계산을 한다. 촬영일을 고르면 그날 찍는다고 보고 업로드를 다시 나눈다 */
-  function buildSchedulePreview(input) {
-    var start = input.contract_start;
-    if (!parseYmd(start)) return null;
-    var count = parseInt(input.monthly_count, 10);
-    if (!count || count < 2) count = 4;
-    count = Math.max(2, Math.min(6, count));
-    var end = parseYmd(input.contract_end) ? input.contract_end : monthEnd(start);
-    var p = monthPlan(start, end, count, null);
-    var script = p.script, shoot = p.shoot, uploads = p.uploads;
-    var typed = parseYmd(input.shoot_date) ? input.shoot_date : '';
-    if (typed) {
-      shoot = typed;
-      if (script >= shoot) script = workday(shoot, -1, 1);
-      var all = [];
-      for (var d = workday(shoot, 1, 3); d <= end || !all.length; d = workday(d, 1, 1)) all.push(d);
-      uploads = [];
-      for (var i = 0; i < count; i += 1) uploads.push(all[Math.floor(i * all.length / count)]);
-    }
-    var editFirst = workday(uploads[0], -1, 2);
-    if (editFirst < shoot) editFirst = workday(shoot, 1, 2);
-    var bad = periodBad(start, end) ||
-      (typed && (typed < start || typed > end) ? '촬영일이 계약 기간(' + slashDate(start) + '~' + slashDate(end) + ') 밖이에요' : '') ||
-      (shoot > end || uploads.some(function (d) { return d > end; }) ? '기간이 짧아서 종료일 뒤로 잡힌 날짜가 있어요' : '');
-    return { start: start, end: end, shoot: shoot, script: script, editFirst: editFirst, uploads: uploads, count: count, bad: bad };
-  }
-
+  /* 1단계: 대표님명·계약 기간·월 편수만 받는다. 원고·촬영·업로드 날짜는 이어서 여는 회차 시작 창에서 정한다(2026-12-31 사용자 결정).
+     시작일부터 한 달이 기본이고, 체크를 풀면 종료일을 직접 고른다 */
+  var clientStartPicked = false;  // 이 창에서 시작일을 직접 골랐는지
   /* 시작일을 바꾸면 종료일도 맞춘다. 직접 고른 종료일은 새 시작일보다 뒤일 때만 그대로 둔다 */
   function setClientStart(d) {
     $('c-start').value = d;
@@ -5109,63 +5065,22 @@
   }
   function onClientAuto() {
     if ($('c-auto').checked) $('c-end').value = monthEnd($('c-start').value || todayKstYmd());
-    pickers['c-cal'].target = $('c-auto').checked ? 'c-start' : 'c-end';
+    // 시작일을 아직 안 골랐으면 달력은 시작일부터 받는다
+    pickers['c-cal'].target = !$('c-auto').checked && clientStartPicked ? 'c-end' : '';
     pickers['c-cal'].month = '';
-    updatePreview();
+    showClientForm();
   }
 
-  function updatePreview() {
-    var box = $('modal-preview');
+  function showClientForm() {
     showClientEnd();
-    var input = {
-      monthly_count: $('c-count').value,
-      contract_start: $('c-start').value,
-      contract_end: $('c-end').value,
-      shoot_date: $('c-shoot').value
-    };
     drawPicker('c-cal');
-    var p = buildSchedulePreview(input);
-    if (!p) {
-      box.innerHTML = '<span class="pv-muted">계약 시작일을 고르면 일정 미리보기가 나와요.</span>';
-      return;
-    }
-    var upTxt = p.uploads.map(function (d) { return mdDate(d); }).join(' → ');
-    box.innerHTML =
-      '<div class="pv-row"><span class="pv-k">회차 기간</span><span class="pv-v">' + esc(slashDate(p.start) + '~' + slashDate(p.end)) + (p.end === monthEnd(p.start) ? ' (한 달)' : p.end > p.start ? ' (' + (dayDiff(p.start, p.end) + 1) + '일)' : '') + '</span></div>' +
-      '<div class="pv-row"><span class="pv-k">추천 일정</span><span class="pv-v">원고 ' + esc(fullDate(p.script)) +
-        ' · 촬영 ' + esc(fullDate(p.shoot)) + ' · 1차 편집 ' + esc(fullDate(p.editFirst)) + '</span></div>' +
-      '<div class="pv-row"><span class="pv-k">업로드 ' + p.count + '회</span><span class="pv-v">' + esc(upTxt) + '</span></div>' +
-      (p.bad ? '<div class="pv-note" style="color:var(--red);font-weight:600">' + esc(p.bad) + '</div>' : '') +
-      '<div class="pv-note">' + (clientLink
-        ? '등록하면 고른 노션 행에 일정을 채우고, 업무DB 할 일 ' + (p.count * 4) + '건을 만들어 그 행에 연결해요. 새 클라이언트 행은 만들지 않아요.'
-        : '등록하면 노션에 클라이언트 1행 + 업무DB 할 일 ' + (p.count * 4) + '건이 만들어져요.') + '</div>';
-  }
-
-  /* 샘플 분야를 고르면 날짜 칸을 감춘다. 날짜는 이어서 여는 회차 시작 창에서 정한다 */
-  function showClientDates() {
-    var on = !!$('c-field').value;
-    ['c-start', 'c-end', 'c-shoot'].forEach(function (id) { $(id).closest('.field').hidden = on; });
-    $('c-auto-box').hidden = on;
-    $('c-cal').hidden = on;
-    $('modal-preview').hidden = on;
-    $('c-field-note').hidden = !on;
-    if (!submittingClient) $('btn-submit-client').textContent = on ? '등록하고 회차 시작하기' : '등록하고 일정 만들기';
-  }
-  async function loadClientFields() {
-    $('c-field').innerHTML = '<option value="">안 쓰기</option>';
-    $('c-field-box').hidden = true;
-    showClientDates();
-    try {
-      var list = (await fieldCall()).filter(function (f) { return !f.hidden; });
-      $('c-field').innerHTML = '<option value="">안 쓰기</option>' + list.map(function (f) { return '<option value="' + esc(f.name) + '">' + esc(f.name) + ' (남은 샘플 ' + f.left + '편)</option>'; }).join('');
-      $('c-field-box').hidden = !list.length;
-    } catch (err) { /* 분야를 못 읽어도 일반 등록은 할 수 있다 */ }
   }
   function openClientModal() {
     $('modal-error').hidden = true;
     $('modal-error').textContent = '';
     $('client-modal').hidden = false;
-    pickers['c-cal'].target = 'c-start';
+    pickers['c-cal'].target = '';
+    clientStartPicked = false;
     if (!$('c-start').value) setClientStart(todayKstYmd());
     pickers['c-cal'].month = '';
     document.body.classList.add('modal-open');
@@ -5173,7 +5088,6 @@
     openLinkBox(false);
     if (clientLink) clearClientName();
     else showClientLink();
-    loadClientFields();
     setTimeout(function () { $('c-name').focus(); }, 60);
   }
 
@@ -5192,12 +5106,9 @@
     showNameButton();
     $('c-linked').hidden = !c;
     $('c-link-note').hidden = !c;
-    $('c-link-note').textContent = !c ? '' : '등록하면 이 행에 일정만 채우고 이름·폴더·결제는 그대로 둬요. 나중에 삭제해도 행은 지우지 않고 연결 전으로 되돌려요.' +
+    $('c-link-note').textContent = !c ? '' : '등록하면 이 행에 계약 기간과 편수만 채우고 이름·폴더·결제는 그대로 둬요. 나중에 삭제해도 행은 지우지 않고 연결 전으로 되돌려요.' +
       (c.task_count ? ' 원래 있던 업무 ' + c.task_count + '건은 등록한 뒤 대표님 카드의 ‘노션 릴스 가져오기’로 이어 붙일 수 있어요.' : '');
-    $('c-sub').textContent = c
-      ? '고른 노션 행에 연결하고, 업무DB에 원고·촬영·편집·업로드 할 일이 자동으로 만들어져요. 클라이언트 행은 새로 만들지 않아요.'
-      : '등록하면 실제 노션 클라이언트 DB에 1행, 업무DB에 원고·촬영·편집·업로드 할 일이 자동으로 만들어져요.';
-    updatePreview();
+    showClientForm();
   }
   function openLinkBox(on) {
     $('c-link-box').hidden = !on;
@@ -5236,13 +5147,12 @@
       ? '<p class="sc-note">웹사이트에 아직 없는 대표님만 보여요.</p>' + rows('진행·테스트', list.filter(function (c) { return !c.ended; })) + rows('계약만료', list.filter(function (c) { return c.ended; }))
       : '<p class="sc-note">노션 클라이언트 DB의 대표님이 모두 웹사이트에 있어요. 새 대표님은 대표님명 칸에 바로 적어 주세요.</p>';
   }
-  function clientDates() { return { count: $('c-count').value, start: $('c-start').value, end: $('c-end').value, auto: $('c-auto').checked, shoot: $('c-shoot').value }; }
+  function clientDates() { return { count: $('c-count').value, start: $('c-start').value, end: $('c-end').value, auto: $('c-auto').checked }; }
   function putClientDates(v) {
     $('c-count').value = v.count;
     $('c-start').value = v.start;
     $('c-end').value = v.end;
     $('c-auto').checked = v.auto;
-    $('c-shoot').value = v.shoot;
   }
   /* 고르기 전 값으로 되돌린다. 고른 뒤 직접 바꾼 날짜나 편수가 있으면 그 값은 둔다 */
   function undoClientFill() {
@@ -5251,8 +5161,8 @@
     var was = clientFill.was;
     var put = clientFill.put;
     clientFill = null;
-    var dates = ['start', 'end', 'auto', 'shoot'].every(function (k) { return now[k] === put[k]; }) ? was : now;
-    putClientDates({ count: now.count === put.count ? was.count : now.count, start: dates.start, end: dates.end, auto: dates.auto, shoot: dates.shoot });
+    var dates = ['start', 'end', 'auto'].every(function (k) { return now[k] === put[k]; }) ? was : now;
+    putClientDates({ count: now.count === put.count ? was.count : now.count, start: dates.start, end: dates.end, auto: dates.auto });
   }
   function pickLink(c) {
     undoClientFill();
@@ -5263,9 +5173,7 @@
     var today = todayKstYmd();
     if (c.monthly_count >= 2 && c.monthly_count <= 6) $('c-count').value = String(c.monthly_count);
     var cs = (c.contract_start || '').slice(0, 10);
-    if (parseYmd(cs) && monthEnd(cs) >= today) setClientStart(cs);
-    var sd = (c.shoot_date || '').slice(0, 10);
-    $('c-shoot').value = parseYmd(sd) && sd >= today && sd >= $('c-start').value && sd <= $('c-end').value ? sd : '';
+    if (parseYmd(cs) && monthEnd(cs) >= today) { setClientStart(cs); clientStartPicked = true; }
     clientFill = { was: was, put: clientDates() };
     pickers['c-cal'].month = '';
     $('modal-error').hidden = true;
@@ -5310,7 +5218,7 @@
     $('btn-c-notion').disabled = on;
     $('btn-c-clear').disabled = on;
     if (on) $('btn-submit-client').textContent = '노션에 등록하는 중…';
-    else showClientDates();
+    else $('btn-submit-client').textContent = '등록하고 회차 등록하기';
   }
 
   var sameName = '';  // 노션에 이미 있다고 알려 준 이름. 같은 이름으로 한 번 더 누르면 새로 만든다
@@ -5329,21 +5237,15 @@
     if (!name) { fail('대표님명을 입력해 주세요.'); $('c-name').focus(); return; }
     var start = $('c-start').value;
     if (!parseYmd(start)) { fail('계약 시작일을 선택해 주세요.'); document.querySelector('[data-day-for="c-start"]').focus(); return; }
-    var sample = $('c-field').value;  // 샘플 분야를 고르면 날짜 칸은 안 쓴다
     var end = $('c-end').value;
-    var endBad = sample ? '' : !parseYmd(end) ? '계약 종료일을 선택해 주세요' : periodBad(start, end);
+    var endBad = !parseYmd(end) ? '계약 종료일을 선택해 주세요' : periodBad(start, end);
     if (endBad) { fail(endBad + '.'); document.querySelector('[data-day-for="c-end"]').focus(); return; }
-    var shoot = sample ? '' : $('c-shoot').value;
-    if (shoot && !parseYmd(shoot)) { fail('촬영일을 올바르게 선택해 주세요.'); document.querySelector('[data-day-for="c-shoot"]').focus(); return; }
-    if (shoot && (shoot < start || shoot > end)) { fail('촬영일은 계약 기간(' + slashDate(start) + '~' + slashDate(end) + ') 안에서 골라 주세요.'); document.querySelector('[data-day-for="c-shoot"]').focus(); return; }
-
     var payload = {
       name: name,
       monthly_count: Number($('c-count').value),
       contract_start: start,
-      contract_end: sample ? '' : end,
-      shoot_date: shoot,
-      field: sample,
+      contract_end: end,
+      client_only: true,
       force: !picked && sameName === name
     };
     if (picked) payload.link_id = picked.id;
@@ -5369,7 +5271,6 @@
       $('c-start').value = '';
       $('c-end').value = '';
       $('c-count').value = '4';
-      $('c-shoot').value = '';
       setClientSubmitting(false);
       $('client-modal').hidden = true;
       document.body.classList.remove('modal-open');
@@ -5377,23 +5278,15 @@
       clientFilter = '';
       stageFilter = 'all';
       hideDone = false;
-      if (payload.field) {
-        switchTab('clients');
-        await loadState({ silent: true });
-        toast('등록했어요. 이어서 첫 회차를 시작해 주세요.');
-        var fresh = $('client-list').querySelector('[data-ext-client="' + j.client_page_id + '"]');
-        if (fresh) openExt(fresh);
-        return;
-      }
-      switchTab('tasks');
+      switchTab('clients');
       await loadState({ silent: true });
-      var msg = j.linked_client
-        ? '노션의 ‘' + clientShort(name) + '’ 행과 연결했어요 · 할 일 ' + (j.created_tasks || 0) + '건을 만들었어요.'
-        : j.created_client === false
-        ? '이미 등록된 클라이언트예요 · 새로 만든 할 일 ' + (j.created_tasks || 0) + '건 (중복 ' + (j.skipped_tasks || 0) + '건 건너뜀)'
-        : '등록 완료 · 노션 업무DB에 할 일 ' + (j.created_tasks || 0) + '건을 만들었어요.';
-      toast(msg);
-      if (j.warning) toast(msg + ' / ' + j.warning, true);
+      // 노션 목록에 새 행이 늦게 잡혀도 바로 이어서 등록할 수 있게 방금 등록한 값을 넣어 둔다
+      if (!state.clients.some(function (c) { return c.id === j.client_page_id; })) {
+        state.clients.push({ id: j.client_page_id, name: name, monthly_count: payload.monthly_count, contract_start: start, period: start + ' ~ ' + end, check_status: '진행 중', summary: '', folder_url: '', notion_url: '', created_time: '' });
+        render();
+      }
+      openExt(null, { id: j.client_page_id, count: payload.monthly_count, start: start, end: end });
+      if (j.already) toast('이미 등록된 대표님이에요. 회차 등록을 이어서 해 주세요.');
     } catch (err) {
       setClientSubmitting(false);
       fail((err && err.message) || '등록하지 못했어요.');
@@ -5755,12 +5648,6 @@
       if (c) { pickLink(c); $('btn-c-clear').focus(); }
     });
     $('c-auto').addEventListener('change', onClientAuto);
-    $('c-field').addEventListener('change', showClientDates);
-    ['c-count'].forEach(function (id) {
-      $(id).addEventListener('input', updatePreview);
-      $(id).addEventListener('change', updatePreview);
-    });
-
     // 아카이브 확인 모달
     $('btn-confirm-cancel').addEventListener('click', closeArchiveConfirm);
     $('btn-confirm-ok').addEventListener('click', doArchive);

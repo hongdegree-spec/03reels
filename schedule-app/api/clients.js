@@ -5,6 +5,7 @@
  * - GET ?candidates=1: 노션 클라이언트 DB에 있지만 이 앱에 아직 안 보이는 대표님 목록(불러오기 후보).
  * - POST: 클라이언트 DB 행 1건 + 업무DB 하위 할 일 N건(편수 × 4단계) 생성.
  *         link_id가 있으면 새 행을 만들지 않고 그 기존 노션 행에 일정을 채워 연결한다(연동=기존행).
+ *         client_only: true면 대표님 행만 만들고(또는 연결하고) 업무 행은 만들지 않는다. 회차는 이어서 /api/extend로 등록한다.
  *         바꾸기 전 값은 진행 요약의 '이전=' 뒤에 남겨, 삭제할 때 그대로 되돌린다.
  *         일정 생성 키(cycle:{name}:{YYYY-MM}:{NN}:{step})가 이미 있으면 건너뛴다 → 중복 0건.
  * - DELETE: 이 웹 앱이 만든 클라이언트(진행 요약에 [웹앱등록])만 업무 행과 함께 archived:true 처리.
@@ -35,6 +36,7 @@ function normalizeClientInput(body) {
   // 계약 시작일로 일정을 잡는다. 종료일을 안 보내면 그날부터 한 달. 예전 방식(첫 업로드일)도 API로는 받는다
   const startRaw = body && body.contract_start != null ? String(body.contract_start).trim() : '';
   if (startRaw && !N.parseYmd(startRaw)) return { error: '계약 시작일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
+  if (body && body.client_only === true && !startRaw) return { error: '계약 시작일을 선택해 주세요.' };
   const endRaw = startRaw && body.contract_end != null ? String(body.contract_end).trim() : '';
   if (endRaw && !N.parseYmd(endRaw)) return { error: '계약 종료일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
   if (endRaw && N.periodBad(startRaw, endRaw)) return { error: N.periodBad(startRaw, endRaw) };
@@ -55,7 +57,7 @@ function normalizeClientInput(body) {
   const linkId = body && body.link_id != null ? String(body.link_id).trim() : '';
   if (linkId && !/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(linkId)) return { error: '불러올 노션 행을 다시 골라 주세요.' };
 
-  return { name: name, monthly_count: monthly, first_upload: startRaw ? '' : firstRaw, contract_start: startRaw, contract_end: endRaw, cadence: cadence, shoot_date: shootRaw, field: field, force: !!body && body.force === true, link_id: linkId };
+  return { name: name, monthly_count: monthly, first_upload: startRaw ? '' : firstRaw, contract_start: startRaw, contract_end: endRaw, cadence: cadence, shoot_date: shootRaw, field: field, force: !!body && body.force === true, client_only: !!body && body.client_only === true, link_id: linkId };
 }
 
 /* ------------------------------------------------------------------ */
@@ -241,6 +243,22 @@ async function handlePost(req, res) {
     props[N.P.clientSummary] = N.richText(N.MARKER + ' ' + N.SHOW_MARK + ' · 샘플=' + input.field);
     const made = await N.createPage('client', props);
     return N.send(res, 200, { ok: true, client_page_id: made.id, created_client: true, created_tasks: 0, skipped_tasks: 0 });
+  }
+
+  // 화면의 등록 1단계: 대표님명·계약 기간·월 편수만 적는다. 원고·촬영·업로드 날짜와 릴스는 회차 등록에서 정한다
+  if (input.client_only) {
+    if (existingClient && !linkPage) return N.send(res, 200, { ok: true, client_page_id: existingClient.id, created_client: false, already: true, created_tasks: 0, skipped_tasks: 0 });
+    const props = {};
+    props[N.P.clientMonthly] = N.numberProp(input.monthly_count);
+    props[N.P.clientContractStart] = N.dateProp(cycle.contractStart);
+    props[N.P.clientPeriod] = N.richText(cycle.contractStart + ' ~ ' + cycle.contractEnd);
+    const was = linkPage ? N.selectName(linkPage.properties && linkPage.properties[N.P.clientCheckStatus]) : '';
+    if (!was || was === '계약만료') props[N.P.clientCheckStatus] = N.selectProp('진행 중');
+    props[N.P.clientSummary] = N.richText(N.MARKER + ' 월 ' + input.monthly_count + '편 · 기간 ' + cycle.contractStart + '~' + cycle.contractEnd + ' · ' + N.SHOW_MARK + (linkPage ? linkTail(linkPage) : ''));
+    if (linkPage) await N.updatePage(linkPage.id, props);
+    else props[N.P.clientName] = N.titleProp(cycle.name);
+    const id = linkPage ? linkPage.id : (await N.createPage('client', props)).id;
+    return N.send(res, 200, { ok: true, client_page_id: id, created_client: !linkPage, linked_client: !!linkPage, created_tasks: 0, skipped_tasks: 0 });
   }
 
   // 2) 클라이언트 행 1건 생성(또는 기존 행 재사용)
