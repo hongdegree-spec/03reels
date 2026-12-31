@@ -2472,17 +2472,18 @@
       return r.fin || isDone(steps[k]) ? ' data-tl="' + esc(r.id) + '" data-tl-edit="' + k + '"' :
         ' data-sched="' + esc(gid) + '" data-sched-step="' + k + '" data-sched-reel="' + esc(r.id) + '"';
     }
-    function dateCell(k, x, label) {
-      var text = x.d ? dayText(x.d) + (x.t ? ' ' + x.t : '') : steps[k] ? label + ' 등록' : '미정';
+    function dateCell(k, x, label, small) {
+      // 비어 있으면 큰 줄은 '업로드일 등록 +', 아래 작은 줄은 '업로드일 +'로 적는다(2027-01-01 사용자 결정)
+      var text = x.d ? dayText(x.d) + (x.t ? ' ' + x.t : '') : steps[k] ? label + (small ? '' : ' 등록') : '미정';
       if (!steps[k]) return '<i>' + text + '</i>';
-      return '<button type="button" class="dt' + (x.d ? '' : ' none') + '"' + dateAttr(k) + ' aria-label="' + esc(no + ' ' + (x.d ? label + ' ' + text + ' 변경' : text)) + '">' + text + (x.d ? '' : ' +') + '</button>';
+      return '<button type="button" class="dt' + (x.d ? '' : ' none') + '"' + dateAttr(k) + ' aria-label="' + esc(no + ' ' + (x.d ? label + ' ' + text + ' 변경' : label + ' 등록')) + '">' + text + (x.d ? '' : ' +') + '</button>';
     }
     function noDate(k) { return steps[k] && !r[k].d; }
     var url = r.url || (steps.script && steps.script.notion_url) || '';
     // 카드에는 다음 날짜 하나만 적고, 나머지 날짜와 담당자는 '자세히'에 접어 둔다
     var left = DATE_STEPS.filter(function (k) { return !isDone(steps[k]); });
     var lead = left.indexOf(due.k) >= 0 && r[due.k].d ? due.k : left[0];
-    function dateItem(k) { return '<span>' + (noDate(k) ? '' : STEP_SHORT[k] + ' ') + dateCell(k, r[k], DATE_NAME[k]) + '</span>'; }
+    function dateItem(k, small) { return '<span>' + (noDate(k) ? '' : STEP_SHORT[k] + ' ') + dateCell(k, r[k], DATE_NAME[k], small) + '</span>'; }
     // 다음 날짜는 할 일 질문과 같은 크기로 제목 바로 아래에 적는다. 오늘이거나 지났으면 빨간색
     var n = lead && r[lead].d ? dayDiff(today, r[lead].d) : 1;
     // 왼쪽에는 다음 날짜의 일자만 크게 적는다. 끝난 릴스는 올린 날을 초록색으로 적는다
@@ -2529,7 +2530,7 @@
     var toggle = ' data-reel-state="' + esc(r.id) + '" aria-expanded="' + on + '"';
     // 가장 급한 날짜는 크게 적었으니 빼고, 원고와 촬영은 끝났든 비었든 늘 아래에 작게 적는다. 업로드는 남았을 때만 적는다.
     // 누르면 등록하거나 바꾼다. 끝났는데 비어 있는 날짜도 긴급태스크에는 올리지 않는다(2027-01-01 사용자 결정)
-    var rest = DATE_STEPS.filter(function (k) { return steps[k] && !(when && k === lead) && (k !== 'upload' || (!r.fin && !isDone(steps[k]))); }).map(dateItem).join('');
+    var rest = DATE_STEPS.filter(function (k) { return steps[k] && !(when && k === lead) && (k !== 'upload' || (!r.fin && !isDone(steps[k]))); }).map(function (k) { return dateItem(k, true); }).join('');
     // 상태는 지금 단계 하나만 적는다
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       tile + '<div class="reel-body">' +
@@ -3383,7 +3384,7 @@
     }
     dated('script', '마감', '원고 마감일', '원고 마감 예정');
     log('script', { r: ['검수', '원고 검수 요청'], f: ['피드백', '원고 피드백'], d: ['원고', '원고 완료'] });
-    dated('shoot', '촬영', '촬영', '촬영 예정');
+    dated('shoot', '촬영', '촬영 완료', '촬영 예정');
     files('shoot', 'shoot', '촬영본', '촬영본 올라옴');
     var ed = (r.steps.edit || {}).editor;
     log('edit', { s: ['전달', '편집 전달'], f: ['피드백', '편집 피드백'], d: ['편집', '편집 완료'] });
@@ -3392,7 +3393,7 @@
     if (!files('edit', 'edit', '편집본', '편집본 올라옴')) log('edit', { r: ['검수', '편집 검수 요청'] });
     var e = r.steps.edit || {};
     if (e.feedback_at && !(e.history || []).some(function (h) { return h.k === 'f'; })) add('edit', e.feedback_at, '피드백', '편집 피드백');
-    dated('upload', '업로드', '업로드', '업로드 예정');
+    dated('upload', '업로드', '업로드 완료', '업로드 예정');
     return out.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.order - b.order; });
   }
   /* tl.edit: 고치는 단계(script·shoot·upload). ev: 고른 캘린더 촬영 일정 */
