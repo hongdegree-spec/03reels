@@ -927,6 +927,7 @@
   #ext-ev:empty { display: none; }
   #ext-ev .ev { margin: 0; }
   @media (min-width: 860px) { .sc-cols > #ext-ev { grid-column: 1 / -1; } }
+  .who-done { font-weight: 500; line-height: 21px; overflow-wrap: anywhere; }
   .ex-who { margin: -2px 0 6px 102px; font-size: 13px; line-height: 19px; color: var(--muted); overflow-wrap: anywhere; }
   .ex-list li.off label { opacity: .4; cursor: default; }
   .ex-list { list-style: none; margin: 0; padding: 0; }
@@ -4878,11 +4879,12 @@
     return html + '</section>';
   }
   /* 단계별 담당자 칸. 등록은 미배정에서 시작하고, 수정은 지금 담당자를 채워 둔다.
-     now(단계) = 지금 값(편마다 다르면 null, 노션에 줄이 없으면 undefined) · list(단계) = 편마다 다를 때 적을 글 */
-  function extWho(now, note, list) {
+     now(단계) = 지금 값(편마다 다르면 null, 노션에 줄이 없으면 undefined, 모두 끝났으면 false) · list(단계) = 편마다 다를 때 적을 글 · done(단계) = 모두 끝났을 때 적을 글 */
+  function extWho(now, note, list, done) {
     return '<section class="sc-sec"><div class="sc-top"><h3>담당자</h3></div>' + STEPS.map(function (st) {
       var was = now(st.key);
       if (was === undefined) return '';
+      if (was === false) return '<div class="who-row"><span>' + STEP_SHORT[st.key] + ' 담당자</span><b class="who-done">' + esc(done(st.key)) + '</b></div>';
       var v = ext.whoPick[st.key] === undefined ? was : ext.whoPick[st.key];
       return '<label class="who-row"><span>' + STEP_SHORT[st.key] + ' 담당자</span><select class="field-input" data-ext-who="' + st.key + '">' +
         (was === null ? '<option value=""' + (v === null ? ' selected' : '') + '>편마다 달라요 · 그대로 두기</option>' : '') + whoOptions(v) + '</select></label>' + (list && list(st.key) ? '<p class="ex-who">지금 ' + esc(list(st.key)) + '</p>' : '');
@@ -5331,11 +5333,14 @@
     if (ext.at.indexOf('|') < 0) return;
     ext.at = editRows(k).map(function (r) { return k + '|' + r.id; }).filter(function (key) { return !editNow(key).d; })[0] || ext.at;
   }
-  /* 담당자 칸도 날짜처럼 아직 안 끝난 릴스만 바꾼다. 끝난 일을 누가 했는지는 남긴다 */
+  /* 담당자 칸은 아직 안 끝난 릴스만 바꾼다. 끝난 일을 누가 했는지는 남기고, 고치는 것은 담당자 창에서 한다 */
+  function editWhoTasks(k) { return editRows(k).filter(function (r) { return !editFin(r, k); }).map(function (r) { return r.steps[k]; }); }
+  /* 모두 끝난 단계는 false: 고르는 칸 없이 지금 담당자를 글자로만 적는다 */
   function editWho(k) {
-    var list = editAt(k).reels.map(function (r) { return r.steps[k]; });
-    return list.length ? shared(list, 'assignee') : undefined;
+    var list = editWhoTasks(k);
+    return list.length ? shared(list, 'assignee') : editRows(k).length ? false : undefined;
   }
+  function editWhoDone(k) { return editWhoList(k) || whoLabel(nowOf(editRows(k)[0].steps[k], 'assignee')); }
   /* 편마다 담당자가 다르면 누가 어느 릴스인지 적는다 */
   function editWhoList(k) {
     var by = [];
@@ -5361,8 +5366,7 @@
     STEPS.forEach(function (st) {
       var v = ext.whoPick[st.key];
       if (v === undefined) return;
-      editAt(st.key).reels.forEach(function (r) {
-        var t = r.steps[st.key];
+      editWhoTasks(st.key).forEach(function (t) {
         if (nowOf(t, 'assignee') !== v) out.people.push({ id: t.id, body: whoBody('assignee', v) });
       });
     });
@@ -5446,7 +5450,7 @@
       '<section class="sc-sec"><div class="sc-row">' + fixed('편수', editReels().length + '편') + (!ext.each && editRows('script').length ? field('script') : '') + '</div>' +
         (!ext.each && editRows('shoot').length ? '<div class="sc-row" style="margin-top:9px">' + field('shoot') + time('shoot') + '</div>' : '') +
         (ext.each ? '<p class="sc-note" style="margin-top:10px">원고 마감일과 촬영일은 위에서 편마다 정해요.</p>' : mixed ? '<p class="sc-note" style="margin-top:10px">안 끝난 릴스에 모두 들어가요. 끝난 릴스의 날짜는 ‘편마다 정하기’를 켜면 고칠 수 있어요.</p>' : '') + '</section>' +
-      extWho(editWho, '바꾼 단계만 저장돼요. 이미 끝난 릴스의 담당자는 그대로 둬요.', editWhoList) +
+      extWho(editWho, '바꾼 단계만 저장돼요. 이미 끝난 릴스의 담당자는 그대로 둬요. 끝난 릴스는 ‘릴스마다 담당자 정하기’에서 바꿔 주세요.', editWhoList, editWhoDone) +
       '<section class="sc-sec ex-later"><button type="button" class="btn small" data-ed-go="who"' + whoAttr(editReels()) + '>릴스마다 담당자 정하기</button>' + (g.left.length ? '<button type="button" class="btn small" data-ed-go="whole">회차 전체 일정</button>' : '') + '</section>' +
       '<p class="sc-warn" id="ext-warn" style="margin:0" hidden></p></div></div>';
   }
