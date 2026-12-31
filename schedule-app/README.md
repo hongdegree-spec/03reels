@@ -144,7 +144,7 @@
 
 ### `POST /api/clients`
 
-> **2026-12-31 결정:** 새 클라이언트 등록은 두 단계다. 화면은 이 요청으로 클라이언트 DB 1행만 쓰고(`client_only: true`), 릴스와 할 일은 이어서 여는 회차 창(정산 확인 → 날짜)이 `POST /api/extend`(`do=reels`)로 만든다. 화면은 `shoot_date`와 `field`를 더 보내지 않는다. 기준은 `schedule-system/docs/03-page-clients.md` 5절이다. 아래는 `client_only` 없이 부를 때의 동작이다.
+> **2026-12-31 결정:** 새 클라이언트 등록은 두 단계다. 화면은 이 요청으로 클라이언트 DB 1행만 쓰고(`client_only: true`), 릴스와 할 일은 이어서 여는 회차 창(정산 확인 → 날짜)이 `POST /api/extend`(`do=reels`)로 만든다. 화면은 `shoot_date`와 `field`를 더 보내지 않는다. 기준은 `schedule-system/docs/03-clients-tab/2-new-client.md`다. 아래는 `client_only` 없이 부를 때의 동작이다.
 
 요청: `{ "name": "최태영", "monthly_count": 4, "contract_start": "2027-01-05", "contract_end": "", "shoot_date": "" }`
 
@@ -286,10 +286,10 @@ schedule-app/
 ## 7. 화면 구성
 
 - **테스트 미리보기**: 주소 끝에 `?demo=1`을 붙이면 가상 데이터로 모든 화면을 눌러 볼 수 있다(`public/demo.js`). 노션·드라이브·캘린더에는 저장되지 않는다
-- 화면과 버튼은 `schedule-system/docs/00-service-blueprint.md` 2·5절과 `02-page-todo-urgent.md` 2절을 따른다. 대표님 탭은 `03-page-clients.md`, 창은 `04-modals-and-flows.md`에 있다
-- 어떤 기능이 있고 언제 막히는지는 `07-functional-spec.md`에 있다. 대표님 카드의 `대표님 삭제`를 코드에서는 아카이브라고 부르고, 확인 창을 거쳐 `DELETE /api/clients`를 부른다
+- 화면과 버튼은 `schedule-system/docs/00-service-blueprint.md` 2·5절과 `02-todo-tab/1-urgent.md` 2절을 따른다. 대표님 탭은 `03-clients-tab/`, 여러 화면에서 쓰는 팝업은 `04-common-popups/`에 있다
+- 어떤 기능이 있고 언제 막히는지는 위 화면별 문서의 버튼 표에 있다. 대표님 카드의 `대표님 삭제`를 코드에서는 아카이브라고 부르고, 확인 창을 거쳐 `DELETE /api/clients`를 부른다
 - **`+ 클라이언트` 모달**: 대표님명*(칸 안 `노션에서 선택 +`, 누르면 목록 모달) · 월 편수*(1~6 또는 숫자로 직접 입력, 기본 4) · 계약 시작일* · 계약 종료일*(한 달 자동 또는 직접)
-  - 등록하면 대표님 행만 저장하고 바로 회차 창(정산 확인 → 날짜)으로 넘어간다. 칸과 달력 규칙은 `schedule-system/docs/03-page-clients.md` 5절
+  - 등록하면 대표님 행만 저장하고 바로 회차 창(정산 확인 → 날짜)으로 넘어간다. 칸과 달력 규칙은 `schedule-system/docs/03-clients-tab/2-new-client.md`
 - **오류 표시**: 상단 배너(노션 오류·토큰 미설정 안내), 모달 내 오류, 토스트(성공/실패)
 
 ---
