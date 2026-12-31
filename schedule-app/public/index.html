@@ -859,8 +859,6 @@
   .reel-more .plan li { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 38px; font-size: 14px; color: #333d4b; }
   .reel-more .plan b { font-size: 13px; font-weight: 400; color: var(--muted); }
   .reel-more .plan i { font-style: normal; color: var(--muted); }
-  .reel-more .tl .dt { margin: 0; padding: 0; font: inherit; color: #4e5968; }
-  .reel-more .tl .dt.none { color: var(--accent-ink); }
   .reel-more .plan .dt { margin: 0; padding: 0; font: inherit; font-weight: 600; }
   .reel-more .plan .done { color: var(--muted); }
   .reel-more h4 { margin: 10px 0 0; padding-top: 14px; border-top: 1px solid #e5e8eb; font-size: 13px; font-weight: 600; color: #4e5968; }
@@ -2507,19 +2505,9 @@
         ' aria-label="' + esc(no + ' ' + st.short + ' 담당 ' + (none ? '미배정' : t.assignee) + ', 바꾸기') + '">' + (none ? '담당자 +' : esc(t.assignee)) + '</button>';
       return '<li' + (done ? ' class="done"' : '') + '><b>' + st.short + '</b><span>' + what + '</span><span>' + whom + '</span></li>';
     }).join('');
-    // 원고와 촬영 날짜는 적혀 있든 없든 맨 위에 늘 적고(2027-01-01 사용자 결정), 그 아래에 나머지 지난 일을 적는다
-    var events = reelEvents(r, today);
-    var days = ['script', 'shoot'].map(function (k) {
-      var x = events.filter(function (e) { return e.date === k; })[0];
-      if (!steps[k]) return '<li><time>날짜 없음</time><span><b>' + DATE_NAME[k] + '</b><small>노션에 행이 없어요</small></span></li>';
-      return '<li><time>' + (x ? dayText(x.d) : '날짜 없음') + '</time><span><b>' + esc(x ? x.say : DATE_NAME[k]) + '</b>' + (x && x.t ? ' ' + x.t : '') + '</span>' +
-        '<button type="button" class="dt' + (x ? '' : ' none') + '"' + dateAttr(k) + ' aria-label="' + esc(no + ' ' + DATE_NAME[k] + (x ? ' ' + dayText(x.d) + ' 변경' : ' 등록')) + '">' + (x ? '변경' : '등록 +') + '</button></li>';
-    }).join('');
-    var log = events.filter(function (x) { return !x.plan && x.date !== 'script' && x.date !== 'shoot'; }).map(function (x) {
-      var on = dayText(x.d);
-      // 실제 날짜가 예정과 다르면 여기서 고친다
-      if (x.date) on = '<button type="button" class="dt"' + dateAttr(x.date) + ' aria-label="' + esc(no + ' ' + DATE_NAME[x.date] + ' ' + on + ' 변경') + '">' + on + '</button>';
-      return '<li><time>' + on + '</time><span><b>' + esc(x.say) + '</b>' + (x.t ? ' ' + x.t : '') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span></li>';
+    // 원고·촬영·업로드 날짜는 릴스 줄에 늘 있으니 여기에는 나머지 지난 일만 적는다(2027-01-01 사용자 결정)
+    var log = reelEvents(r, today).filter(function (x) { return !x.plan && !x.date; }).map(function (x) {
+      return '<li><time>' + dayText(x.d) + '</time><span><b>' + esc(x.say) + '</b>' + (x.t ? ' ' + x.t : '') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span></li>';
     }).join('');
     // 노션은 원고 마감일이 정해지면, 드라이브는 원고가 끝나고 이 릴스의 폴더가 있으면 적는다. 대표님 폴더로 대신 열지 않는다
     var wrote = isDone(steps.script);
@@ -2531,7 +2519,9 @@
     var person = !now ? '' : (now.step === 'edit' && now.editor) || (now.assignee && now.assignee !== '미배정' ? now.assignee : '');
     var whoNow = !now || r.fin || isDone(now) ? '' : '<span><button type="button" class="who-now"' + whoAttr([r], now.step) +
       ' aria-label="' + esc(no + ' ' + STEP_SHORT[now.step] + ' 담당 ' + (person || '미배정') + ', 바꾸기') + '">' + esc(person || '미배정') + '</button></span>';
-    var on = !!reelOpen[r.id];
+    // 펼쳐서 보여 줄 것이 없으면 꺾쇠를 두지 않는다
+    var more = (PLAN_IN_MORE ? '<ul class="plan">' + plan + '</ul>' : '') + (log ? '<h4>지난 일과</h4><ul class="tl">' + log + '</ul>' : '') + (LINK_AT === 'more' ? links : '');
+    var on = !!more && !!reelOpen[r.id];
     var toggle = ' data-reel-state="' + esc(r.id) + '" aria-expanded="' + on + '"';
     // 가장 급한 날짜는 크게 적었으니 빼고, 원고와 촬영은 끝났든 비었든 늘 아래에 작게 적는다. 업로드는 남았을 때만 적는다.
     // 누르면 등록하거나 바꾼다. 끝났는데 비어 있는 날짜도 긴급태스크에는 올리지 않는다(2027-01-01 사용자 결정)
@@ -2539,13 +2529,13 @@
     // 상태는 지금 단계 하나만 적는다
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       tile + '<div class="reel-body">' +
-      '<div class="reel-top"><b>' + (r.no || r.numbered ? '<span>릴스' + pad2(r.no) + '</span> ' : '') + (trial ? '<span class="trial">테스트</span> ' : '') + esc(r.topic || '주제 미정') + '</b>' + (LINK_AT === 'title' ? links : '') + '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' + '</div>' +
+      '<div class="reel-top"><b>' + (r.no || r.numbered ? '<span>릴스' + pad2(r.no) + '</span> ' : '') + (trial ? '<span class="trial">테스트</span> ' : '') + esc(r.topic || '주제 미정') + '</b>' + (LINK_AT === 'title' ? links : '') + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
       '<div class="reel-sub">' + stateTag(r, now, no) + whoNow + (r.fin && big ? '<span>업로드 ' + dayText(big) + '</span>' : '') + (LINK_AT === 'date' && !when ? links : '') + '</div>' + (LINK_AT === 'date' ? when.replace('</p>', links.replace(/div/g, 'span') + '</p>') : when) +
       had.fresh + fixWait(r, today) + rows.map(function (row) {
         return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
       }).join('') +
       (rest ? '<p class="reel-rest">' + rest + '</p>' : '') +
-      (on ? '<div class="reel-more">' + (PLAN_IN_MORE ? '<ul class="plan">' + plan + '</ul>' : '') + '<h4>원고·촬영</h4><ul class="tl">' + days + '</ul>' + (log ? '<h4>지난 일과</h4><ul class="tl">' + log + '</ul>' : '') + (LINK_AT === 'more' ? links : '') + '</div>' : '') +
+      (on ? '<div class="reel-more">' + more + '</div>' : '') +
     '</div></li>';
   }
 
