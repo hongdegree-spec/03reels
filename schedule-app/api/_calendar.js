@@ -141,9 +141,9 @@ async function shootsIn(token, from, to) {
     return e.date && /촬영/.test(e.title) && !/취소/.test(e.title);
   });
 }
-/* 그중 사람이 직접 적고 아직 릴스와 잇지 않은 것 */
+/* 그중 사람이 직접 적은 것. 릴스와 이어 둔 것(own)도 들어 있다 */
 async function ownShoots(token, from, to) {
-  return (await shootsIn(token, from, to)).filter(function (e) { return !e.key; });
+  return (await shootsIn(token, from, to)).filter(function (e) { return !e.key || e.own; });
 }
 
 function isOff(e) { return /^\[취소\]/.test(e.title); }

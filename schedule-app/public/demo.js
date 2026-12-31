@@ -52,7 +52,7 @@
   // 대표님A: 회차가 곧 끝나 연장 확인
   client('a', '대표님A');
   ['환절기 건강 습관', '아침 공복 루틴', '물 마시는 시간', '수면 전 습관'].forEach(function (t, n) {
-    reel('a', 36 + n, { round: '2회차', start: off(-29), end: off(1), topic: t, script: n ? off(-26) : '', shoot: n ? off(-21) : '', upload: off(-14 + n * 5), folder: link('a' + n), st: { script: OK, shoot: OK, edit: OK, upload: n < 3 ? OK : '대기' } });
+    reel('a', 36 + n, { round: '2회차', start: off(-29), end: off(1), topic: t, script: n ? off(-26) : '', shoot: n > 1 ? off(-21) : '', upload: off(-14 + n * 5), folder: link('a' + n), st: { script: OK, shoot: OK, edit: OK, upload: n < 3 ? OK : '대기' } });
   });
   // 회차가 없는 기존 릴스: 다음 회차 시작하기에서 고를 수 있다. 42번은 이미 진행 중이라 고를 수 없다
   ['겨울 보습 루틴', '카페인 줄이기', '장 건강 음식'].forEach(function (t, n) { reel('a', 40 + n, { topic: t, script: '', st: n === 1 ? { script: OK } : {} }); });
@@ -272,7 +272,10 @@
     if (!google && path === '/api/check') return { ok: true, configured: false, changed: { edit: 0, date: 0 }, errors: [], asks: [] };
     if (path === '/api/drive') return { ok: true, configured: true, reels: driveState(), missing: [] };
     if (path === '/api/check') {
-      return { ok: true, configured: true, changed: { edit: 0, date: 0 }, errors: [], asks: asks.filter(function (a) { return !a.tasks.some(function (id) { return byId(id).due.slice(0, 10) === a.date; }); }) };
+      return { ok: true, configured: true, changed: { edit: 0, date: 0 }, errors: [], asks: asks.map(function (a) {
+        if (!a.tasks.some(function (id) { return byId(id).due.slice(0, 10) === a.date; })) return a;
+        return Object.assign({}, a, { more: true, tasks: a.tasks.filter(function (id) { return !byId(id).due; }) });
+      }).filter(function (a) { return a.tasks.length; }) };
     }
     if (path === '/api/extend' && b['do'] === 'notshoot') { asks = asks.filter(function (a) { return a.id !== b.event; }); return { ok: true }; }
     if (path === '/api/extend') return extend(b);

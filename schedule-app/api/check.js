@@ -52,7 +52,8 @@ async function checkRounds(state, token) {
   return changed;
 }
 
-/* 직접 적은 촬영 일정 중 아직 어느 릴스인지 모르는 것. 최근 8주 ~ 앞으로 60일
+/* 직접 적은 촬영 일정 중 어느 릴스인지 물어볼 것. 최근 8주 ~ 앞으로 60일
+   하루에 여러 편을 찍으므로, 그날 촬영인 릴스가 이미 있어도 그때 시작한 회차에 촬영일이 빈 릴스가 남아 있으면 그 릴스만 계속 묻는다(more)
    4주가 넘은 일정은 이미 끝난 릴스의 촬영일 때가 많다. 그때 이미 시작한 회차의 안 끝난 릴스가 있고,
    촬영일을 적지 않은 채 끝난 릴스가 없을 때만 묻는다 */
 async function askShoots(state, token) {
@@ -69,14 +70,14 @@ async function askShoots(state, token) {
     const mine = state.tasks.filter(function (t) { return bare(t.client_id) === bare(client.id) || (byParent(state, t) === bare(client.id)); });
     if (mine.some(function (t) { return t.gen_key === 'event:' + bare(client.id) + ':' + e.id; })) return;
     const shoots = mine.filter(function (t) { return t.step === 'shoot'; });
-    // 그날 촬영으로 적힌 릴스가 이미 있으면 이어진 일정으로 본다
-    if (shoots.some(function (t) { return Y.stepOf(t).d === e.date; })) return;
+    const more = !!e.key || shoots.some(function (t) { return Y.stepOf(t).d === e.date; });
     let open = shoots.filter(function (t) { return t.status !== '완료'; });
+    if (more) open = open.filter(function (t) { return !t.due && startOf(t) && startOf(t) <= e.date; });
     if (e.date < recent) {
       if (shoots.some(function (t) { return t.status === '완료' && !t.due; })) return;
       open = open.filter(function (t) { return startOf(t) && startOf(t) <= e.date; });
     }
-    if (open.length) asks.push({ id: e.id, title: e.title, date: e.date, time: e.time, client_id: client.id, tasks: open.map(function (t) { return t.id; }) });
+    if (open.length) asks.push({ id: e.id, title: e.title, date: e.date, time: e.time, client_id: client.id, more: more, tasks: open.map(function (t) { return t.id; }) });
   });
   return asks;
 }
