@@ -95,7 +95,7 @@
   client('h', '대표님H');
   reel('h', 1, { round: '테스트', start: off(-20), end: off(-4), topic: '첫 방문 안내', script: off(-18), shoot: off(-14), upload: off(-7), editor: '편집자1', st: { script: OK, shoot: OK, edit: OK, upload: OK } });
   for (i = 2; i <= 5; i += 1) reel('h', i, { round: '1월분', start: off(-3), end: off(27), topic: ['예약 방법', '준비물 정리', '자주 묻는 질문', '이용 후기'][i - 2], script: off(3), shoot: off(6), upload: off(9 + i * 3) });
-  // 실제로 한 날의 기록(시작·완료를 누른 날·실제 완료일). 릴스37은 예정일보다 늦었고, 대표님H 테스트 편은 회차 종료일도 넘겨 올렸다
+  // 실제로 한 날의 기록(시작·완료를 누른 날·실제 완료일). 릴스37은 예정일보다 늦었고, 대표님D 릴스04는 아직 편집 중이고, 대표님H 테스트 편은 회차 종료일도 넘겨 올렸다
   function past(id, days) {
     tasks.forEach(function (t) {
       var x = t.parent_id === id && days[t.step];
@@ -103,6 +103,7 @@
     });
   }
   past('a-r37', { script: [-29, -25], shoot: [0, -21], edit: [-18, -12], upload: [0, -7] });
+  past('d-r4', { script: [-9, -8], shoot: [0, -6] });
   past('h-r1', { script: [-20, -17], shoot: [0, -14], edit: [-11, -5], upload: [0, -2] });
   client('i', '대표님I');
   reel('i', 1, { round: '테스트', start: off(-6), end: off(24), topic: '가게 소개', script: off(-4), shoot: off(2), upload: off(6), st: { script: OK } });

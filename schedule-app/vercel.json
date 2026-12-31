@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "public",
+  "git": { "deploymentEnabled": { "claude/video-check-paths": false } },
   "functions": {
     "api/state.js": { "maxDuration": 15 },
     "api/tasks.js": { "maxDuration": 30 },
