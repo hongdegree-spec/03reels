@@ -48,7 +48,7 @@ async function loadClient(id) {
   if (!/^[0-9a-f]{32}$/.test(bare(id))) throw bad('대표님 정보를 찾지 못했어요.');
   const page = await N.getPage(id);
   if (!page || page.archived || page.in_trash || !N.hasMarker(page, P.clientSummary)) throw bad('이 앱에서 관리하는 대표님이 아니에요.', 403);
-  return { id: page.id, status: N.selectName(page.properties[P.clientCheckStatus]), title: N.pageTitle(page), name: D.bareName(N.pageTitle(page)), folderUrl: N.folderUrl(page.properties[P.clientFolder]), price: N.priceOf(page), field: N.mapClientPage(page).sample_field };
+  return { id: page.id, status: N.selectName(page.properties[P.clientCheckStatus]), title: N.pageTitle(page), name: D.bareName(N.pageTitle(page)), folderUrl: N.folderUrl(page.properties[P.clientFolder]), price: N.priceOf(page), field: N.mapClientPage(page).sample_field, renaming: !!N.mapClientPage(page).renaming };
 }
 function prefixOf(client, start) { return 'round:' + bare(client.id) + ':' + start + ':'; }
 async function roundRows(prefix) {
@@ -785,7 +785,16 @@ async function notShoot(client, body) {
   return {};
 }
 
-const JOBS = { spare: spare, reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, unpaid: record, insight: record, bill: bill, period: period, price: price, stop: stop, resume: resume, remove: remove, rename: R.rename, notshoot: notShoot };
+/* 계약 만료: 클라이언트 DB의 확인 상태만 바꾼다. 릴스·캘린더는 그대로 두고, 새 회차를 시작하면 다시 진행 중이 된다(2026-12-31 사용자 결정) */
+async function expire(client) {
+  if (client.renaming) throw bad('대표님 이름 수정이 덜 끝났어요. 먼저 마친 뒤 다시 눌러 주세요.', 409);
+  if (client.status === '계약만료') return {};
+  const patch = {};
+  patch[P.clientCheckStatus] = N.selectProp('계약만료');
+  await N.updatePage(client.id, patch);
+  return {};
+}
+const JOBS = { expire: expire, spare: spare, reels: makeReels, calendar: makeEvents, folders: makeFolders, skip: record, settle: record, unpaid: record, insight: record, bill: bill, period: period, price: price, stop: stop, resume: resume, remove: remove, rename: R.rename, notshoot: notShoot };
 
 module.exports = async function handler(req, res) {
   if ((req.method || 'GET').toUpperCase() !== 'POST') {
