@@ -2,7 +2,7 @@
 
 > 홍프로듀싱 스케줄·할일 웹 앱 (`hongdegree-spec/03reels` 저장소의 `schedule-app/` 폴더).
 > 배포: **Vercel 무료(Hobby)** · Root Directory `schedule-app` · `main` 브랜치 push 시 자동 배포.
-> 기준 문서: `../schedule-system/docs/00-service-blueprint.md` · 기능별 동작은 `../schedule-system/docs/07-functional-spec.md` · 아직 정하지 않은 것은 `../schedule-system/README.md` 6절
+> 기준 문서: `../schedule-system/docs/00-service-blueprint.md` · 기능별 동작은 `../schedule-system/docs/`의 `02-todo-tab/`·`03-clients-tab/`·`04-common-popups/` · 아직 정하지 않은 것은 `../schedule-system/README.md` 6절
 
 ## 1. 브랜치 규칙 — `main` 직접 push 금지
 - 작업 주체별 브랜치 접두어를 쓴다: `pickle/…`(신디) · `claude/…`(클로드 코드) · `codex/…`(ChatGPT Codex).

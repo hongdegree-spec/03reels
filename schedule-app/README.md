@@ -75,7 +75,7 @@
 - `업로드 = 주기별` — `주 1회` +7일 / `주 2회` 월~수는 +3일, 목~금은 +4일 / `격주` +14일. 주말이면 다음 월요일로 이동
 - 영업일 = 월~금 (주말만 제외, 공휴일 표는 두지 않음)
 - 한 달 편수 N편 → 릴스 `01..N` × 4단계(`script`·`shoot`·`edit`·`upload`) = `4N`개 업무 행
-- 담당자 기본값은 모든 단계 `미배정`. 특정인을 자동으로 넣지 않는다
+- 담당자 기본값은 모든 단계 `미배정`. 특정인을 자동으로 넣지 않는다. 다음 회차도 직전 회차 담당자를 이어받지 않는다
 - 단건 할 일은 제목 키워드로 단계를 추정합니다(업로드/게시 → 업로드, 촬영 → 촬영, 원고/대본/작성 → 원고, 편집/자막/썸네일/컷/영상 → 편집, 그 외 → 기타). 클라이언트 진행표의 `완료/총편수`는 사이클(`cycle:`) 행만 셉니다.
 
 ### 예시 — 최태영 · 4편 · 주 1회 · 첫 업로드 2027-01-19
@@ -142,7 +142,7 @@
 
 ### `POST /api/clients`
 
-> **2026-12-31 결정:** 새 클라이언트 등록은 두 단계다. 화면은 이 요청으로 클라이언트 DB 1행만 쓰고(`client_only: true`), 릴스와 할 일은 이어서 여는 회차 창(정산 확인 → 날짜)이 `POST /api/extend`(`do=reels`)로 만든다. 화면은 `shoot_date`와 `field`를 더 보내지 않는다. 기준은 `schedule-system/docs/03-page-clients.md` 5절이다. 아래는 `client_only` 없이 부를 때의 동작이다.
+> **2026-12-31 결정:** 새 클라이언트 등록은 두 단계다. 화면은 이 요청으로 클라이언트 DB 1행만 쓰고(`client_only: true`), 릴스와 할 일은 이어서 여는 회차 창(정산 확인 → 날짜)이 `POST /api/extend`(`do=reels`)로 만든다. 화면은 `shoot_date`와 `field`를 더 보내지 않는다. 기준은 `schedule-system/docs/03-clients-tab/2-new-client.md`다. 아래는 `client_only` 없이 부를 때의 동작이다.
 
 요청: `{ "name": "최태영", "monthly_count": 4, "contract_start": "2027-01-05", "contract_end": "", "shoot_date": "" }`
 
@@ -184,6 +184,8 @@
 연결 상태 확인: `GET /api/check` → `{ ready, items: [{ name, ok, note }] }`. 노션, 구글 키, 드라이브, 캘린더 4개를 확인만 합니다.
 
 자동 확인: `POST /api/check` → `{ changed: { edit, date }, asks, errors }`. 드라이브의 새 편집본은 `검토 요청`으로, 캘린더에서 옮긴 앱 일정은 노션 날짜로 반영합니다. 구글 연결 키가 없으면 아무것도 하지 않습니다. 규칙은 `schedule-system/docs/05-sync-and-data-rules.md` 3-4, 10분 자동 실행은 `google/auto-check.gs`입니다.
+
+`담당자 정하기` 창은 끝난 단계까지 원고·촬영·편집·업로드를 모두 보여 주고, 바꾼 칸만 저장합니다. 릴스 줄에는 지금 단계의 담당자만 보입니다.
 
 담당자 저장 요청: `{ "id": "업무 페이지 ID", "assignee": "이름", "people": ["노션 사용자 ID"], "editor": "편집자", "start": true }`
 
@@ -278,10 +280,10 @@ schedule-app/
 ## 7. 화면 구성
 
 - **테스트 미리보기**: 주소 끝에 `?demo=1`을 붙이면 가상 데이터로 모든 화면을 눌러 볼 수 있다(`public/demo.js`). 노션·드라이브·캘린더에는 저장되지 않는다
-- 화면과 버튼은 `schedule-system/docs/00-service-blueprint.md` 2·5절과 `02-page-todo-urgent.md` 2절을 따른다. 대표님 탭은 `03-page-clients.md`, 창은 `04-modals-and-flows.md`에 있다
-- 어떤 기능이 있고 언제 막히는지는 `07-functional-spec.md`에 있다. 대표님 카드의 `대표님 삭제`를 코드에서는 아카이브라고 부르고, 확인 창을 거쳐 `DELETE /api/clients`를 부른다
+- 화면과 버튼은 `schedule-system/docs/00-service-blueprint.md` 2·5절과 `02-todo-tab/1-urgent.md` 2절을 따른다. 대표님 탭은 `03-clients-tab/`, 여러 화면에서 쓰는 팝업은 `04-common-popups/`에 있다
+- 어떤 기능이 있고 언제 막히는지는 위 화면별 문서의 버튼 표에 있다. 대표님 카드의 `대표님 삭제`를 코드에서는 아카이브라고 부르고, 확인 창을 거쳐 `DELETE /api/clients`를 부른다
 - **`+ 클라이언트` 모달**: 대표님명*(칸 안 `노션에서 선택 +`, 누르면 목록 모달) · 월 편수*(1~6 또는 숫자로 직접 입력, 기본 4) · 계약 시작일* · 계약 종료일*(한 달 자동 또는 직접)
-  - 등록하면 대표님 행만 저장하고 바로 회차 창(정산 확인 → 날짜)으로 넘어간다. 칸과 달력 규칙은 `schedule-system/docs/03-page-clients.md` 5절
+  - 등록하면 대표님 행만 저장하고 바로 회차 창(정산 확인 → 날짜)으로 넘어간다. 칸과 달력 규칙은 `schedule-system/docs/03-clients-tab/2-new-client.md`
 - **오류 표시**: 상단 배너(노션 오류·토큰 미설정 안내), 모달 내 오류, 토스트(성공/실패)
 
 ---
