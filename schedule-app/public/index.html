@@ -917,6 +917,7 @@
   .ex-slots .ex-pick small, .ex-list small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; line-height: 19px; color: var(--muted); }
   .ex-slots .ex-pick small.ok, .ex-list small.ok { color: var(--green); }
   .ex-slots .ex-pick small.go, .ex-list small.go { color: var(--text-2); }
+  .ex-list li.off label { opacity: .4; cursor: default; }
   .ex-list { list-style: none; margin: 0; padding: 0; }
   .ex-list li { border-top: 1px solid #e5e8eb; }
   .ex-list li:first-child { border-top: 0; }
@@ -4677,14 +4678,16 @@
     var p = ext.pick;
     var list = p.field ? samplesOf(p.field) : ext.spare.reels;
     var own = ext.spare.reels.length ? [['', '이 대표님 ' + ext.spare.reels.length]] : [];
-    function row(id, text, note, cls) {
-      return '<li><label><input type="radio" name="ext-reel" data-ext-in="reel" value="' + esc(id) + '"' + (p.id === id ? ' checked' : '') + '><span class="sc-name">' + esc(text) + '<small class="' + cls + '">' + esc(note) + '</small></span></label></li>';
+    function row(id, text, note, cls, off) {
+      return '<li' + (off ? ' class="off"' : '') + '><label><input type="radio" name="ext-reel" data-ext-in="reel" value="' + esc(id) + '"' + (p.id === id ? ' checked' : '') + (off ? ' disabled' : '') + '><span class="sc-name">' + esc(text) + '<small class="' + cls + '">' + esc(note) + '</small></span></label></li>';
     }
     return '<section class="sc-sec">' + (sampleFields().length ? fieldChips('data-ext-tab', p.field, own) : '') + '<ul class="ex-list">' + list.map(function (r) {
+      // 다른 편에서 이미 고른 릴스는 흐리게 두고 고를 수 없다
       var at = ext.use.indexOf(r.id);
+      var off = at >= 0 && at !== p.at;
       var t = scriptText(r);
-      return row(r.id, reelText(r), [t[0], at >= 0 && at !== p.at ? (at + 1) + '편에 넣음' : ''].filter(Boolean).join(' · '), t[1]);
-    }).join('') + row('', '새로 만들기', '주제와 원고는 나중에 정해요', '') + '</ul><p class="sc-note">다른 편에 넣은 릴스를 고르면 서로 바뀌어요.</p></section>';
+      return row(r.id, reelText(r), [t[0], off ? (at + 1) + '편에 넣음' : ''].filter(Boolean).join(' · '), t[1], off);
+    }).join('') + row('', '새로 만들기', '주제와 원고는 나중에 정해요', '') + '</ul></section>';
   }
   function useText() {
     var old = ext.use.filter(Boolean).length;
@@ -4931,9 +4934,6 @@
   function submitExt(e) {
     e.preventDefault();
     if (ext && ext.view === 'pick') {
-      var twin = ext.pick.id ? ext.use.indexOf(ext.pick.id) : -1;
-      // 다른 편에 넣어 둔 릴스를 고르면 서로 바꾼다
-      if (twin >= 0) ext.use[twin] = ext.use[ext.pick.at];
       ext.use[ext.pick.at] = ext.pick.id;
       closePick();
       return;
