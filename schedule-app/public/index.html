@@ -484,14 +484,15 @@
   .sc-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-2); }
   .sc-note.bad { color: var(--red); font-weight: 600; }
   .form-error .link-btn { display: block; margin-top: 6px; }
-  /* 새 클라이언트: 대표님명 칸 + 노션에서 선택 */
-  .c-name-row { display: flex; gap: 8px; }
-  .c-name-in { position: relative; flex: 1; min-width: 0; }
-  .c-name-in .field-input { width: 100%; }
-  .c-name-in .field-input[readonly] { padding-right: 48px; text-overflow: ellipsis; }
+  /* 새 클라이언트(2026-12-31 사용자 지시): 대표님명 70% · 편수 30%. 대표님명 칸 안 오른쪽은 비었으면 ‘+ 노션’, 글자가 있으면 ✕ 하나만 */
+  .c-top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); gap: 10px; }
+  .c-name-in { position: relative; }
+  .c-name-in .field-input { width: 100%; padding-right: 76px; }
+  .c-name-in.has .field-input { padding-right: 46px; text-overflow: ellipsis; }
   .c-name-in .field-input[readonly]:focus { background: var(--surface-2); box-shadow: none; }
-  .c-x { position: absolute; top: 0; right: 0; width: 44px; height: 48px; border: 0; background: none; font-size: 14px; color: var(--text-2); cursor: pointer; }
-  .c-name-row .btn { flex-shrink: 0; height: 48px; }
+  .c-in { position: absolute; top: 0; right: 0; height: 48px; border: 0; background: none; font: inherit; font-size: 14px; cursor: pointer; }
+  .c-plus { padding: 0 14px 0 10px; font-weight: 600; color: var(--accent-ink); }
+  .c-x { width: 46px; color: var(--text-2); }
   .c-linked { margin: 0; font-size: 14px; font-weight: 600; line-height: 21px; color: var(--green); }
   .c-picks { padding-top: 8px; }
   .c-picks h4 { margin: 14px 0 0; font-size: 13px; font-weight: 600; line-height: 19px; color: var(--muted); }
@@ -500,7 +501,7 @@
   .c-pick { display: block; width: 100%; min-height: 44px; padding: 10px 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
   .c-pick b { display: block; font-size: 15px; font-weight: 600; line-height: 22px; color: var(--text); }
   .c-pick small { display: block; font-size: 13px; line-height: 19px; color: var(--muted); }
-  .c-x:focus-visible, .c-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+  .c-in:focus-visible, .c-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
   .sc-sec { border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; }
   .sc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
   .sc-top h3 { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
@@ -1127,13 +1128,25 @@
     </div>
 
     <div class="field" id="c-name-box">
-      <label class="field-label" for="c-name">대표님명 <em>*</em></label>
-      <div class="c-name-row">
-        <div class="c-name-in">
-          <input class="field-input" id="c-name" type="text" maxlength="40" placeholder="예: 홍길동" required>
-          <button class="c-x" id="btn-c-unlink" type="button" aria-label="노션 연결을 풀고 새로 입력" hidden>✕</button>
+      <div class="c-top">
+        <div class="field">
+          <label class="field-label" for="c-name">대표님명 <em>*</em></label>
+          <div class="c-name-in" id="c-name-in">
+            <input class="field-input" id="c-name" type="text" maxlength="40" placeholder="예: 홍길동" required>
+            <button class="c-in c-plus" id="btn-c-notion" type="button" aria-label="노션에서 대표님 선택" aria-expanded="false" aria-controls="c-link-box">+ 노션</button>
+            <button class="c-in c-x" id="btn-c-clear" type="button" aria-label="입력한 이름 지우기" hidden>✕</button>
+          </div>
         </div>
-        <button class="btn" id="btn-c-notion" type="button" aria-expanded="false" aria-controls="c-link-box">노션에서 선택</button>
+        <label class="field">
+          <span class="field-label">월 진행 편수 <em>*</em></span>
+          <select class="field-input" id="c-count">
+            <option value="2">2편</option>
+            <option value="3">3편</option>
+            <option value="4" selected>4편</option>
+            <option value="5">5편</option>
+            <option value="6">6편</option>
+          </select>
+        </label>
       </div>
       <p class="c-linked" id="c-linked" role="status" hidden>노션 클라이언트 DB에 연결됨</p>
       <p class="sc-note" id="c-link-note" hidden></p>
@@ -1141,16 +1154,6 @@
     </div>
 
     <div class="form-grid">
-      <label class="field span-2">
-        <span class="field-label">월 진행 편수 <em>*</em></span>
-        <select class="field-input" id="c-count">
-          <option value="2">2편</option>
-          <option value="3">3편</option>
-          <option value="4" selected>4편</option>
-          <option value="5">5편</option>
-          <option value="6">6편</option>
-        </select>
-      </label>
       <label class="field">
         <span class="field-label">계약 시작일 <em>*</em></span>
         <input id="c-start" type="hidden" value=""><button class="field-input dfield" type="button" data-day-for="c-start" data-name="계약 시작일"></button>
@@ -5175,17 +5178,25 @@
     document.body.classList.add('modal-open');
     linkLoad = null;
     openLinkBox(false);
-    if (clientLink) unlinkClient();
+    if (clientLink) clearClientName();
     else showClientLink();
     loadClientFields();
     setTimeout(function () { $('c-name').focus(); }, 60);
   }
 
-  /* ─ 노션에서 선택: 노션 클라이언트 DB에 이미 있는 대표님을 골라 연결한다(2026-12-31 사용자 결정: 탭 없이 대표님명 칸 옆 버튼 하나) ─ */
+  /* ─ + 노션: 노션 클라이언트 DB에 이미 있는 대표님을 골라 연결한다
+     (2026-12-31 사용자 결정: 탭 없이 대표님명 칸 안의 글자 버튼 하나. 글자가 있으면 사라지고 ✕만 남는다. ✕로 비우면 다시 나온다) ─ */
+  function showNameButton() {
+    var has = !!$('c-name').value;
+    $('c-name-in').classList.toggle('has', has);
+    $('btn-c-notion').hidden = has;
+    $('btn-c-clear').hidden = !has;
+    $('btn-c-clear').setAttribute('aria-label', clientLink ? '노션 연결을 풀고 새로 입력' : '입력한 이름 지우기');
+  }
   function showClientLink() {
     var c = clientLink;
     $('c-name').readOnly = !!c;
-    $('btn-c-unlink').hidden = !c;
+    showNameButton();
     $('c-linked').hidden = !c;
     $('c-link-note').hidden = !c;
     $('c-link-note').textContent = !c ? '' : '등록하면 이 행에 일정만 채우고 이름·폴더·결제는 그대로 둬요. 나중에 삭제해도 행은 지우지 않고 연결 전으로 되돌려요.' +
@@ -5218,7 +5229,7 @@
     box.innerHTML = '<p class="sc-note">노션에서 찾고 있어요.</p>';
     var list;
     try { list = await own; } catch (err) {
-      if (!linkLoad) box.innerHTML = '<p class="sc-note bad">' + esc((err && err.message) || '목록을 불러오지 못했어요.') + '</p><p class="sc-note">‘노션에서 선택’을 다시 누르면 한 번 더 찾아요.</p>';
+      if (!linkLoad) box.innerHTML = '<p class="sc-note bad">' + esc((err && err.message) || '목록을 불러오지 못했어요.') + '</p><p class="sc-note">‘+ 노션’을 다시 누르면 한 번 더 찾아요.</p>';
       return;
     }
     if (linkLoad !== own) return;
@@ -5268,10 +5279,12 @@
     openLinkBox(false);
     showClientLink();
   }
-  function unlinkClient() {
+  /* 대표님명을 비운다. 노션에서 고른 대표님이면 연결도 푼다 */
+  function clearClientName() {
     clientLink = null;
     undoClientFill();
     $('c-name').value = '';
+    $('modal-error').hidden = true;
     pickers['c-cal'].month = '';
     showClientLink();
   }
@@ -5283,10 +5296,10 @@
     var c = null;
     try {
       c = (await own).filter(function (x) { return x.id === id; })[0];
-      if (!c) msg = '그 대표님을 목록에서 찾지 못했어요. ‘노션에서 선택’에서 골라 주세요.';
+      if (!c) msg = '그 대표님을 목록에서 찾지 못했어요. 이름을 지우고 ‘+ 노션’에서 골라 주세요.';
     } catch (err) { msg = (err && err.message) || '목록을 불러오지 못했어요.'; }
     if ($('client-modal').hidden || submittingClient || (c && linkLoad !== own)) return;
-    if (c) { pickLink(c); $('btn-c-notion').focus(); return; }
+    if (c) { pickLink(c); $('btn-c-clear').focus(); return; }
     errEl.textContent = msg;
     errEl.hidden = false;
   }
@@ -5302,7 +5315,7 @@
     $('btn-cancel-modal').disabled = on;
     $('btn-close-modal').disabled = on;
     $('btn-c-notion').disabled = on;
-    $('btn-c-unlink').disabled = on;
+    $('btn-c-clear').disabled = on;
     if (on) $('btn-submit-client').textContent = '노션에 등록하는 중…';
     else showClientDates();
   }
@@ -5740,12 +5753,13 @@
     });
     $('client-form').addEventListener('submit', submitClientForm);
     $('btn-c-notion').addEventListener('click', function () { if (!submittingClient) openLinkBox($('c-link-box').hidden); });
-    $('btn-c-unlink').addEventListener('click', function () { if (submittingClient) return; unlinkClient(); $('c-name').focus(); });
+    $('btn-c-clear').addEventListener('click', function () { if (submittingClient) return; clearClientName(); $('c-name').focus(); });
+    $('c-name').addEventListener('input', function () { showNameButton(); if (this.value) openLinkBox(false); });
     $('c-link-box').addEventListener('click', async function (e) {
       var b = e.target.closest('[data-c-pick]');
       if (!b || submittingClient || !linkLoad) return;
       var c = (await linkLoad).filter(function (x) { return x.id === b.getAttribute('data-c-pick'); })[0];
-      if (c) { pickLink(c); $('btn-c-notion').focus(); }
+      if (c) { pickLink(c); $('btn-c-clear').focus(); }
     });
     $('c-auto').addEventListener('change', onClientAuto);
     $('c-field').addEventListener('change', showClientDates);
