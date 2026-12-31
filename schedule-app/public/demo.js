@@ -12,6 +12,12 @@
   function pad(n) { return String(n).padStart(2, '0'); }
   function link(id) { return 'https://drive.google.com/drive/folders/demo-' + id; }
   var clients = [];
+  // 노션 클라이언트 DB에는 있지만 이 앱에 아직 없는 대표님 (노션에서 불러오기 후보)
+  var waiting = [
+    { id: 'w1', name: '대표님D', check_status: '테스트 진행', test: false, monthly_count: 4, first_upload: '', shoot_date: '', task_count: 3, ended: false, notion_url: 'https://www.notion.so/demo', created_time: '' },
+    { id: 'w2', name: '대표님E (상담)', check_status: '', test: true, monthly_count: null, first_upload: '', shoot_date: '', task_count: 0, ended: false, notion_url: 'https://www.notion.so/demo', created_time: '' },
+    { id: 'w3', name: '대표님F', check_status: '계약만료', test: false, monthly_count: 3, first_upload: '', shoot_date: '', task_count: 8, ended: true, notion_url: 'https://www.notion.so/demo', created_time: '' }
+  ];
   var tasks = [];
   var files = {};  // 상위 릴스 id → 드라이브에서 찾은 파일
 
@@ -82,6 +88,13 @@
   [['f', off(-30), today], ['g', off(-38), off(-8)]].forEach(function (x) {
     for (i = 1; i <= 2; i += 1) reel(x[0], i, { round: '1회차', start: x[1], end: x[2], topic: ['첫 상담 안내', '자주 받는 질문'][i - 1], script: x[1], shoot: off(5, x[1]), upload: off(12 + i, x[1]), st: { script: OK, shoot: OK, edit: OK, upload: OK } });
   });
+  // 대표님H: 테스트 1편 뒤 정식 4편. 테스트 편은 정식 회차 카드에 배지로 함께 보인다 · 대표님I: 테스트만 진행
+  client('h', '대표님H');
+  reel('h', 1, { round: '테스트', start: off(-20), end: off(-4), topic: '첫 방문 안내', script: off(-18), shoot: off(-14), upload: off(-7), editor: '편집자1', st: { script: OK, shoot: OK, edit: OK, upload: OK } });
+  for (i = 2; i <= 5; i += 1) reel('h', i, { round: '1월분', start: off(-3), end: off(27), topic: ['예약 방법', '준비물 정리', '자주 묻는 질문', '이용 후기'][i - 2], script: off(3), shoot: off(6), upload: off(9 + i * 3) });
+  client('i', '대표님I');
+  reel('i', 1, { round: '테스트', start: off(-6), end: off(24), topic: '가게 소개', script: off(-4), shoot: off(2), upload: off(6), st: { script: OK } });
+  clients[clients.length - 1].check_status = '테스트 진행';
   // 대표님Z: 등록만 하고 회차가 없음. 대표님 카드의 첫 회차 시작하기
   client('z', '대표님Z');
   // 분야별 공통 샘플 원고. 회차에 넣기 전에는 할 일에 나오지 않는다
@@ -136,6 +149,13 @@
       });
       return { ok: true };
     }
+    if (b['do'] === 'rename') {
+      var rc = clients.filter(function (c) { return c.id === b.client_id; })[0];
+      if (clients.some(function (c) { return c !== rc && c.name === b.to; })) return fail('‘' + b.to + '’ 대표님이 이미 있어요. 다른 이름을 써 주세요.');
+      rc.name = b.to;
+      tasks.forEach(function (t) { if (t.client_id === rc.id) t.client_name = b.to; });
+      return { ok: true, name: b.to };
+    }
     if (b['do'] === 'price') { clients.filter(function (c) { return c.id === b.client_id; })[0].price = b.amount === '' ? null : Number(b.amount); return { ok: true }; }
     if (b['do'] === 'stop' || b['do'] === 'resume') {
       tasks = tasks.filter(function (t) { return t.gen_key !== 'stop:' + b.client_id + ':' + b.start; });
@@ -163,9 +183,9 @@
     if (b['do'] === 'settle' || b['do'] === 'insight') { record(b['do'], b.client_id, b.start); return { ok: true }; }
     if (b['do'] === 'spare') {
       var tops = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
-      var free = tops.filter(function (t) { return !t.round_start; });
+      var free = tops.filter(function (t) { return !t.round_start && t.status !== OK; });
       function info(t) {
-        return { id: t.id, no: Number(/\d+/.exec(t.title)[0]), topic: t.topic, why: t.status === '대기' ? '' : '이미 ' + t.status + '이에요', steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
+        return { id: t.id, no: Number(/\d+/.exec(t.title)[0]), topic: t.topic, why: '', upload: t.due, steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
       }
       return { ok: true, next: Math.max.apply(null, [0].concat(tops.map(function (t) { return info(t).no; }))) + 1, reels: free.map(info).filter(function (x) { return !x.why; }), locked: free.map(info).filter(function (x) { return x.why; }),
         samples: pool.filter(function (x) { return !x.used && !fields.some(function (f) { return f.name === x.field && f.hidden; }); }),
@@ -177,6 +197,7 @@
       var no = Math.max.apply(null, [0].concat(old.map(function (t) { return Number(/\d+/.exec(t.title)[0]); })));
       var round = Math.max.apply(null, [0].concat(old.map(function (t) { return parseInt(t.round, 10) || 0; }))) + 1;
       var name = b.test ? '테스트' : round + '회차';
+      clients.forEach(function (c) { if (c.id === b.client_id) c.check_status = b.test ? '테스트 진행' : '진행 중'; });
       b.uploads.forEach(function (d, n) {
         var old = byId((b.use || [])[n]);
         var smp = pool.filter(function (x) { return x.id === (b.use || [])[n]; })[0];
@@ -213,6 +234,19 @@
     mine.forEach(function (t) { t.calendar_linked = true; });
     return { ok: true, created: mine.length + 2, linked: 0, moved: 0 };
   }
+  // 계약이 끝난 대표님: 대표님 탭 아래 '계약만료' 묶음에만 보인다
+  client('z', '대표님G (1차 계약 · 마감)');
+  clients[clients.length - 1].check_status = '계약만료';
+  // 계약 시작일부터 고른 종료일까지(안 고르면 한 달). 실제 계산(api/_notion.js planMonth)을 흉내만 낸다
+  function monthOf(b, n) {
+    var st = b.contract_start || today;
+    var shoot = b.shoot_date || off(9, st);
+    var end = b.contract_end || off(29, st);
+    var gap = Math.max(1, Math.floor(((Date.parse(end) - Date.parse(shoot)) / 86400000 - 3) / b.monthly_count));
+    return { round: '1회차', start: st, end: end, script: off(3, st), shoot: shoot, upload: off(3 + n * gap, shoot) };
+  }
+  // 등록 1단계: 대표님 행에 편수와 계약 기간만 적는다
+  function firstStep(c, b) { c.monthly_count = b.monthly_count; c.contract_start = b.contract_start; c.period = b.contract_start + ' ~ ' + b.contract_end; }
   function answer(path, method, b, query) {
     if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, people: [{ id: 'demo-guest-1', name: '게스트1 (예시)' }, { id: 'demo-guest-2', name: '게스트2 (예시)' }], editors: ['편집자1', '편집자2', '편집자3'], fetched_at: new Date().toISOString() };
     if (!google && path === '/api/drive') return { ok: true, configured: false, reels: [] };
@@ -256,13 +290,32 @@
       if (b['do'] === 'rename') { pool.forEach(function (x) { if (x.field === fd.name) x.field = b.to; }); fd.name = b.to; }
       return { ok: true, fields: fieldList() };
     }
+    if (path === '/api/clients' && method === 'GET') return { ok: true, candidates: waiting };
+    if (path === '/api/clients' && method === 'POST' && b.link_id) {
+      var w = waiting.filter(function (x) { return x.id === b.link_id; })[0];
+      if (!w) return fail('고른 대표님을 노션 클라이언트 DB에서 찾지 못했어요. 목록을 새로 불러와 주세요.');
+      waiting = waiting.filter(function (x) { return x !== w; });
+      client(w.id, w.name);
+      var lc = clients[clients.length - 1];
+      lc.linked = true;
+      lc.monthly_count = b.monthly_count;
+      if (b.client_only) { firstStep(lc, b); return { ok: true, client_page_id: w.id, created_client: false, linked_client: true, created_tasks: 0 }; }
+      if (b.field) { lc.sample_field = b.field; return { ok: true, client_page_id: w.id, created_client: false, linked_client: true, created_tasks: 0 }; }
+      for (var ln = 0; ln < b.monthly_count; ln += 1) {
+        reel(w.id, ln + 1, monthOf(b, ln));
+      }
+      return { ok: true, client_page_id: w.id, created_client: false, linked_client: true, created_tasks: b.monthly_count * 4 };
+    }
     if (path === '/api/clients' && method === 'POST') {
+      var same = waiting.filter(function (x) { return x.name.replace(/\s*\(.*$/, '') === b.name; });
+      if (!b.force && same.length) return { ok: false, exists: true, match: same.map(function (x) { return { id: x.id, name: x.name }; }), error: '노션에 ‘' + b.name + '’ 대표님이 이미 있어요. 새로 만들면 겹쳐요. 아래 버튼으로 그 행과 연결하시거나, 그래도 새로 만들려면 한 번 더 눌러 주세요.' };
       if (b.field) { client('n' + clients.length, b.name); clients[clients.length - 1].sample_field = b.field; clients[clients.length - 1].monthly_count = b.monthly_count; return { ok: true, client_page_id: clients[clients.length - 1].id, created_client: true, created_tasks: 0 }; }
       if (!b.force && clients.some(function (c) { return c.name === b.name; })) return { ok: false, exists: true, error: '노션에 ‘' + b.name + '’ 대표님이 이미 있어요. 새로 만들면 겹쳐요. 그래도 만들려면 한 번 더 눌러 주세요.' };
       var id = 'n' + clients.length;
       client(id, b.name);
+      if (b.client_only) { firstStep(clients[clients.length - 1], b); return { ok: true, client_page_id: id, created_client: true, created_tasks: 0 }; }
       for (var n = 0; n < b.monthly_count; n += 1) {
-        reel(id, n + 1, { round: '1회차', start: off(-14, b.first_upload), end: off(16, b.first_upload), shoot: b.shoot_date || off(-7, b.first_upload), script: off(-11, b.first_upload), upload: off(n * ({ weekly: 7, twice_weekly: 3, biweekly: 14 }[b.cadence] || 7), b.first_upload) });
+        reel(id, n + 1, monthOf(b, n));
       }
       return { ok: true, created_client: true, created_tasks: b.monthly_count * 4 };
     }
