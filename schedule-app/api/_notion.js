@@ -320,6 +320,69 @@ function buildUploadDates(firstDt, count, cadence) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 계약 시작일 기준 한 달 (2026-12-31 사용자 결정: 계약 시작일부터 한 달로 진행)  */
+/* index.html의 monthPlan(다음 회차 시작 창)과 같은 규칙이다                  */
+/* ------------------------------------------------------------------ */
+
+// 자동으로 날짜를 잡을 때 피하는 공휴일(대체공휴일 포함). public/index.html HOLIDAYS와 같게 유지한다
+const HOLIDAYS = ['2026-12-25', '2027-01-01', '2027-02-08', '2027-02-09', '2027-03-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-07-19', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-04', '2027-10-11', '2027-12-27'];
+const SHOOT_WITHIN = 9;  // 계약 시작일 + 9일 안에 촬영한다
+
+function ymdPlus(ymd, n) { return toYmd(addDays(parseYmd(ymd), n)); }
+function offDay(ymd) { return isWeekend(parseYmd(ymd)) || HOLIDAYS.indexOf(ymd) !== -1; }
+/** n이 없으면 쉬는 날일 때만 step 방향으로 옮기고, 있으면 영업일로 n일 옮긴다 */
+function workday(ymd, step, n) {
+  let d = ymd;
+  let left = n || 0;
+  while (left || offDay(d)) {
+    d = ymdPlus(d, step);
+    if (left && !offDay(d)) left -= 1;
+  }
+  return d;
+}
+/** 시작일부터 한 달의 마지막 날 (11/20 → 12/19) */
+function monthEndYmd(start) {
+  const d = parseYmd(start);
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth() + 1;
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return toYmd(addDays(new Date(Date.UTC(y, m, Math.min(d.getUTCDate(), last))), -1));
+}
+/**
+ * 계약 시작일로 한 달 일정을 잡는다
+ * - 기간 = 시작일 ~ 한 달 뒤 전날
+ * - 원고 = 시작일 + 3일(쉬는 날이면 그 전 평일). 늦게 등록했으면 오늘 기준
+ * - 촬영 = 시작일 + 9일(쉬는 날이면 그 전 평일). 직접 고른 촬영일이 있으면 그 날
+ * - 첫 업로드 = 촬영 + 3영업일. 나머지는 첫 업로드부터 기간 끝까지의 평일을 편수로 나눈 날짜
+ *   (schedule-system/docs/05 3-3, D-2를 2026-12-31 이 방식으로 통일)
+ */
+function planMonth(start, count, shootTyped, today) {
+  const end = monthEndYmd(start);
+  const from = start < today && today < end ? today : start;
+  let script = workday(ymdPlus(from, 3), -1);
+  if (script <= from) script = workday(ymdPlus(from, 1), 1);
+  const last = workday(ymdPlus(start, SHOOT_WITHIN), -1);
+  if (last > from && script >= last) script = workday(last, -1, 1);
+  if (script < from) script = from;
+  let shoot = last > from ? last : workday(script, 1, 1);
+  if (shootTyped) {
+    shoot = shootTyped;
+    if (script >= shoot) script = workday(shoot, -1, 1);
+  }
+  const first = workday(shoot, 1, 3);
+  const all = [];
+  for (let d = first; d <= end || !all.length; d = workday(d, 1, 1)) all.push(d);
+  const uploads = [];
+  for (let i = 0; i < count; i += 1) uploads.push(all[Math.floor(i * all.length / count)]);
+  const edits = uploads.map(function (up) {
+    let e = workday(up, -1, 2);
+    if (e < shoot) e = workday(shoot, 1, 2);
+    return e;
+  });
+  return { start: start, end: end, script: script, shoot: shoot, uploads: uploads, edits: edits };
+}
+
+/* ------------------------------------------------------------------ */
 /* 일정 생성 규칙                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -332,6 +395,7 @@ function buildUploadDates(firstDt, count, cadence) {
  * - 키 = cycle:{name}:{YYYY-MM}:{NN}:{step}
  */
 function buildCycle(input) {
+  if (input && parseYmd(input.contract_start)) return buildMonthCycle(input);
   const name = String(input && input.name ? input.name : '').trim();
   const firstParsed = parseYmd(input && input.first_upload) || parseYmd('2027-01-19');
   let monthly = Number(input && input.monthly_count);
@@ -385,6 +449,41 @@ function buildCycle(input) {
   };
 }
 
+/** 계약 시작일 기준 한 달 사이클. 키·반환 모양은 buildCycle과 같다(월 태그는 계약 시작일의 달) */
+function buildMonthCycle(input) {
+  const name = String(input && input.name ? input.name : '').trim();
+  let monthly = Number(input && input.monthly_count);
+  if (!isFinite(monthly) || !monthly) monthly = 4;
+  monthly = Math.min(6, Math.max(2, Math.round(monthly)));
+  const start = toYmd(parseYmd(input.contract_start));
+  const typed = parseYmd(input && input.shoot_date) ? toYmd(parseYmd(input.shoot_date)) : '';
+  const plan = planMonth(start, monthly, typed, input.today || todayKst());
+  const monthTag = start.slice(0, 7);
+  const reels = plan.uploads.map(function (up, i) {
+    const idx = String(i + 1).padStart(2, '0');
+    const tasks = STEPS.map(function (st) {
+      const due = st.key === 'script' ? plan.script : st.key === 'shoot' ? plan.shoot : st.key === 'edit' ? plan.edits[i] : up;
+      return { key: 'cycle:' + name + ':' + monthTag + ':' + idx + ':' + st.key, step: st.key, stage: st.stage, short: st.short, assignee: st.assignee, due: due, no: idx, index: i + 1 };
+    });
+    return { index: i + 1, no: idx, upload: up, tasks: tasks };
+  });
+  return {
+    name: name,
+    monthlyCount: monthly,
+    cadence: 'even',
+    cadenceLabel: '기간 안에 고르게',
+    firstUpload: plan.uploads[0],
+    requestedFirstUpload: plan.uploads[0],
+    shoot: plan.shoot,
+    script: plan.script,
+    monthTag: monthTag,
+    contractStart: start,
+    contractEnd: plan.end,
+    rule: '계약 시작일부터 한 달/원고=시작+3일/촬영=시작+' + SHOOT_WITHIN + '일까지/업로드=촬영+3영업일부터 기간 끝까지 고르게(쉬는 날 피함)',
+    reels: reels,
+  };
+}
+
 function buildCycleRuleText(cycle) {
   return (
     MARKER +
@@ -395,6 +494,7 @@ function buildCycleRuleText(cycle) {
 }
 
 function buildCycleTaskRuleText(cycle, task) {
+  if (cycle.rule) return MARKER + ' 단계=' + task.stage + ' · 담당자=' + task.assignee + ' · 규칙=' + cycle.rule;
   return (
     MARKER +
     ' 단계=' +
@@ -997,6 +1097,8 @@ module.exports = {
   prevBizDay: prevBizDay,
   bizDayShift: bizDayShift,
   buildUploadDates: buildUploadDates,
+  planMonth: planMonth,
+  monthEndYmd: monthEndYmd,
   buildCycle: buildCycle,
   buildCycleRuleText: buildCycleRuleText,
   buildCycleTaskRuleText: buildCycleTaskRuleText,

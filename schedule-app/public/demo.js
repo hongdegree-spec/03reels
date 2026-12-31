@@ -219,6 +219,13 @@
     mine.forEach(function (t) { t.calendar_linked = true; });
     return { ok: true, created: mine.length + 2, linked: 0, moved: 0 };
   }
+  // 계약 시작일부터 한 달. 실제 계산(api/_notion.js planMonth)을 흉내만 낸다
+  function monthOf(b, n) {
+    var st = b.contract_start || today;
+    var shoot = b.shoot_date || off(9, st);
+    var gap = Math.max(1, Math.floor((29 - Math.max(0, (Date.parse(shoot) - Date.parse(st)) / 86400000) - 3) / b.monthly_count));
+    return { round: '1회차', start: st, end: off(29, st), script: off(3, st), shoot: shoot, upload: off(3 + n * gap, shoot) };
+  }
   function answer(path, method, b, query) {
     if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, people: [{ id: 'demo-guest-1', name: '게스트1 (예시)' }, { id: 'demo-guest-2', name: '게스트2 (예시)' }], editors: ['편집자1', '편집자2', '편집자3'], fetched_at: new Date().toISOString() };
     if (!google && path === '/api/drive') return { ok: true, configured: false, reels: [] };
@@ -273,7 +280,7 @@
       lc.monthly_count = b.monthly_count;
       if (b.field) { lc.sample_field = b.field; return { ok: true, client_page_id: w.id, created_client: false, linked_client: true, created_tasks: 0 }; }
       for (var ln = 0; ln < b.monthly_count; ln += 1) {
-        reel(w.id, ln + 1, { round: '1회차', start: off(-14, b.first_upload), end: off(16, b.first_upload), shoot: b.shoot_date || off(-7, b.first_upload), script: off(-11, b.first_upload), upload: off(ln * ({ weekly: 7, twice_weekly: 3, biweekly: 14 }[b.cadence] || 7), b.first_upload) });
+        reel(w.id, ln + 1, monthOf(b, ln));
       }
       return { ok: true, client_page_id: w.id, created_client: false, linked_client: true, created_tasks: b.monthly_count * 4 };
     }
@@ -285,7 +292,7 @@
       var id = 'n' + clients.length;
       client(id, b.name);
       for (var n = 0; n < b.monthly_count; n += 1) {
-        reel(id, n + 1, { round: '1회차', start: off(-14, b.first_upload), end: off(16, b.first_upload), shoot: b.shoot_date || off(-7, b.first_upload), script: off(-11, b.first_upload), upload: off(n * ({ weekly: 7, twice_weekly: 3, biweekly: 14 }[b.cadence] || 7), b.first_upload) });
+        reel(id, n + 1, monthOf(b, n));
       }
       return { ok: true, created_client: true, created_tasks: b.monthly_count * 4 };
     }

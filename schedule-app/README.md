@@ -142,12 +142,13 @@
 
 ### `POST /api/clients`
 
-요청: `{ "name": "최태영", "monthly_count": 4, "first_upload": "2027-01-19", "cadence": "weekly", "shoot_date": "" }`
+요청: `{ "name": "최태영", "monthly_count": 4, "contract_start": "2027-01-05", "shoot_date": "" }`
 
-- `cadence`: `weekly`(주 1회) | `twice_weekly`(주 2회) | `biweekly`(격주)
+- `contract_start`: 계약 시작일. 그날부터 한 달이 회차 기간이고, 원고 +3일 · 촬영 +9일 마지노선 · 업로드는 촬영 +3영업일부터 기간 끝까지 고르게(`api/_notion.js planMonth`, 다음 회차 시작하기와 같은 규칙). `shoot_date`는 계약 기간 안이어야 합니다.
+- 예전 방식: `contract_start` 없이 `first_upload`·`cadence`(`weekly`|`twice_weekly`|`biweekly`)를 보내면 첫 업로드일에서 거꾸로 계산합니다(화면은 더 쓰지 않음).
 - 동작: 클라이언트 DB 행 1건 → 업무DB `4 × 편수`건 생성(동시성 3) → 클라이언트 `업무 연결` relation PATCH
 - 응답: `{ ok:true, client_page_id, created_client, created_tasks, skipped_tasks, summary }`
-- 같은 이름·같은 첫 업로드일로 다시 호출하면 기존 클라이언트 행을 재사용하고 이미 있는 키는 건너뜁니다(재시도 멱등).
+- 같은 이름·같은 계약 기간(예전 방식은 첫 업로드일)으로 다시 호출하면 기존 클라이언트 행을 재사용하고 이미 있는 키는 건너뜁니다(재시도 멱등).
 - `monthly_count`는 2~6으로 클램프, 잘못된 날짜·빈 이름은 400.
 - `link_id`(클라이언트 DB 페이지 id)를 같이 보내면 새 클라이언트 행을 만들지 않고 그 기존 행에 일정을 채워 연결합니다. 이름은 노션 행 이름을 씁니다. 응답에 `linked_client:true`. 이미 앱에 보이는 행이면 409, 다른 DB의 페이지면 404.
 - 같은 이름의 대표님이 노션에 이미 있으면 409 `{ exists:true, match:[{id,name}] }` — 화면이 그 행과 연결하는 버튼을 보여 줍니다.

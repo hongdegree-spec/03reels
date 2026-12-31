@@ -32,22 +32,26 @@ function normalizeClientInput(body) {
   }
   monthly = Math.min(6, Math.max(2, monthly));
 
+  // 계약 시작일(그날부터 한 달)로 일정을 잡는다. 예전 방식(첫 업로드일)도 API로는 받는다
+  const startRaw = body && body.contract_start != null ? String(body.contract_start).trim() : '';
+  if (startRaw && !N.parseYmd(startRaw)) return { error: '계약 시작일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
   const firstRaw =
     body && body.first_upload != null && String(body.first_upload).trim() !== ''
       ? String(body.first_upload).trim()
       : '2027-01-19';
-  if (!N.parseYmd(firstRaw)) return { error: '첫 업로드일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
+  if (!startRaw && !N.parseYmd(firstRaw)) return { error: '첫 업로드일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
 
   let cadence = body && body.cadence != null ? String(body.cadence).trim() : 'weekly';
   if (!N.CADENCES[cadence]) cadence = 'weekly';
 
   const shootRaw = body && body.shoot_date != null ? String(body.shoot_date).trim() : '';
   if (shootRaw && !N.parseYmd(shootRaw)) return { error: '촬영일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
+  if (startRaw && shootRaw && (shootRaw < startRaw || shootRaw > N.monthEndYmd(startRaw))) return { error: '촬영일은 계약 기간(' + startRaw + '~' + N.monthEndYmd(startRaw) + ') 안에서 골라 주세요.' };
 
   const linkId = body && body.link_id != null ? String(body.link_id).trim() : '';
   if (linkId && !/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(linkId)) return { error: '불러올 노션 행을 다시 골라 주세요.' };
 
-  return { name: name, monthly_count: monthly, first_upload: firstRaw, cadence: cadence, shoot_date: shootRaw, field: field, force: !!body && body.force === true, link_id: linkId };
+  return { name: name, monthly_count: monthly, first_upload: startRaw ? '' : firstRaw, contract_start: startRaw, cadence: cadence, shoot_date: shootRaw, field: field, force: !!body && body.force === true, link_id: linkId };
 }
 
 /* ------------------------------------------------------------------ */
@@ -133,6 +137,7 @@ async function handleCandidates(req, res) {
       test: !!(test && test.checkbox === true),
       monthly_count: c.monthly_count,
       first_upload: c.first_upload,
+      contract_start: c.contract_start,
       shoot_date: c.shoot_date,
       task_count: rel && rel.has_more ? n + '+' : n,
       ended: c.check_status === '계약만료',
@@ -197,7 +202,7 @@ async function handlePost(req, res) {
     clientPages.find(function (p) {
       const title = N.pageTitle(p);
       const summary = N.plainRichText(p.properties && p.properties[N.P.clientSummary]);
-      return title === cycle.name && summary.indexOf('첫 업로드 ' + cycle.firstUpload) !== -1;
+      return title === cycle.name && (cycle.rule ? summary.indexOf('기간 ' + cycle.contractStart + '~') !== -1 : summary.indexOf('첫 업로드 ' + cycle.firstUpload) !== -1);
     }) || null;
 
   // 같은 대표님이 노션에 이미 있으면 새로 만들기 전에 먼저 알린다. 그래도 만들겠다고 하면(force) 만든다
@@ -309,6 +314,8 @@ async function handlePost(req, res) {
       shoot: cycle.shoot,
       script: cycle.script,
       first_upload: cycle.firstUpload,
+      contract_start: cycle.contractStart,
+      contract_end: cycle.contractEnd,
       uploads: cycle.reels.map(function (r) { return r.upload; }),
     },
     warning: linkWarning || undefined,
