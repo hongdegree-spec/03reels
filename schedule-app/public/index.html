@@ -485,13 +485,13 @@
   .c-plus { padding: 0 14px 0 10px; font-weight: 600; color: var(--accent-ink); }
   .c-x { width: 46px; color: var(--text-2); }
   .c-linked { margin: 8px 0 0; font-size: 14px; font-weight: 600; line-height: 21px; color: var(--green); }
-  .c-picks { padding-top: 8px; }
-  .c-picks h4 { margin: 14px 0 0; font-size: 13px; font-weight: 600; line-height: 19px; color: var(--muted); }
+  /* 노션에서 선택 모달: 한 명을 한 줄로 적고, 구분선은 묶음이 바뀌는 사이에만 둔다(2026-12-31 사용자 결정) */
+  .c-picks section + section { padding-top: 22px; border-top: 1px solid var(--line); }
+  .c-picks h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; line-height: 19px; color: var(--muted); }
   .c-picks ul { list-style: none; margin: 0; padding: 0; }
-  .c-picks li + li { border-top: 1px solid #e5e8eb; }
-  .c-pick { display: block; width: 100%; min-height: 44px; padding: 10px 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
-  .c-pick b { display: block; font-size: 15px; font-weight: 600; line-height: 22px; color: var(--text); }
-  .c-pick small { display: block; font-size: 13px; line-height: 19px; color: var(--muted); }
+  .c-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 10px 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+  .c-pick b { min-width: 0; font-size: 16px; font-weight: 600; line-height: 24px; color: var(--text); }
+  .c-pick small { flex-shrink: 0; font-size: 13px; line-height: 19px; color: var(--muted); }
   .c-in:focus-visible, .c-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
   .sc-sec { border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; }
   .sc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
@@ -1124,7 +1124,7 @@
           <label class="field-label" for="c-name">대표님명 <em>*</em></label>
           <div class="c-name-in" id="c-name-in">
             <input class="field-input" id="c-name" type="text" maxlength="40" placeholder="예: 홍길동" required>
-            <button class="c-in c-plus" id="btn-c-notion" type="button" aria-expanded="false" aria-controls="c-link-box">노션에서 선택 +</button>
+            <button class="c-in c-plus" id="btn-c-notion" type="button" aria-haspopup="dialog">노션에서 선택 +</button>
             <button class="c-in c-x" id="btn-c-clear" type="button" aria-label="입력한 이름 지우기" hidden>✕</button>
           </div>
         </div>
@@ -1141,7 +1141,6 @@
       </div>
       <p class="c-linked" id="c-linked" role="status" hidden>노션 클라이언트 DB에 연결됨</p>
       <p class="sc-note" id="c-link-note" hidden></p>
-      <div class="c-picks" id="c-link-box" role="group" aria-label="노션 클라이언트 DB의 대표님" hidden></div>
     </div>
 
     <div class="form-grid c-grid">
@@ -1164,6 +1163,20 @@
       <button class="btn primary wide" id="btn-submit-client" type="submit">등록하고 회차 등록하기</button>
     </div>
   </form>
+</div>
+
+<!-- ═══════════ 노션에서 대표님 고르기 (등록 창 위에 뜬다) ═══════════ -->
+<div class="backdrop" id="pick-modal" hidden>
+  <div class="sheet sc" role="dialog" aria-modal="true" aria-labelledby="pick-title">
+    <div class="sheet-head">
+      <div>
+        <h2 class="sheet-title" id="pick-title" tabindex="-1" style="outline:0">노션에서 선택</h2>
+        <p class="sheet-sub">웹사이트에 아직 없는 대표님만 보여요.</p>
+      </div>
+      <button class="icon-btn" id="btn-close-pick" type="button" aria-label="닫기">✕</button>
+    </div>
+    <div class="sc-body c-picks" id="c-link-box"></div>
+  </div>
 </div>
 
 <!-- ═══════════ 아카이브 확인 모달 ═══════════ -->
@@ -5189,9 +5202,10 @@
     showClientForm();
   }
   function openLinkBox(on) {
-    $('c-link-box').hidden = !on;
-    $('btn-c-notion').setAttribute('aria-expanded', String(on));
-    if (on) fillLinkBox();
+    $('pick-modal').hidden = !on;
+    if (!on) return;
+    fillLinkBox();
+    $('pick-title').focus({ preventScroll: true });
   }
   /* 이 앱에 아직 없는 대표님 목록. 한 번 읽으면 창을 닫을 때까지 다시 읽지 않고, 실패하면 다음에 누를 때 다시 읽는다 */
   function loadLinkCandidates() {
@@ -5211,18 +5225,18 @@
     box.innerHTML = '<p class="sc-note">노션에서 찾고 있어요.</p>';
     var list;
     try { list = await own; } catch (err) {
-      if (!linkLoad) box.innerHTML = '<p class="sc-note bad">' + esc((err && err.message) || '목록을 불러오지 못했어요.') + '</p><p class="sc-note">‘노션에서 선택’을 다시 누르면 한 번 더 찾아요.</p>';
+      if (!linkLoad) box.innerHTML = '<p class="sc-note bad">' + esc((err && err.message) || '목록을 불러오지 못했어요.') + '</p><button type="button" class="btn" data-c-again>다시 찾기</button>';
       return;
     }
     if (linkLoad !== own) return;
     function rows(title, cs) {
-      return cs.length ? '<h4>' + title + ' ' + cs.length + '</h4><ul>' + cs.map(function (c) {
-        var bits = [c.ended ? '' : c.check_status, c.test ? '테스트용' : '', c.task_count ? '업무 ' + c.task_count + '건 연결됨' : ''].filter(Boolean);
+      return cs.length ? '<section><h3>' + title + ' ' + cs.length + '</h3><ul>' + cs.map(function (c) {
+        var bits = [c.ended ? '' : c.check_status, c.test ? '테스트용' : '', c.task_count ? '업무 ' + c.task_count + '건' : ''].filter(Boolean);
         return '<li><button type="button" class="c-pick" data-c-pick="' + esc(c.id) + '"><b>' + esc(c.name) + '</b>' + (bits.length ? '<small>' + esc(bits.join(' · ')) + '</small>' : '') + '</button></li>';
-      }).join('') + '</ul>' : '';
+      }).join('') + '</ul></section>' : '';
     }
     box.innerHTML = list.length
-      ? '<p class="sc-note">웹사이트에 아직 없는 대표님만 보여요.</p>' + rows('진행·테스트', list.filter(function (c) { return !c.ended; })) + rows('계약만료', list.filter(function (c) { return c.ended; }))
+      ? rows('진행·테스트', list.filter(function (c) { return !c.ended; })) + rows('계약만료', list.filter(function (c) { return c.ended; }))
       : '<p class="sc-note">노션 클라이언트 DB의 대표님이 모두 웹사이트에 있어요. 새 대표님은 대표님명 칸에 바로 적어 주세요.</p>';
   }
   function clientDates() { return { count: $('c-count').value, start: $('c-start').value, end: $('c-end').value, auto: $('c-auto').checked }; }
@@ -5716,10 +5730,14 @@
       if (e.target === $('client-modal')) closeClientModal();
     });
     $('client-form').addEventListener('submit', submitClientForm);
-    $('btn-c-notion').addEventListener('click', function () { if (!submittingClient) openLinkBox($('c-link-box').hidden); });
+    $('btn-c-notion').addEventListener('click', function () { if (!submittingClient) openLinkBox(true); });
+    function closePickModal() { openLinkBox(false); $('btn-c-notion').focus(); }
+    $('btn-close-pick').addEventListener('click', closePickModal);
+    $('pick-modal').addEventListener('click', function (e) { if (e.target === $('pick-modal')) closePickModal(); });
     $('btn-c-clear').addEventListener('click', function () { if (submittingClient) return; clearClientName(); $('c-name').focus(); });
-    $('c-name').addEventListener('input', function () { showNameButton(); if (this.value) openLinkBox(false); });
+    $('c-name').addEventListener('input', function () { showNameButton(); });
     $('c-link-box').addEventListener('click', async function (e) {
+      if (e.target.closest('[data-c-again]')) { openLinkBox(true); return; }
       var b = e.target.closest('[data-c-pick]');
       if (!b || submittingClient || !linkLoad) return;
       var c = (await linkLoad).filter(function (x) { return x.id === b.getAttribute('data-c-pick'); })[0];
@@ -5738,8 +5756,8 @@
       if (e.key !== 'Escape') return;
       if (!$('confirm-modal').hidden) { closeArchiveConfirm(); return; }
       if (!$('client-modal').hidden) {
-        if ($('c-link-box').hidden) closeClientModal();
-        else { openLinkBox(false); $('btn-c-notion').focus(); }
+        if ($('pick-modal').hidden) closeClientModal();
+        else closePickModal();
         return;
       }
       if (link) { closeLink(); return; }
