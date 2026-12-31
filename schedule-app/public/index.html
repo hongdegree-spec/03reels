@@ -5111,7 +5111,7 @@
     showNameButton();
     $('c-linked').hidden = !c;
     $('c-link-note').hidden = !c;
-    $('c-link-note').textContent = !c ? '' : '등록하면 이 행에 계약 기간과 편수만 채우고 이름·폴더·결제는 그대로 둬요. 나중에 삭제해도 행은 지우지 않고 연결 전으로 되돌려요.' +
+    $('c-link-note').textContent = !c ? '' : '등록하면 이 행에 계약 기간과 편수만 채우고 이름·폴더·결제는 그대로 둬요.' +
       (c.task_count ? ' 원래 있던 업무 ' + c.task_count + '건은 등록한 뒤 대표님 카드의 ‘노션 릴스 가져오기’로 이어 붙일 수 있어요.' : '');
     showClientForm();
   }
@@ -5354,13 +5354,9 @@
      아카이브 (DELETE /api/clients)
      ───────────────────────────────────────────── */
   function openArchiveConfirm(id, name) {
-    var cl = (state.clients || []).filter(function (c) { return c.id === id; })[0];
-    var linked = !!(cl && cl.linked);
-    archiveTarget = { id: id, name: name, linked: linked };
+    archiveTarget = { id: id, name: name };
     $('confirm-title').textContent = '‘' + clientShort(name) + '’ 대표님을 삭제할까요?';
-    $('confirm-desc').textContent = linked
-      ? '노션에서 불러와 연결한 대표님이에요. 이 웹 앱에서 만든 업무DB 할 일만 노션 휴지통으로 옮기고, 클라이언트 DB 행은 지우지 않고 연결 전 값으로 되돌려요. 업로드 전인 샘플 릴스는 원래 분야로 돌아가요.'
-      : '노션 클라이언트 DB 행과 이 웹 앱에서 만든 업무DB 할 일이 모두 노션 휴지통으로 이동해요. 업로드 전인 샘플 릴스는 원래 분야로 돌아가요. 노션에 원래 있던 다른 행은 건드리지 않아요.';
+    $('confirm-desc').textContent = '노션 클라이언트 DB에서 이 대표님 행만 휴지통으로 옮겨요. 업무DB의 릴스와 할 일은 지우지 않고 그대로 남아요.';
     $('confirm-modal').hidden = false;
     document.body.classList.add('modal-open');
     setTimeout(function () { $('btn-confirm-ok').focus(); }, 40);
@@ -5387,9 +5383,7 @@
       closeArchiveConfirm();
       if (clientFilter === target.name) clientFilter = '';
       await loadState({ silent: true });
-      toast(j.unlinked_client
-        ? '‘' + target.name + '’ 대표님을 웹사이트에서 뺐어요. 노션 클라이언트 DB 행은 연결 전으로 되돌렸어요.'
-        : '‘' + target.name + '’ 대표님을 삭제했어요. 노션 휴지통에서 되돌릴 수 있어요.');
+      toast('‘' + target.name + '’ 대표님을 삭제했어요. 노션 휴지통에서 되돌릴 수 있어요.');
     } catch (err) {
       toast((err && err.message) || '삭제하지 못했어요.', true);
     } finally {

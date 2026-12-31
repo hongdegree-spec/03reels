@@ -6,16 +6,14 @@
  * - POST: 클라이언트 DB 행 1건 + 업무DB 하위 할 일 N건(편수 × 4단계) 생성.
  *         link_id가 있으면 새 행을 만들지 않고 그 기존 노션 행에 일정을 채워 연결한다(연동=기존행).
  *         client_only: true면 대표님 행만 만들고(또는 연결하고) 업무 행은 만들지 않는다. 회차는 이어서 /api/extend로 등록한다.
- *         바꾸기 전 값은 진행 요약의 '이전=' 뒤에 남겨, 삭제할 때 그대로 되돌린다.
+ *         바꾸기 전 값은 진행 요약의 '이전=' 뒤에 남겨 둔다.
  *         일정 생성 키(cycle:{name}:{YYYY-MM}:{NN}:{step})가 이미 있으면 건너뛴다 → 중복 0건.
- * - DELETE: 이 웹 앱이 만든 클라이언트(진행 요약에 [웹앱등록])만 업무 행과 함께 archived:true 처리.
- *           기존 노션 행은 절대 건드리지 않는다. 불러와 연결한 행(연동=기존행)은 휴지통에 넣지 않고,
- *           앱이 만든 업무 행만 지운 뒤 행의 값을 연결 전으로 되돌린다.
+ * - DELETE: 이 웹 앱이 표시한 클라이언트(진행 요약에 [웹앱등록])의 클라이언트 DB 행만 휴지통으로 보낸다.
+ *           노션에서 불러와 연결한 행도 같다. 업무DB 행은 하나도 지우거나 바꾸지 않는다.
  */
 
 const N = require('./_notion');
 const D = require('./_drive');
-const S = require('./_samples');
 
 function normalizeClientInput(body) {
   const rawName = body && body.name != null ? String(body.name) : '';
@@ -113,12 +111,6 @@ function encodeSnap(snap) {
   let b = Buffer.from(JSON.stringify(snap), 'utf8').toString('base64');
   if (b.length > 1300) { snap = Object.assign({}, snap, { y: snap.y.slice(0, 150), p: snap.p.slice(0, 100) }); b = Buffer.from(JSON.stringify(snap), 'utf8').toString('base64'); }
   return b;
-}
-/** 진행 요약에 남겨 둔 연결 전 값. 없거나 깨졌으면 null */
-function snapOfSummary(summary) {
-  const m = /이전=([A-Za-z0-9+/=]+)/.exec(String(summary || ''));
-  if (!m) return null;
-  try { return JSON.parse(Buffer.from(m[1], 'base64').toString('utf8')); } catch (e) { return null; }
 }
 /** 이미 연결했던 행이면 처음 남긴 값을 그대로 쓴다(두 번 연결해도 원래 값을 잃지 않게) */
 function linkTail(page) {
@@ -367,53 +359,10 @@ async function handleDelete(req, res) {
     });
   }
 
-  // 2) 이 클라이언트에 연결된 [웹앱등록] 업무 행만 아카이브
-  const taskPages = await N.queryMarkedPages('task', N.P.taskRule);
-  const linkedTasks = taskPages.filter(function (p) {
-    const ids = N.relationIds(p.properties && p.properties[N.P.taskClientLink]);
-    return ids.some(function (rid) { return N.sameId(rid, id); });
-  });
-
-  // 샘플 릴스는 지우지 않고 원래 분야로 돌려놓는다. 이미 업로드한 샘플은 다른 릴스처럼 휴지통으로 보낸다
-  const back = new Set();
-  let returned = 0;
-  for (const top of linkedTasks.filter(function (p) { return S.fieldOf(p) && !N.relationIds(p.properties[N.P.taskParent]).length; })) {
-    const kids = await N.queryPages('task', { property: N.P.taskParent, relation: { contains: top.id } });
-    const posted = N.selectName(top.properties[N.P.taskStatus]) === '완료' ||
-      kids.some(function (k) { const t = N.mapTaskPage(k); return t.step === 'upload' && t.status === '완료'; });
-    if (posted) continue;
-    await S.giveBack(top, kids);
-    returned += 1;
-    [top].concat(kids).forEach(function (p) { back.add(S.bare(p.id)); });
-  }
-
-  const trash = linkedTasks.filter(function (p) { return !back.has(S.bare(p.id)); });
-  await N.runWithConcurrency(trash, 3, function (p) { return N.archivePage(p.id); });
-  const archivedTasks = trash.length;
-
-  // 불러와 연결한 행은 노션에 원래 있던 행이다. 휴지통에 넣지 않고 연결 전 값으로 되돌린다
-  if (summary.indexOf(N.LINK_MARK) !== -1) {
-    const snap = snapOfSummary(summary) || {};
-    const gone = new Set(linkedTasks.map(function (p) { return S.bare(p.id); }));
-    const rel = (await allRelationIds(clientPage, N.P.clientTaskLink)).filter(function (rid) { return !gone.has(S.bare(rid)); });
-    const props = {};
-    props[N.P.clientMonthly] = N.numberProp(typeof snap.m === 'number' ? snap.m : null);
-    props[N.P.clientFirstUpload] = N.dateProp(snap.f || '');
-    props[N.P.clientScriptDate] = N.dateProp(snap.w || '');
-    props[N.P.clientShootDate] = N.dateProp(snap.s || '');
-    props[N.P.clientContractStart] = N.dateProp(snap.c || '');
-    props[N.P.clientCheckStatus] = N.selectProp(snap.k || '');
-    props[N.P.clientPeriod] = N.richText(snap.p || '');
-    props[N.P.clientSummary] = N.richText(snap.y || '');
-    props[N.P.clientTaskLink] = N.relationProp(rel);
-    await N.updatePage(id, props);
-    return N.send(res, 200, { ok: true, unlinked_client: id, archived_tasks: archivedTasks, returned_samples: returned });
-  }
-
-  // 3) 클라이언트 행 아카이브(archived: true)
+  // 2) 클라이언트 행만 휴지통으로 보낸다. 업무DB 행(릴스·할 일·기록·샘플)은 건드리지 않는다(2026-12-31 사용자 결정)
   await N.archivePage(id);
 
-  return N.send(res, 200, { ok: true, archived_client: id, archived_tasks: archivedTasks, returned_samples: returned });
+  return N.send(res, 200, { ok: true, archived_client: id });
 }
 
 module.exports = async function handler(req, res) {

@@ -306,10 +306,8 @@
     }
     if (path === '/api/clients') {
       var gone = query.get('id');
-      var was = clients.filter(function (c) { return c.id === gone; })[0];
       clients = clients.filter(function (c) { return c.id !== gone; });
       tasks = tasks.filter(function (x) { return x.client_id !== gone; });
-      if (was && was.linked) { waiting.push({ id: was.id, name: was.name, check_status: '', test: false, monthly_count: null, first_upload: '', shoot_date: '', task_count: 0, ended: false, notion_url: was.notion_url, created_time: '' }); return { ok: true, unlinked_client: gone }; }
       return { ok: true };
     }
     return fail('테스트에서는 지원하지 않는 요청이에요.');
