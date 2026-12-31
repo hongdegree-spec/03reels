@@ -45,7 +45,7 @@ async function tops(name) {
 }
 /* 회차에 새로 넣을 수 없는 까닭. 넣을 수 있으면 '' */
 function whyNot(p) {
-  if (!fieldOf(p) || !reelNo(p) || N.relationIds(p.properties[P.taskParent]).length) return '샘플 릴스가 아니에요';
+  if (!fieldOf(p) || !N.isReel(p) || N.relationIds(p.properties[P.taskParent]).length) return '샘플 릴스가 아니에요';
   if (N.relationIds(p.properties[P.taskClientLink]).length) return '다른 대표님이 쓰고 있어요';
   if (N.selectName(p.properties[P.taskStatus]) === '완료') return '이미 완료했어요';
   if (keyOf(p) || N.selectName(p.properties[P.taskRound]) || N.dateStart(p.properties[P.taskRoundStart])) return '다른 회차에 묶여 있어요';
@@ -92,6 +92,9 @@ async function giveBack(top, kids) {
   });
   const patch = {};
   if (tagBefore(top)) patch[P.taskClientName] = N.selectProp(tagBefore(top));
+  // 회차에 넣으면서 바꾼 번호는 원래대로 돌린다. 테스트 때 모두 00이 되어 그대로 두면 샘플끼리 구분되지 않는다
+  const was = N.WAS_NO.exec(N.plainRichText(top.properties[P.taskRule]));
+  if (was) patch[P.taskTitle] = N.titleProp(N.pageTitle(top).replace(/^(릴스\s*_?\s*)\d+/, '$1' + was[1].padStart(2, '0')));
   patch[P.taskGenKey] = N.richText('');
   patch[P.taskRule] = N.richText(bareRule(N.plainRichText(top.properties[P.taskRule])));
   patch[P.taskStatus] = N.selectProp('대기');

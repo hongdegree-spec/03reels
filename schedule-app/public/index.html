@@ -1741,7 +1741,7 @@
         var steps = {};
         (kids[id] || []).forEach(function (k) { if (k.step !== 'etc' && !steps[k.step]) steps[k.step] = k; });
         finish({
-          id: id, app: '', no: no ? Number(no[1]) : 0, topic: t.topic || '', steps: steps, due: t.due, url: t.notion_url, folderUrl: t.folder_url, sample: !!t.sample_field,
+          id: id, app: '', no: no ? Number(no[1]) : 0, numbered: !!no, topic: t.topic || '', steps: steps, due: t.due, url: t.notion_url, folderUrl: t.folder_url, sample: !!t.sample_field,
           round: t.round || '', start: splitDue(t.round_start).d, end: splitDue(t.round_end).d, closed: isDone(t),
           made: /^round:/.test(t.gen_key || ''), cal: !!t.calendar_linked
         }, t.client_id, t.client_name);
@@ -2428,7 +2428,7 @@
     var top = rows[0];
     var due = rows[0] && !rows[0].later ? rows[0].due : {};
     rows = rows.filter(function (row) { return !row.items[0].together && (row.missing || row.kind !== 'date'); });
-    var no = r.no ? '릴스 ' + pad2(r.no) : '릴스';
+    var no = r.no || r.numbered ? '릴스 ' + pad2(r.no) : '릴스';
     var steps = r.steps;
     function dateCell(k, x, label) {
       var text = x.d ? dayText(x.d) + (x.t ? ' ' + x.t : '') : steps[k] ? label + ' 등록' : '미정';
@@ -2491,7 +2491,7 @@
     // 상태는 지금 단계 하나만 적는다
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       tile + '<div class="reel-body">' +
-      '<div class="reel-top"><b>' + (r.no ? '<span>릴스' + pad2(r.no) + '</span> ' : '') + (trial ? '<span class="trial">테스트</span> ' : '') + esc(r.topic || '주제 미정') + '</b>' + (LINK_AT === 'title' ? links : '') + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
+      '<div class="reel-top"><b>' + (r.no || r.numbered ? '<span>릴스' + pad2(r.no) + '</span> ' : '') + (trial ? '<span class="trial">테스트</span> ' : '') + esc(r.topic || '주제 미정') + '</b>' + (LINK_AT === 'title' ? links : '') + (more ? '<button type="button" class="more"' + toggle + ' aria-label="' + esc(no) + (on ? ' 접기' : ' 자세히 보기') + '"><i aria-hidden="true"></i></button>' : '') + '</div>' +
       '<div class="reel-sub">' + stateTag(r, now, no) + whoNow + (r.fin && big ? '<span>업로드 ' + dayText(big) + '</span>' : '') + (LINK_AT === 'date' && !when ? links : '') + '</div>' + (LINK_AT === 'date' ? when.replace('</p>', links.replace(/div/g, 'span') + '</p>') : when) +
       had.fresh + fixWait(r, today) + rows.map(function (row) {
         return '<div class="reel-do"><span class="ur-say">' + esc(row.say) + '</span>' + actButtons(row, true) + '</div>';
@@ -4673,8 +4673,8 @@
     return r.script === '완료' ? ['원고 완료', 'ok'] : r.script === '대기' ? ['원고 대기', ''] : ['원고 ' + r.script, 'go'];
   }
   /* 번호가 없는 노션 페이지는 원래 제목을 보여 준다 */
-  function reelName(r) { return r.topic || (r.no ? '' : r.title) || '주제 미정'; }
-  function reelText(r) { return (r.no ? '릴스' + pad2(r.no) + ' ' : '') + reelName(r); }
+  function reelName(r) { return r.topic || (r.no || r.numbered ? '' : r.title) || '주제 미정'; }
+  function reelText(r) { return (r.no || r.numbered ? '릴스' + pad2(r.no) + ' ' : '') + reelName(r); }
   /* 편마다: 기존 릴스·샘플 중 하나 또는 새로 만들기 */
   function slotsHtml(field) {
     if (!ext.spare) {
@@ -4685,14 +4685,15 @@
     html += '<section class="sc-sec ex-first"><div class="sc-top"><h3>릴스와 업로드일</h3></div><ul class="ex-slots">' + ext.uploads.map(function (d, i) {
       var x = ext.use[i] && spareOf(ext.use[i]);
       var t = x ? scriptText(x) : ['주제와 원고는 나중에 정해요', ''];
-      // 번호는 앞 회차에 이어 편 순서대로 매긴다(2027-01-01 사용자 결정)
-      var no = ext.spare.next + i;
-      if (x && x.no !== no) t = [t[0] + (x.no ? ' · 지금 번호 ' + pad2(x.no) : ' · 번호를 새로 붙여요'), t[1]];
+      // 번호는 앞 회차에 이어 편 순서대로 매긴다. 테스트 회차는 모두 00이다(2027-01-01 사용자 결정)
+      var no = ext.test ? 0 : ext.spare.next + i;
+      var had = x && (x.no || x.numbered);
+      if (x && (x.no !== no || !had)) t = [t[0] + (had ? ' · 지금 번호 ' + pad2(x.no) : ' · 번호를 새로 붙여요'), t[1]];
       return '<li><div class="ex-slot"><span>' + (i + 1) + '편</span><button type="button" class="ex-pick" data-ext-pick="' + i + '" aria-label="' + (i + 1) + '편 릴스 바꾸기"><b>' + esc(x ? '릴스' + pad2(no) + ' ' + reelName(x) : '새로 만들기 (릴스' + pad2(no) + ')') + '</b>' +
         (t[0] ? '<small class="' + t[1] + '">' + esc(t[0]) + '</small>' : '') + '</button></div>' + field('u' + i, '업로드일') + '</li>';
     }).join('') + '</ul>';
     if (ext.spare.locked.length) {
-      html += '<p class="sc-note" style="margin-top:8px">고를 수 없는 릴스: ' + ext.spare.locked.map(function (r) { return esc(r.no ? '릴스' + pad2(r.no) : r.title) + ' (' + esc(r.why) + ')'; }).join(', ') + '</p>';
+      html += '<p class="sc-note" style="margin-top:8px">고를 수 없는 릴스: ' + ext.spare.locked.map(function (r) { return esc(r.no || r.numbered ? '릴스' + pad2(r.no) : r.title) + ' (' + esc(r.why) + ')'; }).join(', ') + '</p>';
     }
     return html + '</section>';
   }

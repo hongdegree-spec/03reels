@@ -26,7 +26,7 @@ function reelsByClient(state) {
     let r = null;
     if (parent) {
       const no = /^릴스\s*_?\s*(\d+)/.exec(parent.title);
-      r = reel(bare(parent.id), { no: no ? Number(no[1]) : 0, was: parent.was_no, topic: parent.topic || '', folderId: D.folderIdOf(parent.folder_url), client: parent.client_id || t.client_id, name: parent.client_name, done: parent.status === '완료' });
+      r = reel(bare(parent.id), { no: no ? Number(no[1]) : 0, was: parent.was_no, test: !!no && !Number(no[1]), topic: parent.topic || '', folderId: D.folderIdOf(parent.folder_url), client: parent.client_id || t.client_id, name: parent.client_name, done: parent.status === '완료' });
     } else if (app && t.step !== 'etc') {
       r = reel(bare(t.client_id) + app[2] + ':' + app[3], { no: Number(app[3]), client: t.client_id, name: app[1] });
     }

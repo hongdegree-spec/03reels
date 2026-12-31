@@ -141,6 +141,10 @@ function related(a, b) {
   return (rare.length ? rare : A).some(function (g) { return B.has(g); });
 }
 function leadNo(name) { return /^(00|99)/.test(name) ? 0 : Number((/^\D{0,3}0*(\d+)/.exec(name) || [])[1] || 0); }
+/* 테스트 릴스 폴더: 00으로 시작하고 최종 영상 모음(00최종영상 등)이 아닌 것 */
+function isTestDir(name) { return /^\D{0,3}00(?!\d)/.test(name) && !/최종/.test(name); }
+/* 폴더 이름 앞의 릴스 번호. 테스트는 0, 번호가 없으면 null */
+function dirNo(name) { return isTestDir(name) ? 0 : leadNo(name) || null; }
 function fileNo(name) { return Number((/(?:^|[^\d])0*(\d{1,2})\s*_?\s*(?=[가-힣a-z])/i.exec(name.replace(/^\d{6}_/, '')) || [])[1] || 0); }
 const noDigits = function (s) { return s.replace(/\.(mp4|mov|mp42)/gi, ' ').replace(/\d+/g, ' '); };
 
@@ -187,6 +191,15 @@ function matchReels(tree, reels, others) {
     pick[r.key] = { dir: same, sure: !!r.topic, why: r.topic ? '' : '주제가 비어 있어 번호만 보고 찾았어요.' };
     taken[same.id] = true;
   });
+  // 테스트 릴스는 번호가 모두 00이라 주제가 맞는 00 폴더를 찾는다
+  if (!others) reels.forEach(function (r) {
+    if (pick[r.key] || !r.test || !r.topic) return;
+    const own = tops.filter(function (d) { return !taken[d.id] && isTestDir(d.name) && related(r.topic, d.name); })
+      .sort(function (a, b) { return cover(r.topic, b.name) - cover(r.topic, a.name); })[0];
+    if (!own) return;
+    pick[r.key] = { dir: own, sure: true, why: '' };
+    taken[own.id] = true;
+  });
   reels.forEach(function (r) {
     if (pick[r.key] || !r.topic) return;
     const best = numbered.filter(function (d) { return !taken[d.id]; })
@@ -226,7 +239,7 @@ function matchReels(tree, reels, others) {
     if (r.topic && !others && !out.final) {
       put('final', tree.files.filter(function (f) {
         return /^video\//.test(f.mime) && f.path.some(function (y) { return FINAL_DIR.test(y.name); }) &&
-          (!p || f.path[0].id !== p.dir.id) && [r.no, r.was || r.no].indexOf(fileNo(f.name)) >= 0 && related(r.topic, f.name);
+          (!p || f.path[0].id !== p.dir.id) && ((fileNo(f.name) && [r.no, r.was].indexOf(fileNo(f.name)) >= 0) || (r.test && /^00(?!\d)/.test(f.name))) && related(r.topic, f.name);
       }).sort(newest), true);
     }
     // 공유·업로드 폴더에 따로 올린 촬영본은 주제로 찾아 후보로만 둔다
@@ -335,6 +348,6 @@ async function findForClient(token, folders, name, reels, treeOf, savedUrl) {
 
 module.exports = {
   driveConfig: driveConfig, accessToken: accessToken, readTree: readTree, matchReels: matchReels,
-  WRITE_SCOPE: WRITE_SCOPE, createFolder: createFolder, renameFolder: renameFolder, isShared: isShared, related: related, cover: cover, childFolders: childFolders, ownFolderId: ownFolderId, folderIdOf: folderIdOf, leadNo: leadNo,
+  WRITE_SCOPE: WRITE_SCOPE, createFolder: createFolder, renameFolder: renameFolder, dirNo: dirNo, isShared: isShared, related: related, cover: cover, childFolders: childFolders, ownFolderId: ownFolderId, folderIdOf: folderIdOf, leadNo: leadNo,
   canAddFolder: canAddFolder, clientFolders: clientFolders, findForClient: findForClient, bareName: bareName,
 };

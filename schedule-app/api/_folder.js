@@ -31,18 +31,21 @@ function fits(topic, name) {
 function withNo(name, no, was) {
   const m = /^(릴스\s*_?\s*|\D?)(\d{1,2})(?!\d|\s*[월일년차편])/.exec(name);
   // ‘3분 스트레칭’처럼 숫자가 주제인 이름은 건드리지 않는다
-  if (m && (/^([\s_.)\]-]|$)/.test(name.slice(m[0].length)) || Number(m[2]) === was)) return /^(00|99)$/.test(m[2]) ? '' : m[1] + String(no).padStart(2, '0') + name.slice(m[0].length);
+  if (m && (/^([\s_.)\]-]|$)/.test(name.slice(m[0].length)) || Number(m[2]) === was)) return m[2] === '99' || /최종/.test(name) ? '' : m[1] + String(no).padStart(2, '0') + name.slice(m[0].length);
   return /^\D{0,3}\d/.test(name) ? '' : String(no).padStart(2, '0') + '_' + name;
 }
 /* 이 릴스의 폴더: 노션에 저장된 폴더이거나, 전 번호(또는 지금 번호)와 주제가 모두 맞는 폴더. 없거나 애매하면 null */
-function wasNo(parent) { return Number((N.WAS_NO.exec(N.plainRichText(parent.properties[P.taskRule])) || [])[1] || 0); }
+function wasNo(parent) {
+  const m = N.WAS_NO.exec(N.plainRichText(parent.properties[P.taskRule]));
+  return m ? Number(m[1]) : null;
+}
 function dirOf(box, parent, used) {
   const saved = D.folderIdOf(N.folderUrl(parent.properties[P.taskResult]));
   if (saved) return box.have.filter(function (d) { return d.id === saved; })[0] || null;
   const was = wasNo(parent);
   const topic = N.plainRichText(parent.properties[P.taskTopic]);
-  if (!was || !topic) return null;
-  return box.have.filter(function (d) { return !used[d.id] && [reelNo(parent), was].indexOf(D.leadNo(d.name)) >= 0 && D.related(topic, d.name); })
+  if (was === null || !topic) return null;
+  return box.have.filter(function (d) { return !used[d.id] && [reelNo(parent), was].indexOf(D.dirNo(d.name)) >= 0 && D.related(topic, d.name); })
     .sort(function (a, b) { return D.cover(topic, b.name) - D.cover(topic, a.name); })[0] || null;
 }
 /**
@@ -61,11 +64,11 @@ async function alignNumbers(box, parents) {
     if (N.selectName(p.properties[P.taskStatus]) === '완료') return; // 끝난 릴스는 그대로 둔다
     const no = reelNo(p);
     const dir = dirOf(box, p, used);
-    if (!no || !dir) return;
+    if (!N.isReel(p) || !dir) return;
     used[dir.id] = true;
     out.found[p.id] = dir;
     const name = withNo(dir.name, no, wasNo(p));
-    if (name && D.leadNo(dir.name) !== no) jobs.push({ id: p.id, no: no, dir: dir, name: name });
+    if (name && D.dirNo(dir.name) !== no) jobs.push({ id: p.id, no: no, dir: dir, name: name });
   });
   if (!jobs.length || await D.isShared(box.token, box.root)) return out;
   for (const j of jobs) {
@@ -86,11 +89,11 @@ async function linkFolder(box, parent, found) {
     const old = box.have.filter(function (d) { return d.id === D.folderIdOf(saved); })[0];
     return { id: parent.id, no: no, name: old ? old.name : '', url: saved };
   }
-  if (!no) throw bad('릴스 번호를 찾지 못해 드라이브 폴더를 만들지 않았어요.', 409);
+  if (!N.isReel(parent)) throw bad('릴스 번호를 찾지 못해 드라이브 폴더를 만들지 않았어요.', 409);
   if (link && link.url) throw bad('릴스' + String(no).padStart(2, '0') + '의 ‘결과 링크’에 다른 주소가 있어 바꾸지 않았어요.', 409);
   const topic = N.plainRichText(parent.properties[P.taskTopic]).replace(/[\\/:*?"<>|\s]+/g, ' ').trim().slice(0, 60);
-  // 번호를 다시 매기면 다른 릴스의 폴더와 번호가 겹칠 수 있어, 주제까지 맞는 폴더만 쓴다
-  const same = found || dirOf(box, parent, {}) || box.have.filter(function (d) { return D.leadNo(d.name) === no && fits(topic, d.name); })
+  // 번호를 다시 매기면 다른 릴스의 폴더와 번호가 겹칠 수 있어, 주제까지 맞는 폴더만 쓴다. 테스트(00)는 번호로 구분되지 않아 주제가 꼭 맞아야 한다
+  const same = found || dirOf(box, parent, {}) || box.have.filter(function (d) { return D.dirNo(d.name) === no && (no ? fits(topic, d.name) : D.related(topic, d.name)); })
     .sort(function (a, b) { return D.cover(topic, b.name) - D.cover(topic, a.name); })[0];
   const dir = same || await D.createFolder(box.token, box.root, String(no).padStart(2, '0') + '_' + (topic || '주제미정'));
   const url = 'https://drive.google.com/drive/folders/' + dir.id;

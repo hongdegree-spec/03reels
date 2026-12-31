@@ -104,7 +104,8 @@ function planOf(prefix, who, reels) {
     });
     Object.keys(groups).forEach(function (k) {
       const g = groups[k];
-      const nos = g.reels.map(function (r) { return r.no; }).sort(function (a, b) { return a - b; });
+      // 테스트 릴스는 번호가 모두 00이라 한 번만 적는다
+      const nos = g.reels.map(function (r) { return r.no; }).filter(function (n, i, list) { return list.indexOf(n) === i; }).sort(function (a, b) { return a - b; });
       // 직접 적은 일정에는 바꾸기 전 번호가 적혀 있을 수 있다
       g.nos = nos.concat(g.reels.map(function (r) { return r.was; }).filter(Boolean));
       g.done = g.reels.every(function (r) { return r.steps[step].status === '완료'; });

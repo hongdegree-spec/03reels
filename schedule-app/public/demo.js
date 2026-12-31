@@ -130,7 +130,7 @@
   // 제목에 번호가 없는 노션 페이지. 회차에 넣으면 번호가 붙는다
   var loose = [{ id: 'z-loose', client_id: 'z', title: '첫 상담에서 자주 묻는 것', topic: '' }];
   function noOf(t) { return Number((/^릴스\s*_?\s*(\d+)/.exec(t.title) || [])[1] || 0); }
-  function lastNo(id, key) { return Math.max.apply(null, [0].concat(tasks.filter(function (t) { return t.client_id === id && !t.parent_id && t.gen_key.indexOf(key + ':') !== 0 && (t.round_start || t.status === OK); }).map(noOf))); }
+  function lastNo(id, key) { return Math.max.apply(null, [0].concat(tasks.filter(function (t) { return t.client_id === id && !t.parent_id && t.gen_key.indexOf(key + ':') !== 0 && (t.round_start || t.status === OK) && !/테스트/.test(t.round); }).map(noOf))); }
   function extend(b) {
     var key = 'round:' + b.client_id + ':' + b.start;
     var mine = tasks.filter(function (t) { return t.gen_key.indexOf(key + ':') === 0 && /:parent$/.test(t.gen_key); });
@@ -191,7 +191,7 @@
       var tops = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
       var free = tops.filter(function (t) { return !t.round_start && t.status !== OK; });
       function info(t) {
-        return { id: t.id, no: noOf(t), title: t.title, topic: t.topic, why: '', upload: t.due, steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
+        return { id: t.id, no: noOf(t), numbered: /^릴스\d/.test(t.title), title: t.title, topic: t.topic, why: '', upload: t.due, steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
       }
       return { ok: true, next: lastNo(b.client_id, key) + 1, reels: free.map(info).filter(function (x) { return !x.why; }).concat(loose.filter(function (x) { return x.client_id === b.client_id; }).map(info)), locked: free.map(info).filter(function (x) { return x.why; }),
         samples: pool.filter(function (x) { return !x.used && !fields.some(function (f) { return f.name === x.field && f.hidden; }); }),
@@ -205,7 +205,7 @@
       var name = b.test ? '테스트' : round + '회차';
       clients.forEach(function (c) { if (c.id === b.client_id) c.check_status = b.test ? '테스트 진행' : '진행 중'; });
       b.uploads.forEach(function (d, n) {
-        var at = no + n + 1;
+        var at = b.test ? 0 : no + n + 1;
         var old = byId((b.use || [])[n]);
         var bare = loose.filter(function (x) { return x.id === (b.use || [])[n]; })[0];
         var smp = pool.filter(function (x) { return x.id === (b.use || [])[n]; })[0];
