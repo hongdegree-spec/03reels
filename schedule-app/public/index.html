@@ -2505,8 +2505,11 @@
         ' aria-label="' + esc(no + ' ' + st.short + ' 담당 ' + (none ? '미배정' : t.assignee) + ', 바꾸기') + '">' + (none ? '담당자 +' : esc(t.assignee)) + '</button>';
       return '<li' + (done ? ' class="done"' : '') + '><b>' + st.short + '</b><span>' + what + '</span><span>' + whom + '</span></li>';
     }).join('');
-    // 원고·촬영·업로드 날짜는 릴스 줄에 늘 있으니 여기에는 나머지 지난 일만 적는다(2027-01-01 사용자 결정)
-    var log = reelEvents(r, today).filter(function (x) { return !x.plan && !x.date; }).map(function (x) {
+    // 끝난 것이 확인된 일만 가장 최근 것부터 적는다. 같은 날이면 나중 단계가 위(2027-01-01 사용자 결정).
+    // 원고를 완료한 날이 남아 있으면 그날을 적고, 마감일은 완료한 날을 모를 때만 적는다
+    var events = reelEvents(r, today);
+    var wroteOn = events.some(function (x) { return x.step === 'script' && x.log === 'd'; });
+    var log = events.filter(function (x) { return !x.plan && !(x.date === 'script' && wroteOn); }).reverse().map(function (x) {
       return '<li><time>' + dayText(x.d) + '</time><span><b>' + esc(x.say) + '</b>' + (x.t ? ' ' + x.t : '') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span></li>';
     }).join('');
     // 노션은 원고 마감일이 정해지면, 드라이브는 원고가 끝나고 이 릴스의 폴더가 있으면 적는다. 대표님 폴더로 대신 열지 않는다
