@@ -444,12 +444,12 @@
   .icon-btn:hover { background: #E9EBEF; }
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-  .field.span-2 { grid-column: 1 / -1; }
+  .field.span-2, .field-auto { grid-column: 1 / -1; }
   .field-label {
     font-size: 11.5px; font-weight: 700; color: var(--text-2);
     display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap;
   }
-  .field-label em { color: var(--accent); font-style: normal; }
+  .field-label em { color: var(--text-2); font-style: normal; }
   .field-label small { font-weight: 500; color: var(--muted); font-size: 10.5px; }
   .field .field-input { height: 42px; font-size: 13.5px; }
 
@@ -484,6 +484,23 @@
   .sc-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-2); }
   .sc-note.bad { color: var(--red); font-weight: 600; }
   .form-error .link-btn { display: block; margin-top: 6px; }
+  /* 새 클라이언트: 대표님명 칸 + 노션에서 선택 */
+  .c-name-row { display: flex; gap: 8px; }
+  .c-name-in { position: relative; flex: 1; min-width: 0; }
+  .c-name-in .field-input { width: 100%; }
+  .c-name-in .field-input[readonly] { padding-right: 48px; text-overflow: ellipsis; }
+  .c-name-in .field-input[readonly]:focus { background: var(--surface-2); box-shadow: none; }
+  .c-x { position: absolute; top: 0; right: 0; width: 44px; height: 48px; border: 0; background: none; font-size: 14px; color: var(--text-2); cursor: pointer; }
+  .c-name-row .btn { flex-shrink: 0; height: 48px; }
+  .c-linked { margin: 0; font-size: 14px; font-weight: 600; line-height: 21px; color: var(--green); }
+  .c-picks { padding-top: 8px; }
+  .c-picks h4 { margin: 14px 0 0; font-size: 13px; font-weight: 600; line-height: 19px; color: var(--muted); }
+  .c-picks ul { list-style: none; margin: 0; padding: 0; }
+  .c-picks li + li { border-top: 1px solid #e5e8eb; }
+  .c-pick { display: block; width: 100%; min-height: 44px; padding: 10px 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+  .c-pick b { display: block; font-size: 15px; font-weight: 600; line-height: 22px; color: var(--text); }
+  .c-pick small { display: block; font-size: 13px; line-height: 19px; color: var(--muted); }
+  .c-x:focus-visible, .c-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
   .sc-sec { border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; }
   .sc-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 11px; }
   .sc-top h3 { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; }
@@ -660,7 +677,7 @@
   }
   @media (max-width: 380px) {
     .form-grid { grid-template-columns: 1fr; }
-    .field.span-2 { grid-column: auto; }
+    .field.span-2, .field-auto { grid-column: auto; }
   }
   /* ── 화면 규칙 (2026-12-30 사용자 확정) ───────────────
      회색 바닥 위에 흰 묶음 한 겹(긴급태스크 · 할 일 추가 · 회차 1개 · 대표님 1명). 묶음 안에서는 상자를 또 만들지 않고 여백과 가는 선 하나로 나눈다.
@@ -891,6 +908,7 @@
   .mg-pick label { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border-radius: 14px; background: var(--surface-2); cursor: pointer; }
   .mg-pick input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
   .mg-auto { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .form-grid .mg-auto { margin-top: 0; }
   .mg-auto input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
   .dfield.fixed { display: flex; align-items: center; background: none; color: var(--muted); cursor: default; }
   .mg-pick b, .mg-pick small { display: block; }
@@ -1108,22 +1126,22 @@
       <button class="icon-btn" id="btn-close-modal" type="button" aria-label="닫기">✕</button>
     </div>
 
-    <div class="sc-tabs" id="c-mode" role="group" aria-label="등록 방식">
-      <button type="button" class="sc-tab" data-c-mode="new" aria-pressed="true">새로 입력<small>대표님명을 직접 적어요</small></button>
-      <button type="button" class="sc-tab" data-c-mode="link" aria-pressed="false">노션에서 불러오기<small>클라이언트 DB에 이미 있는 대표님</small></button>
-    </div>
-    <div class="field" id="c-link-box" hidden>
-      <label class="field-label" for="c-link">노션 클라이언트 DB의 대표님 <em>*</em> <small>이 앱에 아직 없는 대표님만 보여요</small></label>
-      <select class="field-input" id="c-link"><option value="">불러오는 중…</option></select>
+    <div class="field" id="c-name-box">
+      <label class="field-label" for="c-name">대표님명 <em>*</em></label>
+      <div class="c-name-row">
+        <div class="c-name-in">
+          <input class="field-input" id="c-name" type="text" maxlength="40" placeholder="예: 홍길동" required>
+          <button class="c-x" id="btn-c-unlink" type="button" aria-label="노션 연결을 풀고 새로 입력" hidden>✕</button>
+        </div>
+        <button class="btn" id="btn-c-notion" type="button" aria-expanded="false" aria-controls="c-link-box">노션에서 선택</button>
+      </div>
+      <p class="c-linked" id="c-linked" role="status" hidden>노션 클라이언트 DB에 연결됨</p>
       <p class="sc-note" id="c-link-note" hidden></p>
+      <div class="c-picks" id="c-link-box" role="group" aria-label="노션 클라이언트 DB의 대표님" hidden></div>
     </div>
 
     <div class="form-grid">
-      <label class="field" id="c-name-box">
-        <span class="field-label">대표님명 <em>*</em></span>
-        <input class="field-input" id="c-name" type="text" maxlength="40" placeholder="예: 홍길동" required>
-      </label>
-      <label class="field">
+      <label class="field span-2">
         <span class="field-label">월 진행 편수 <em>*</em></span>
         <select class="field-input" id="c-count">
           <option value="2">2편</option>
@@ -1134,9 +1152,14 @@
         </select>
       </label>
       <label class="field">
-        <span class="field-label">계약 시작일 <em>*</em> <small>그날부터 한 달이 이번 회차예요</small></span>
+        <span class="field-label">계약 시작일 <em>*</em></span>
         <input id="c-start" type="hidden" value=""><button class="field-input dfield" type="button" data-day-for="c-start" data-name="계약 시작일"></button>
       </label>
+      <label class="field">
+        <span class="field-label">계약 종료일 <em>*</em></span>
+        <input id="c-end" type="hidden" value=""><button class="field-input dfield" type="button" data-day-for="c-end" data-name="계약 종료일" hidden></button><span class="field-input dfield fixed" id="c-end-auto"></span>
+      </label>
+      <label class="mg-auto field-auto" id="c-auto-box"><input type="checkbox" id="c-auto" checked>종료일을 한 달 뒤로 자동 설정</label>
       <label class="field span-2">
         <span class="field-label">촬영일 <small>선택 · 비우면 계약 시작일 +9일(마지노선)로 잡아요. 고른 날을 다시 누르면 비워져요</small></span>
         <input id="c-shoot" type="hidden"><button class="field-input dfield" type="button" data-day-for="c-shoot" data-name="촬영일"></button>
@@ -1251,9 +1274,9 @@
   var pendingIds = {};
   var quickClientTouched = false;
   var submittingClient = false;
-  var clientMode = 'new';     // 'new' 새로 입력 · 'link' 노션 클라이언트 DB의 기존 행 불러오기
-  var linkList = null;        // 불러오기 후보 (창을 열 때마다 새로 읽는다)
-  var linkWant = '';          // 후보를 다 읽으면 고를 행 id
+  var clientLink = null;      // 노션에서 고른 대표님. 없으면 새로 입력
+  var clientFill = null;      // 고르면서 채운 칸과 그 전 값. ✕를 누르면 손대지 않은 칸만 되돌린다
+  var linkLoad = null;        // 불러오기 후보를 읽는 중이거나 다 읽은 약속 (창을 열 때마다 새로 읽는다)
   var archiveTarget = null;
   var mng = null; // 회차 관리 창
   var toastTimer = null;
@@ -3572,7 +3595,7 @@
     var o = { month: p.month || (value || $('c-start').value || todayKstYmd()).slice(0, 7), value: value, ask: btn.getAttribute('data-name') + '을 골라 주세요', marks: {} };
     p.month = o.month;
     if (id === 'c-cal') {
-      var pv = buildSchedulePreview({ monthly_count: $('c-count').value, contract_start: $('c-start').value, shoot_date: $('c-shoot').value });
+      var pv = buildSchedulePreview({ monthly_count: $('c-count').value, contract_start: $('c-start').value, contract_end: $('c-end').value, shoot_date: $('c-shoot').value });
       if (pv) { o.start = pv.start; o.end = pv.end; }
       if (pv) [['script', pv.script], ['shoot', pv.shoot], ['edit', pv.editFirst]].concat(pv.uploads.map(function (d) { return ['upload', d]; })).forEach(function (x) {
         var d = x[1];
@@ -3604,7 +3627,8 @@
       }
       if (!day) return;
       var d = day.getAttribute('data-cal-day');
-      $(p.target).value = p.target === 'c-shoot' && $(p.target).value === d ? '' : d;
+      if (p.target === 'c-start') setClientStart(d);
+      else $(p.target).value = p.target === 'c-shoot' && $(p.target).value === d ? '' : d;
       if (id === 'c-cal') { updatePreview(); focusBy('data-cal-day', d, $(id)); return; }
       drawPicker(id);
       toggleQuickCal(false);
@@ -4644,7 +4668,8 @@
     else if (k.charAt(0) === 'u') ext.uploads[Number(k.slice(1))] = d;
     else ext[k] = d;
   }
-  function extEndBad() { return ext.end <= ext.start ? '종료일은 시작일보다 뒤여야 해요' : dayDiff(ext.start, ext.end) > 62 ? '회차 기간은 두 달까지만 정할 수 있어요' : ''; }
+  function periodBad(start, end) { return end <= start ? '종료일은 시작일보다 뒤여야 해요' : dayDiff(start, end) > 62 ? '회차 기간은 두 달까지만 정할 수 있어요' : ''; }
+  function extEndBad() { return periodBad(ext.start, ext.end); }
   function extWarning() {
     var out = [];
     if (extEndBad()) out.push(extEndBad());
@@ -5047,7 +5072,7 @@
   /* ─────────────────────────────────────────────
      클라이언트 등록 모달
      ───────────────────────────────────────────── */
-  /* 새 대표님 일정: 계약 시작일부터 한 달(2026-12-31 사용자 결정). 다음 회차 시작 창(monthPlan)과 같은 규칙이고,
+  /* 새 대표님 일정: 계약 시작일부터 한 달이 기본이고, 체크를 풀면 종료일을 직접 고른다(2026-12-31 사용자 결정). 다음 회차 시작 창(monthPlan)과 같은 규칙이고,
      서버 api/_notion.js planMonth도 같은 계산을 한다. 촬영일을 고르면 그날 찍는다고 보고 업로드를 다시 나눈다 */
   function buildSchedulePreview(input) {
     var start = input.contract_start;
@@ -5055,7 +5080,7 @@
     var count = parseInt(input.monthly_count, 10);
     if (!count || count < 2) count = 4;
     count = Math.max(2, Math.min(6, count));
-    var end = monthEnd(start);
+    var end = parseYmd(input.contract_end) ? input.contract_end : monthEnd(start);
     var p = monthPlan(start, end, count, null);
     var script = p.script, shoot = p.shoot, uploads = p.uploads;
     var typed = parseYmd(input.shoot_date) ? input.shoot_date : '';
@@ -5069,31 +5094,53 @@
     }
     var editFirst = workday(uploads[0], -1, 2);
     if (editFirst < shoot) editFirst = workday(shoot, 1, 2);
-    var bad = typed && (typed < start || typed > end) ? '촬영일이 계약 기간(' + slashDate(start) + '~' + slashDate(end) + ') 밖이에요' : '';
+    var bad = periodBad(start, end) ||
+      (typed && (typed < start || typed > end) ? '촬영일이 계약 기간(' + slashDate(start) + '~' + slashDate(end) + ') 밖이에요' : '') ||
+      (shoot > end || uploads.some(function (d) { return d > end; }) ? '기간이 짧아서 종료일 뒤로 잡힌 날짜가 있어요' : '');
     return { start: start, end: end, shoot: shoot, script: script, editFirst: editFirst, uploads: uploads, count: count, bad: bad };
+  }
+
+  /* 시작일을 바꾸면 종료일도 맞춘다. 직접 고른 종료일은 새 시작일보다 뒤일 때만 그대로 둔다 */
+  function setClientStart(d) {
+    $('c-start').value = d;
+    if ($('c-auto').checked || !$('c-end').value || $('c-end').value <= d) $('c-end').value = monthEnd(d);
+  }
+  function showClientEnd() {
+    var auto = $('c-auto').checked;
+    document.querySelector('[data-day-for="c-end"]').hidden = auto;
+    $('c-end-auto').hidden = !auto;
+    $('c-end-auto').textContent = dayFieldText($('c-end').value);
+  }
+  function onClientAuto() {
+    if ($('c-auto').checked) $('c-end').value = monthEnd($('c-start').value || todayKstYmd());
+    pickers['c-cal'].target = $('c-auto').checked ? 'c-start' : 'c-end';
+    pickers['c-cal'].month = '';
+    updatePreview();
   }
 
   function updatePreview() {
     var box = $('modal-preview');
+    showClientEnd();
     var input = {
       monthly_count: $('c-count').value,
       contract_start: $('c-start').value,
+      contract_end: $('c-end').value,
       shoot_date: $('c-shoot').value
     };
     drawPicker('c-cal');
     var p = buildSchedulePreview(input);
     if (!p) {
-      box.innerHTML = '<span class="pv-muted">계약 시작일을 고르면 한 달 일정 미리보기가 나와요.</span>';
+      box.innerHTML = '<span class="pv-muted">계약 시작일을 고르면 일정 미리보기가 나와요.</span>';
       return;
     }
     var upTxt = p.uploads.map(function (d) { return mdDate(d); }).join(' → ');
     box.innerHTML =
-      '<div class="pv-row"><span class="pv-k">회차 기간</span><span class="pv-v">' + esc(slashDate(p.start) + '~' + slashDate(p.end)) + ' (한 달)</span></div>' +
+      '<div class="pv-row"><span class="pv-k">회차 기간</span><span class="pv-v">' + esc(slashDate(p.start) + '~' + slashDate(p.end)) + (p.end === monthEnd(p.start) ? ' (한 달)' : p.end > p.start ? ' (' + (dayDiff(p.start, p.end) + 1) + '일)' : '') + '</span></div>' +
       '<div class="pv-row"><span class="pv-k">추천 일정</span><span class="pv-v">원고 ' + esc(fullDate(p.script)) +
         ' · 촬영 ' + esc(fullDate(p.shoot)) + ' · 1차 편집 ' + esc(fullDate(p.editFirst)) + '</span></div>' +
       '<div class="pv-row"><span class="pv-k">업로드 ' + p.count + '회</span><span class="pv-v">' + esc(upTxt) + '</span></div>' +
       (p.bad ? '<div class="pv-note" style="color:var(--red);font-weight:600">' + esc(p.bad) + '</div>' : '') +
-      '<div class="pv-note">' + (clientMode === 'link'
+      '<div class="pv-note">' + (clientLink
         ? '등록하면 고른 노션 행에 일정을 채우고, 업무DB 할 일 ' + (p.count * 4) + '건을 만들어 그 행에 연결해요. 새 클라이언트 행은 만들지 않아요.'
         : '등록하면 노션에 클라이언트 1행 + 업무DB 할 일 ' + (p.count * 4) + '건이 만들어져요.') + '</div>';
   }
@@ -5101,7 +5148,8 @@
   /* 샘플 분야를 고르면 날짜 칸을 감춘다. 날짜는 이어서 여는 회차 시작 창에서 정한다 */
   function showClientDates() {
     var on = !!$('c-field').value;
-    ['c-start', 'c-shoot'].forEach(function (id) { $(id).closest('.field').hidden = on; });
+    ['c-start', 'c-end', 'c-shoot'].forEach(function (id) { $(id).closest('.field').hidden = on; });
+    $('c-auto-box').hidden = on;
     $('c-cal').hidden = on;
     $('modal-preview').hidden = on;
     $('c-field-note').hidden = !on;
@@ -5122,108 +5170,125 @@
     $('modal-error').textContent = '';
     $('client-modal').hidden = false;
     pickers['c-cal'].target = 'c-start';
-    if (!$('c-start').value) $('c-start').value = todayKstYmd();
+    if (!$('c-start').value) setClientStart(todayKstYmd());
     pickers['c-cal'].month = '';
     document.body.classList.add('modal-open');
-    linkList = null;
-    linkWant = '';
-    setClientMode('new');
+    linkLoad = null;
+    openLinkBox(false);
+    if (clientLink) unlinkClient();
+    else showClientLink();
     loadClientFields();
     setTimeout(function () { $('c-name').focus(); }, 60);
   }
 
-  /* ─ 노션 클라이언트 DB에 이미 있는 대표님 불러오기 ─ */
-  function setClientMode(mode) {
-    clientMode = mode === 'link' ? 'link' : 'new';
-    document.querySelectorAll('[data-c-mode]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-c-mode') === clientMode)); });
-    var link = clientMode === 'link';
-    $('c-link-box').hidden = !link;
-    $('c-name-box').hidden = link;
-    $('c-sub').textContent = link
-      ? '테스트나 상담 때 노션 클라이언트 DB에 먼저 만들어 둔 대표님을 골라요. 그 행에 일정을 채워 이 앱에 연결하고, 업무DB에 할 일을 만들어요.'
+  /* ─ 노션에서 선택: 노션 클라이언트 DB에 이미 있는 대표님을 골라 연결한다(2026-12-31 사용자 결정: 탭 없이 대표님명 칸 옆 버튼 하나) ─ */
+  function showClientLink() {
+    var c = clientLink;
+    $('c-name').readOnly = !!c;
+    $('btn-c-unlink').hidden = !c;
+    $('c-linked').hidden = !c;
+    $('c-link-note').hidden = !c;
+    $('c-link-note').textContent = !c ? '' : '등록하면 이 행에 일정만 채우고 이름·폴더·결제는 그대로 둬요. 나중에 삭제해도 행은 지우지 않고 연결 전으로 되돌려요.' +
+      (c.task_count ? ' 원래 있던 업무 ' + c.task_count + '건은 등록한 뒤 대표님 카드의 ‘노션 릴스 가져오기’로 이어 붙일 수 있어요.' : '');
+    $('c-sub').textContent = c
+      ? '고른 노션 행에 연결하고, 업무DB에 원고·촬영·편집·업로드 할 일이 자동으로 만들어져요. 클라이언트 행은 새로 만들지 않아요.'
       : '등록하면 실제 노션 클라이언트 DB에 1행, 업무DB에 원고·촬영·편집·업로드 할 일이 자동으로 만들어져요.';
-    if (link && !linkList) loadLinkCandidates();
-    else if (link) pickLink();
-    else {
-      if ($('c-name').readOnly) $('c-name').value = '';
-      $('c-name').readOnly = false;
-      updatePreview();
-    }
+    updatePreview();
   }
-  async function loadLinkCandidates() {
-    var sel = $('c-link');
-    var note = $('c-link-note');
-    sel.innerHTML = '<option value="">불러오는 중…</option>';
-    sel.disabled = true;
-    note.hidden = true;
-    try {
+  function openLinkBox(on) {
+    $('c-link-box').hidden = !on;
+    $('btn-c-notion').setAttribute('aria-expanded', String(on));
+    if (on) fillLinkBox();
+  }
+  /* 이 앱에 아직 없는 대표님 목록. 한 번 읽으면 창을 닫을 때까지 다시 읽지 않고, 실패하면 다음에 누를 때 다시 읽는다 */
+  function loadLinkCandidates() {
+    if (linkLoad) return linkLoad;
+    var own = linkLoad = (async function () {
       var res = await fetch('/api/clients?candidates=1', { cache: 'no-store' });
       var j = await safeJson(res);
       if (!res.ok || !j || j.ok === false) throw new Error((j && j.error) || ('목록을 불러오지 못했어요 (HTTP ' + res.status + ').'));
-      linkList = j.candidates || [];
-    } catch (err) {
-      linkList = null;
-      sel.innerHTML = '<option value="">목록을 불러오지 못했어요</option>';
-      note.textContent = (err && err.message) || '목록을 불러오지 못했어요.';
-      note.className = 'sc-note bad';
-      note.hidden = false;
+      return j.candidates || [];
+    })();
+    own.catch(function () { if (linkLoad === own) linkLoad = null; });
+    return own;
+  }
+  async function fillLinkBox() {
+    var box = $('c-link-box');
+    var own = loadLinkCandidates();
+    box.innerHTML = '<p class="sc-note">노션에서 찾고 있어요.</p>';
+    var list;
+    try { list = await own; } catch (err) {
+      if (!linkLoad) box.innerHTML = '<p class="sc-note bad">' + esc((err && err.message) || '목록을 불러오지 못했어요.') + '</p><p class="sc-note">‘노션에서 선택’을 다시 누르면 한 번 더 찾아요.</p>';
       return;
     }
-    sel.disabled = false;
-    function opt(c) {
-      var bits = [c.check_status, c.test ? '테스트용' : '', c.task_count ? '업무 ' + c.task_count + '건 연결됨' : ''].filter(Boolean);
-      return '<option value="' + esc(c.id) + '">' + esc(c.name) + (bits.length ? ' · ' + esc(bits.join(' · ')) : '') + '</option>';
+    if (linkLoad !== own) return;
+    function rows(title, cs) {
+      return cs.length ? '<h4>' + title + ' ' + cs.length + '</h4><ul>' + cs.map(function (c) {
+        var bits = [c.ended ? '' : c.check_status, c.test ? '테스트용' : '', c.task_count ? '업무 ' + c.task_count + '건 연결됨' : ''].filter(Boolean);
+        return '<li><button type="button" class="c-pick" data-c-pick="' + esc(c.id) + '"><b>' + esc(c.name) + '</b>' + (bits.length ? '<small>' + esc(bits.join(' · ')) + '</small>' : '') + '</button></li>';
+      }).join('') + '</ul>' : '';
     }
-    var live = linkList.filter(function (c) { return !c.ended; });
-    var ended = linkList.filter(function (c) { return c.ended; });
-    sel.innerHTML = linkList.length
-      ? '<option value="">대표님을 골라 주세요 (' + linkList.length + '명)</option>' +
-        (live.length ? '<optgroup label="진행·테스트">' + live.map(opt).join('') + '</optgroup>' : '') +
-        (ended.length ? '<optgroup label="계약만료">' + ended.map(opt).join('') + '</optgroup>' : '')
-      : '<option value="">불러올 대표님이 없어요</option>';
-    if (!linkList.length) {
-      note.textContent = '노션 클라이언트 DB의 대표님이 모두 이 앱에 있어요. 새 대표님은 ‘새로 입력’으로 등록해 주세요.';
-      note.className = 'sc-note';
-      note.hidden = false;
-    }
-    if (linkWant) { sel.value = linkWant; linkWant = ''; }
-    pickLink();
+    box.innerHTML = list.length
+      ? '<p class="sc-note">웹사이트에 아직 없는 대표님만 보여요.</p>' + rows('진행·테스트', list.filter(function (c) { return !c.ended; })) + rows('계약만료', list.filter(function (c) { return c.ended; }))
+      : '<p class="sc-note">노션 클라이언트 DB의 대표님이 모두 웹사이트에 있어요. 새 대표님은 대표님명 칸에 바로 적어 주세요.</p>';
   }
-  function linkPicked() {
-    var id = $('c-link').value;
-    return (linkList || []).filter(function (c) { return c.id === id; })[0] || null;
+  function clientDates() { return { count: $('c-count').value, start: $('c-start').value, end: $('c-end').value, auto: $('c-auto').checked, shoot: $('c-shoot').value }; }
+  function putClientDates(v) {
+    $('c-count').value = v.count;
+    $('c-start').value = v.start;
+    $('c-end').value = v.end;
+    $('c-auto').checked = v.auto;
+    $('c-shoot').value = v.shoot;
   }
-  function pickLink() {
-    var c = linkPicked();
-    var note = $('c-link-note');
-    if (!c) {
-      $('c-name').value = '';
-      if (linkList && linkList.length) note.hidden = true;
-      updatePreview();
-      return;
-    }
+  /* 고르기 전 값으로 되돌린다. 고른 뒤 직접 바꾼 날짜나 편수가 있으면 그 값은 둔다 */
+  function undoClientFill() {
+    if (!clientFill) return;
+    var now = clientDates();
+    var was = clientFill.was;
+    var put = clientFill.put;
+    clientFill = null;
+    var dates = ['start', 'end', 'auto', 'shoot'].every(function (k) { return now[k] === put[k]; }) ? was : now;
+    putClientDates({ count: now.count === put.count ? was.count : now.count, start: dates.start, end: dates.end, auto: dates.auto, shoot: dates.shoot });
+  }
+  function pickLink(c) {
+    undoClientFill();
+    var was = clientDates();
+    clientLink = c;
     $('c-name').value = c.name;
-    $('c-name').readOnly = true;
     // 노션 행에 적혀 있던 값을 먼저 채운다. 지난 날짜는 쓰지 않는다
     var today = todayKstYmd();
-    pickers['c-cal'].month = '';
     if (c.monthly_count >= 2 && c.monthly_count <= 6) $('c-count').value = String(c.monthly_count);
     var cs = (c.contract_start || '').slice(0, 10);
-    if (parseYmd(cs) && monthEnd(cs) >= today) $('c-start').value = cs;
+    if (parseYmd(cs) && monthEnd(cs) >= today) setClientStart(cs);
     var sd = (c.shoot_date || '').slice(0, 10);
-    var st = $('c-start').value;
-    $('c-shoot').value = parseYmd(sd) && parseYmd(st) && sd >= today && sd >= st && sd <= monthEnd(st) ? sd : '';
-    note.className = 'sc-note';
-    note.textContent = '노션의 ‘' + c.name + '’ 행에 일정을 채워 이 앱에 연결해요. 이름·드라이브 폴더·결제 칸은 그대로 두고, 나중에 대표님을 삭제해도 이 행은 지우지 않고 연결 전으로 되돌려요.' +
-      (c.task_count ? ' 이 행에 원래 연결된 업무 ' + c.task_count + '건은 그대로 남아요. 등록한 뒤 대표님 카드의 ‘노션 릴스 가져오기’로 이어 붙일 수 있어요.' : '');
-    note.hidden = false;
-    updatePreview();
-  }
-  function useLinkFor(id) {
-    linkWant = id;
-    setClientMode('link');
-    if (linkList) { $('c-link').value = id; linkWant = ''; pickLink(); }
+    $('c-shoot').value = parseYmd(sd) && sd >= today && sd >= $('c-start').value && sd <= $('c-end').value ? sd : '';
+    clientFill = { was: was, put: clientDates() };
+    pickers['c-cal'].month = '';
     $('modal-error').hidden = true;
+    openLinkBox(false);
+    showClientLink();
+  }
+  function unlinkClient() {
+    clientLink = null;
+    undoClientFill();
+    $('c-name').value = '';
+    pickers['c-cal'].month = '';
+    showClientLink();
+  }
+  /* 같은 이름이 노션에 있다고 알릴 때 나오는 버튼: 목록을 열지 않고 그 행을 바로 고른다 */
+  async function useLinkFor(id) {
+    var errEl = $('modal-error');
+    var own = loadLinkCandidates();
+    var msg = '';
+    var c = null;
+    try {
+      c = (await own).filter(function (x) { return x.id === id; })[0];
+      if (!c) msg = '그 대표님을 목록에서 찾지 못했어요. ‘노션에서 선택’에서 골라 주세요.';
+    } catch (err) { msg = (err && err.message) || '목록을 불러오지 못했어요.'; }
+    if ($('client-modal').hidden || submittingClient || (c && linkLoad !== own)) return;
+    if (c) { pickLink(c); $('btn-c-notion').focus(); return; }
+    errEl.textContent = msg;
+    errEl.hidden = false;
   }
   function closeClientModal() {
     if (submittingClient) return;
@@ -5236,6 +5301,8 @@
     $('btn-submit-client').disabled = on;
     $('btn-cancel-modal').disabled = on;
     $('btn-close-modal').disabled = on;
+    $('btn-c-notion').disabled = on;
+    $('btn-c-unlink').disabled = on;
     if (on) $('btn-submit-client').textContent = '노션에 등록하는 중…';
     else showClientDates();
   }
@@ -5251,22 +5318,26 @@
       errEl.scrollIntoView({ block: 'nearest' });
     }
     errEl.hidden = true;
-    var picked = clientMode === 'link' ? linkPicked() : null;
-    if (clientMode === 'link' && !picked) { fail('불러올 대표님을 골라 주세요.'); $('c-link').focus(); return; }
+    var picked = clientLink;
     var name = picked ? picked.name : $('c-name').value.trim();
     if (!name) { fail('대표님명을 입력해 주세요.'); $('c-name').focus(); return; }
     var start = $('c-start').value;
     if (!parseYmd(start)) { fail('계약 시작일을 선택해 주세요.'); document.querySelector('[data-day-for="c-start"]').focus(); return; }
-    var shoot = $('c-shoot').value;
+    var sample = $('c-field').value;  // 샘플 분야를 고르면 날짜 칸은 안 쓴다
+    var end = $('c-end').value;
+    var endBad = sample ? '' : !parseYmd(end) ? '계약 종료일을 선택해 주세요' : periodBad(start, end);
+    if (endBad) { fail(endBad + '.'); document.querySelector('[data-day-for="c-end"]').focus(); return; }
+    var shoot = sample ? '' : $('c-shoot').value;
     if (shoot && !parseYmd(shoot)) { fail('촬영일을 올바르게 선택해 주세요.'); document.querySelector('[data-day-for="c-shoot"]').focus(); return; }
-    if (shoot && !$('c-field').value && (shoot < start || shoot > monthEnd(start))) { fail('촬영일은 계약 기간(' + slashDate(start) + '~' + slashDate(monthEnd(start)) + ') 안에서 골라 주세요.'); document.querySelector('[data-day-for="c-shoot"]').focus(); return; }
+    if (shoot && (shoot < start || shoot > end)) { fail('촬영일은 계약 기간(' + slashDate(start) + '~' + slashDate(end) + ') 안에서 골라 주세요.'); document.querySelector('[data-day-for="c-shoot"]').focus(); return; }
 
     var payload = {
       name: name,
       monthly_count: Number($('c-count').value),
       contract_start: start,
-      shoot_date: shoot || '',
-      field: $('c-field').value,
+      contract_end: sample ? '' : end,
+      shoot_date: shoot,
+      field: sample,
       force: !picked && sameName === name
     };
     if (picked) payload.link_id = picked.id;
@@ -5286,13 +5357,14 @@
         throw er;
       }
       sameName = '';
-      linkList = null;
+      clientLink = null;
+      clientFill = null;
       $('client-form').reset();
       $('c-start').value = '';
+      $('c-end').value = '';
       $('c-count').value = '4';
       $('c-shoot').value = '';
       setClientSubmitting(false);
-      setClientMode('new');
       $('client-modal').hidden = true;
       document.body.classList.remove('modal-open');
 
@@ -5412,7 +5484,7 @@
       if (clientFilter === target.name) clientFilter = '';
       await loadState({ silent: true });
       toast(j.unlinked_client
-        ? '‘' + target.name + '’ 대표님을 앱에서 뺐어요. 노션 클라이언트 DB 행은 연결 전으로 되돌렸어요.'
+        ? '‘' + target.name + '’ 대표님을 웹사이트에서 뺐어요. 노션 클라이언트 DB 행은 연결 전으로 되돌렸어요.'
         : '‘' + target.name + '’ 대표님을 삭제했어요. 노션 휴지통에서 되돌릴 수 있어요.');
     } catch (err) {
       toast((err && err.message) || '삭제하지 못했어요.', true);
@@ -5667,10 +5739,15 @@
       if (e.target === $('client-modal')) closeClientModal();
     });
     $('client-form').addEventListener('submit', submitClientForm);
-    document.querySelectorAll('[data-c-mode]').forEach(function (b) {
-      b.addEventListener('click', function () { if (!submittingClient) setClientMode(b.getAttribute('data-c-mode')); });
+    $('btn-c-notion').addEventListener('click', function () { if (!submittingClient) openLinkBox($('c-link-box').hidden); });
+    $('btn-c-unlink').addEventListener('click', function () { if (submittingClient) return; unlinkClient(); $('c-name').focus(); });
+    $('c-link-box').addEventListener('click', async function (e) {
+      var b = e.target.closest('[data-c-pick]');
+      if (!b || submittingClient || !linkLoad) return;
+      var c = (await linkLoad).filter(function (x) { return x.id === b.getAttribute('data-c-pick'); })[0];
+      if (c) { pickLink(c); $('btn-c-notion').focus(); }
     });
-    $('c-link').addEventListener('change', pickLink);
+    $('c-auto').addEventListener('change', onClientAuto);
     $('c-field').addEventListener('change', showClientDates);
     ['c-count'].forEach(function (id) {
       $(id).addEventListener('input', updatePreview);
@@ -5688,7 +5765,11 @@
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       if (!$('confirm-modal').hidden) { closeArchiveConfirm(); return; }
-      if (!$('client-modal').hidden) { closeClientModal(); return; }
+      if (!$('client-modal').hidden) {
+        if ($('c-link-box').hidden) closeClientModal();
+        else { openLinkBox(false); $('btn-c-notion').focus(); }
+        return;
+      }
       if (link) { closeLink(); return; }
       if (mng) { if (mng.view !== 'round' && mng.view !== 'price' || !mngChanged()) closeMng(); return; }
       if (stw) { closeSt(); return; }

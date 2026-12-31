@@ -340,6 +340,13 @@ function workday(ymd, step, n) {
   }
   return d;
 }
+/** 직접 고른 종료일이 잘못됐으면 까닭, 괜찮으면 ''. index.html periodBad와 같은 규칙(다음 회차 시작 창과 같다) */
+const PERIOD_MAX = 62;
+function periodBad(start, end) {
+  if (end <= start) return '종료일은 시작일보다 뒤여야 해요.';
+  const n = Math.round((parseYmd(end).getTime() - parseYmd(start).getTime()) / 86400000);
+  return n > PERIOD_MAX ? '회차 기간은 두 달까지만 정할 수 있어요.' : '';
+}
 /** 시작일부터 한 달의 마지막 날 (11/20 → 12/19) */
 function monthEndYmd(start) {
   const d = parseYmd(start);
@@ -349,15 +356,15 @@ function monthEndYmd(start) {
   return toYmd(addDays(new Date(Date.UTC(y, m, Math.min(d.getUTCDate(), last))), -1));
 }
 /**
- * 계약 시작일로 한 달 일정을 잡는다
- * - 기간 = 시작일 ~ 한 달 뒤 전날
+ * 계약 시작일로 회차 일정을 잡는다
+ * - 기간 = 시작일 ~ 한 달 뒤 전날. 종료일(endTyped)을 직접 골랐으면 그날까지
  * - 원고 = 시작일 + 3일(쉬는 날이면 그 전 평일). 늦게 등록했으면 오늘 기준
  * - 촬영 = 시작일 + 9일(쉬는 날이면 그 전 평일). 직접 고른 촬영일이 있으면 그 날
  * - 첫 업로드 = 촬영 + 3영업일. 나머지는 첫 업로드부터 기간 끝까지의 평일을 편수로 나눈 날짜
  *   (schedule-system/docs/05 3-3, D-2를 2026-12-31 이 방식으로 통일)
  */
-function planMonth(start, count, shootTyped, today) {
-  const end = monthEndYmd(start);
+function planMonth(start, count, shootTyped, today, endTyped) {
+  const end = endTyped || monthEndYmd(start);
   const from = start < today && today < end ? today : start;
   let script = workday(ymdPlus(from, 3), -1);
   if (script <= from) script = workday(ymdPlus(from, 1), 1);
@@ -449,7 +456,7 @@ function buildCycle(input) {
   };
 }
 
-/** 계약 시작일 기준 한 달 사이클. 키·반환 모양은 buildCycle과 같다(월 태그는 계약 시작일의 달) */
+/** 계약 시작일 기준 회차(기본 한 달, 종료일을 고르면 그날까지). 키·반환 모양은 buildCycle과 같다(월 태그는 계약 시작일의 달) */
 function buildMonthCycle(input) {
   const name = String(input && input.name ? input.name : '').trim();
   let monthly = Number(input && input.monthly_count);
@@ -457,7 +464,8 @@ function buildMonthCycle(input) {
   monthly = Math.min(6, Math.max(2, Math.round(monthly)));
   const start = toYmd(parseYmd(input.contract_start));
   const typed = parseYmd(input && input.shoot_date) ? toYmd(parseYmd(input.shoot_date)) : '';
-  const plan = planMonth(start, monthly, typed, input.today || todayKst());
+  const endTyped = parseYmd(input && input.contract_end) ? toYmd(parseYmd(input.contract_end)) : '';
+  const plan = planMonth(start, monthly, typed, input.today || todayKst(), endTyped);
   const monthTag = start.slice(0, 7);
   const reels = plan.uploads.map(function (up, i) {
     const idx = String(i + 1).padStart(2, '0');
@@ -479,7 +487,7 @@ function buildMonthCycle(input) {
     monthTag: monthTag,
     contractStart: start,
     contractEnd: plan.end,
-    rule: '계약 시작일부터 한 달/원고=시작+3일/촬영=시작+' + SHOOT_WITHIN + '일까지/업로드=촬영+3영업일부터 기간 끝까지 고르게(쉬는 날 피함)',
+    rule: (plan.end === monthEndYmd(start) ? '계약 시작일부터 한 달' : '계약 시작일부터 고른 종료일까지') + '/원고=시작+3일/촬영=시작+' + SHOOT_WITHIN + '일까지/업로드=촬영+3영업일부터 기간 끝까지 고르게(쉬는 날 피함)',
     reels: reels,
   };
 }
@@ -1104,6 +1112,7 @@ module.exports = {
   buildUploadDates: buildUploadDates,
   planMonth: planMonth,
   monthEndYmd: monthEndYmd,
+  periodBad: periodBad,
   buildCycle: buildCycle,
   buildCycleRuleText: buildCycleRuleText,
   buildCycleTaskRuleText: buildCycleTaskRuleText,

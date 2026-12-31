@@ -32,9 +32,12 @@ function normalizeClientInput(body) {
   }
   monthly = Math.min(6, Math.max(2, monthly));
 
-  // 계약 시작일(그날부터 한 달)로 일정을 잡는다. 예전 방식(첫 업로드일)도 API로는 받는다
+  // 계약 시작일로 일정을 잡는다. 종료일을 안 보내면 그날부터 한 달. 예전 방식(첫 업로드일)도 API로는 받는다
   const startRaw = body && body.contract_start != null ? String(body.contract_start).trim() : '';
   if (startRaw && !N.parseYmd(startRaw)) return { error: '계약 시작일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
+  const endRaw = startRaw && body.contract_end != null ? String(body.contract_end).trim() : '';
+  if (endRaw && !N.parseYmd(endRaw)) return { error: '계약 종료일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
+  if (endRaw && N.periodBad(startRaw, endRaw)) return { error: N.periodBad(startRaw, endRaw) };
   const firstRaw =
     body && body.first_upload != null && String(body.first_upload).trim() !== ''
       ? String(body.first_upload).trim()
@@ -46,12 +49,13 @@ function normalizeClientInput(body) {
 
   const shootRaw = body && body.shoot_date != null ? String(body.shoot_date).trim() : '';
   if (shootRaw && !N.parseYmd(shootRaw)) return { error: '촬영일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
-  if (startRaw && shootRaw && (shootRaw < startRaw || shootRaw > N.monthEndYmd(startRaw))) return { error: '촬영일은 계약 기간(' + startRaw + '~' + N.monthEndYmd(startRaw) + ') 안에서 골라 주세요.' };
+  const endYmd = startRaw ? endRaw || N.monthEndYmd(startRaw) : '';
+  if (startRaw && shootRaw && (shootRaw < startRaw || shootRaw > endYmd)) return { error: '촬영일은 계약 기간(' + startRaw + '~' + endYmd + ') 안에서 골라 주세요.' };
 
   const linkId = body && body.link_id != null ? String(body.link_id).trim() : '';
   if (linkId && !/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(linkId)) return { error: '불러올 노션 행을 다시 골라 주세요.' };
 
-  return { name: name, monthly_count: monthly, first_upload: startRaw ? '' : firstRaw, contract_start: startRaw, cadence: cadence, shoot_date: shootRaw, field: field, force: !!body && body.force === true, link_id: linkId };
+  return { name: name, monthly_count: monthly, first_upload: startRaw ? '' : firstRaw, contract_start: startRaw, contract_end: endRaw, cadence: cadence, shoot_date: shootRaw, field: field, force: !!body && body.force === true, link_id: linkId };
 }
 
 /* ------------------------------------------------------------------ */
@@ -160,7 +164,7 @@ async function linkTarget(id) {
   if (!page || page.archived === true || page.in_trash === true || !isClientDbPage(page)) {
     return { status: 404, error: '고른 대표님을 노션 클라이언트 DB에서 찾지 못했어요. 목록을 새로 불러와 주세요.' };
   }
-  if (isInApp(page)) return { status: 409, error: '‘' + N.pageTitle(page) + '’ 대표님은 이미 이 앱에 등록돼 있어요. 대표님 탭(계약만료는 아래 묶음)에서 확인해 주세요.' };
+  if (isInApp(page)) return { status: 409, error: '‘' + N.pageTitle(page) + '’ 대표님은 이미 웹사이트에 등록돼 있어요. 대표님 탭(계약만료는 아래 묶음)에서 확인해 주세요.' };
   if (!N.pageTitle(page).trim()) return { status: 400, error: '노션 행에 대표님명이 비어 있어요. 노션에서 이름을 먼저 적어 주세요.' };
   return { page: page };
 }
@@ -214,7 +218,7 @@ async function handlePost(req, res) {
       const reels = await N.queryPages('task', { and: [{ or: same.slice(0, 20).map(function (p) { return { property: N.P.taskClientLink, relation: { contains: p.id } }; }) }, { property: N.P.taskParent, relation: { is_empty: true } }] });
       const n = reels.filter(function (p) { return /^릴스\s*_?\s*\d+/.test(N.pageTitle(p)); }).length;
       const match = same.filter(function (p) { return !isInApp(p); }).map(function (p) { return { id: p.id, name: N.pageTitle(p) }; });
-      return N.send(res, 409, { ok: false, exists: true, match: match, error: '노션에 ‘' + who + '’ 대표님이 이미 있어요' + (n ? '(릴스 ' + n + '편)' : '') + '. 새로 만들면 겹쳐요. ' + (match.length ? '아래 ‘노션에서 불러오기’로 그 행과 연결하시거나, ' : '') + '그래도 새로 만들려면 한 번 더 눌러 주세요.' });
+      return N.send(res, 409, { ok: false, exists: true, match: match, error: '노션에 ‘' + who + '’ 대표님이 이미 있어요' + (n ? '(릴스 ' + n + '편)' : '') + '. 새로 만들면 겹쳐요. ' + (match.length ? '아래 버튼으로 그 행과 연결하시거나, ' : '') + '그래도 새로 만들려면 한 번 더 눌러 주세요.' });
     }
   }
 

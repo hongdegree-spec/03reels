@@ -222,12 +222,13 @@
   // 계약이 끝난 대표님: 대표님 탭 아래 '계약만료' 묶음에만 보인다
   client('z', '대표님G (1차 계약 · 마감)');
   clients[clients.length - 1].check_status = '계약만료';
-  // 계약 시작일부터 한 달. 실제 계산(api/_notion.js planMonth)을 흉내만 낸다
+  // 계약 시작일부터 고른 종료일까지(안 고르면 한 달). 실제 계산(api/_notion.js planMonth)을 흉내만 낸다
   function monthOf(b, n) {
     var st = b.contract_start || today;
     var shoot = b.shoot_date || off(9, st);
-    var gap = Math.max(1, Math.floor((29 - Math.max(0, (Date.parse(shoot) - Date.parse(st)) / 86400000) - 3) / b.monthly_count));
-    return { round: '1회차', start: st, end: off(29, st), script: off(3, st), shoot: shoot, upload: off(3 + n * gap, shoot) };
+    var end = b.contract_end || off(29, st);
+    var gap = Math.max(1, Math.floor(((Date.parse(end) - Date.parse(shoot)) / 86400000 - 3) / b.monthly_count));
+    return { round: '1회차', start: st, end: end, script: off(3, st), shoot: shoot, upload: off(3 + n * gap, shoot) };
   }
   function answer(path, method, b, query) {
     if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, people: [{ id: 'demo-guest-1', name: '게스트1 (예시)' }, { id: 'demo-guest-2', name: '게스트2 (예시)' }], editors: ['편집자1', '편집자2', '편집자3'], fetched_at: new Date().toISOString() };
@@ -289,7 +290,7 @@
     }
     if (path === '/api/clients' && method === 'POST') {
       var same = waiting.filter(function (x) { return x.name.replace(/\s*\(.*$/, '') === b.name; });
-      if (!b.force && same.length) return { ok: false, exists: true, match: same.map(function (x) { return { id: x.id, name: x.name }; }), error: '노션에 ‘' + b.name + '’ 대표님이 이미 있어요. 새로 만들면 겹쳐요. 아래 ‘노션에서 불러오기’로 그 행과 연결하시거나, 그래도 새로 만들려면 한 번 더 눌러 주세요.' };
+      if (!b.force && same.length) return { ok: false, exists: true, match: same.map(function (x) { return { id: x.id, name: x.name }; }), error: '노션에 ‘' + b.name + '’ 대표님이 이미 있어요. 새로 만들면 겹쳐요. 아래 버튼으로 그 행과 연결하시거나, 그래도 새로 만들려면 한 번 더 눌러 주세요.' };
       if (b.field) { client('n' + clients.length, b.name); clients[clients.length - 1].sample_field = b.field; clients[clients.length - 1].monthly_count = b.monthly_count; return { ok: true, client_page_id: clients[clients.length - 1].id, created_client: true, created_tasks: 0 }; }
       if (!b.force && clients.some(function (c) { return c.name === b.name; })) return { ok: false, exists: true, error: '노션에 ‘' + b.name + '’ 대표님이 이미 있어요. 새로 만들면 겹쳐요. 그래도 만들려면 한 번 더 눌러 주세요.' };
       var id = 'n' + clients.length;
