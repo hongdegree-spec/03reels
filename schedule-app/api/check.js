@@ -59,7 +59,7 @@ async function askShoots(state, token) {
   const asks = [];
   events.forEach(function (e) {
     const title = e.title.replace(/\s/g, '');
-    const client = state.clients.filter(function (c) { const n = D.bareName(c.name); return n && title.indexOf(n) >= 0; })
+    const client = state.clients.filter(function (c) { if (c.check_status.replace(/\s/g, '') === '계약만료') return false; const n = D.bareName(c.name); return n && title.indexOf(n) >= 0; })
       .sort(function (a, b) { return D.bareName(b.name).length - D.bareName(a.name).length; })[0];
     if (!client) return;
     const mine = state.tasks.filter(function (t) { return bare(t.client_id) === bare(client.id) || (byParent(state, t) === bare(client.id)); });

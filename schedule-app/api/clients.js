@@ -5,16 +5,17 @@
  * - GET ?candidates=1: 노션 클라이언트 DB에 있지만 이 앱에 아직 안 보이는 대표님 목록(불러오기 후보).
  * - POST: 클라이언트 DB 행 1건 + 업무DB 하위 할 일 N건(편수 × 4단계) 생성.
  *         link_id가 있으면 새 행을 만들지 않고 그 기존 노션 행에 일정을 채워 연결한다(연동=기존행).
- *         바꾸기 전 값은 진행 요약의 '이전=' 뒤에 남겨, 삭제할 때 그대로 되돌린다.
+ *         client_only: true면 대표님 행만 만들고(또는 연결하고) 업무 행은 만들지 않는다. 회차는 이어서 /api/extend로 등록한다.
+ *         바꾸기 전 값은 진행 요약의 '이전=' 뒤에 남겨 둔다.
  *         일정 생성 키(cycle:{name}:{YYYY-MM}:{NN}:{step})가 이미 있으면 건너뛴다 → 중복 0건.
- * - DELETE: 이 웹 앱이 만든 클라이언트(진행 요약에 [웹앱등록])만 업무 행과 함께 archived:true 처리.
- *           기존 노션 행은 절대 건드리지 않는다. 불러와 연결한 행(연동=기존행)은 휴지통에 넣지 않고,
- *           앱이 만든 업무 행만 지운 뒤 행의 값을 연결 전으로 되돌린다.
+ * - DELETE: 이 웹 앱이 표시한 클라이언트(진행 요약에 [웹앱등록])를 삭제한다. 연결된 업무DB 행의 `일정 규칙`에서
+ *           [웹앱등록]만 떼어 화면에서 빼고, 마지막에 클라이언트 DB 행을 휴지통으로 보낸다. 업무DB 행은 지우지 않는다.
+ *           행이 많으면 { more: true, left }를 돌려주고, 같은 요청을 다시 받으면 남은 것부터 이어 간다.
  */
 
 const N = require('./_notion');
 const D = require('./_drive');
-const S = require('./_samples');
+const L = require('./_label');
 
 function normalizeClientInput(body) {
   const rawName = body && body.name != null ? String(body.name) : '';
@@ -30,11 +31,12 @@ function normalizeClientInput(body) {
     const n = Number(body.monthly_count);
     if (isFinite(n)) monthly = Math.round(n);
   }
-  monthly = Math.min(6, Math.max(2, monthly));
+  monthly = Math.min(10, Math.max(1, monthly));
 
   // 계약 시작일로 일정을 잡는다. 종료일을 안 보내면 그날부터 한 달. 예전 방식(첫 업로드일)도 API로는 받는다
   const startRaw = body && body.contract_start != null ? String(body.contract_start).trim() : '';
   if (startRaw && !N.parseYmd(startRaw)) return { error: '계약 시작일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
+  if (body && body.client_only === true && !startRaw) return { error: '계약 시작일을 선택해 주세요.' };
   const endRaw = startRaw && body.contract_end != null ? String(body.contract_end).trim() : '';
   if (endRaw && !N.parseYmd(endRaw)) return { error: '계약 종료일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
   if (endRaw && N.periodBad(startRaw, endRaw)) return { error: N.periodBad(startRaw, endRaw) };
@@ -55,7 +57,7 @@ function normalizeClientInput(body) {
   const linkId = body && body.link_id != null ? String(body.link_id).trim() : '';
   if (linkId && !/^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i.test(linkId)) return { error: '불러올 노션 행을 다시 골라 주세요.' };
 
-  return { name: name, monthly_count: monthly, first_upload: startRaw ? '' : firstRaw, contract_start: startRaw, contract_end: endRaw, cadence: cadence, shoot_date: shootRaw, field: field, force: !!body && body.force === true, link_id: linkId };
+  return { name: name, monthly_count: monthly, first_upload: startRaw ? '' : firstRaw, contract_start: startRaw, contract_end: endRaw, cadence: cadence, shoot_date: shootRaw, field: field, force: !!body && body.force === true, client_only: !!body && body.client_only === true, link_id: linkId };
 }
 
 /* ------------------------------------------------------------------ */
@@ -111,12 +113,6 @@ function encodeSnap(snap) {
   let b = Buffer.from(JSON.stringify(snap), 'utf8').toString('base64');
   if (b.length > 1300) { snap = Object.assign({}, snap, { y: snap.y.slice(0, 150), p: snap.p.slice(0, 100) }); b = Buffer.from(JSON.stringify(snap), 'utf8').toString('base64'); }
   return b;
-}
-/** 진행 요약에 남겨 둔 연결 전 값. 없거나 깨졌으면 null */
-function snapOfSummary(summary) {
-  const m = /이전=([A-Za-z0-9+/=]+)/.exec(String(summary || ''));
-  if (!m) return null;
-  try { return JSON.parse(Buffer.from(m[1], 'base64').toString('utf8')); } catch (e) { return null; }
 }
 /** 이미 연결했던 행이면 처음 남긴 값을 그대로 쓴다(두 번 연결해도 원래 값을 잃지 않게) */
 function linkTail(page) {
@@ -227,7 +223,7 @@ async function handlePost(req, res) {
     const props = {};
     props[N.P.clientMonthly] = N.numberProp(input.monthly_count);
     props[N.P.clientCheckStatus] = N.selectProp('테스트 진행');
-    props[N.P.clientSummary] = N.richText(N.MARKER + ' ' + N.SHOW_MARK + ' · 샘플=' + input.field + linkTail(linkPage));
+    props[N.P.clientSummary] = N.richText(N.MARKER + ' 샘플=' + input.field + linkTail(linkPage));
     await N.updatePage(linkPage.id, props);
     return N.send(res, 200, { ok: true, client_page_id: linkPage.id, created_client: false, linked_client: true, created_tasks: 0, skipped_tasks: 0 });
   }
@@ -238,9 +234,25 @@ async function handlePost(req, res) {
     props[N.P.clientName] = N.titleProp(input.name);
     props[N.P.clientMonthly] = N.numberProp(input.monthly_count);
     props[N.P.clientCheckStatus] = N.selectProp('테스트 진행');
-    props[N.P.clientSummary] = N.richText(N.MARKER + ' ' + N.SHOW_MARK + ' · 샘플=' + input.field);
+    props[N.P.clientSummary] = N.richText(N.MARKER + ' 샘플=' + input.field);
     const made = await N.createPage('client', props);
     return N.send(res, 200, { ok: true, client_page_id: made.id, created_client: true, created_tasks: 0, skipped_tasks: 0 });
+  }
+
+  // 화면의 등록 1단계: 대표님명·계약 기간·월 편수만 적는다. 원고·촬영·업로드 날짜와 릴스는 회차 등록에서 정한다
+  if (input.client_only) {
+    if (existingClient && !linkPage) return N.send(res, 200, { ok: true, client_page_id: existingClient.id, created_client: false, already: true, created_tasks: 0, skipped_tasks: 0 });
+    const props = {};
+    props[N.P.clientMonthly] = N.numberProp(input.monthly_count);
+    props[N.P.clientContractStart] = N.dateProp(cycle.contractStart);
+    props[N.P.clientPeriod] = N.richText(cycle.contractStart + ' ~ ' + cycle.contractEnd);
+    const was = linkPage ? N.selectName(linkPage.properties && linkPage.properties[N.P.clientCheckStatus]) : '';
+    if (!was || was === '계약만료') props[N.P.clientCheckStatus] = N.selectProp('진행 중');
+    props[N.P.clientSummary] = N.richText(N.MARKER + ' 월 ' + input.monthly_count + '편 · 기간 ' + cycle.contractStart + '~' + cycle.contractEnd + (linkPage ? linkTail(linkPage) : ''));
+    if (linkPage) await N.updatePage(linkPage.id, props);
+    else props[N.P.clientName] = N.titleProp(cycle.name);
+    const id = linkPage ? linkPage.id : (await N.createPage('client', props)).id;
+    return N.send(res, 200, { ok: true, client_page_id: id, created_client: !linkPage, linked_client: !!linkPage, created_tasks: 0, skipped_tasks: 0 });
   }
 
   // 2) 클라이언트 행 1건 생성(또는 기존 행 재사용)
@@ -280,8 +292,9 @@ async function handlePost(req, res) {
   });
 
   const createdTaskIds = [];
-  await N.runWithConcurrency(toCreate, 3, async function (task) {
-    const page = await N.createPage('task', N.cycleTaskProperties(cycle, task, clientPageId));
+  const label = toCreate.length ? await L.clientLabel(cycle.name, clientPageId) : { name: '', fresh: false };
+  await N.runWithConcurrency(toCreate, label.fresh ? 1 : 3, async function (task) {
+    const page = await N.createPage('task', N.cycleTaskProperties(cycle, task, clientPageId, label.name));
     if (page && page.id) createdTaskIds.push(page.id);
   });
 
@@ -327,6 +340,33 @@ async function handlePost(req, res) {
   });
 }
 
+/* 이 대표님의 업무DB 행 중 아직 화면에 보이는 것. 하위 단계 행은 대표님 연결이 비어 있을 수 있어 상위 릴스를 따른다 */
+async function rowsOf(id) {
+  const P = N.P;
+  function bare(v) { return String(v || '').replace(/-/g, '').toLowerCase(); }
+  const got = await Promise.all([
+    N.queryMarkedPages('task', P.taskRule),
+    N.queryPages('task', { property: P.taskClientLink, relation: { contains: id } }),
+    N.queryMarkedPages('client', P.clientSummary),
+  ]);
+  const others = {};
+  got[2].forEach(function (p) { if (bare(p.id) !== bare(id)) others[bare(p.id)] = true; });
+  // 화면에 있는 다른 대표님과 함께 쓰는 릴스는 그대로 둔다
+  function shared(p) { return N.relationIds(p.properties[P.taskClientLink]).some(function (x) { return others[bare(x)]; }); }
+  const mine = {};
+  got[1].forEach(function (p) { if (!shared(p)) mine[bare(p.id)] = true; });
+  return got[0].filter(function (p) {
+    return mine[bare(p.id)] || (!shared(p) && mine[bare(N.relationIds(p.properties[P.taskParent])[0])]);
+  });
+}
+function unmark(text) {
+  const s = text.split(N.MARKER).join('').replace(/[ \t]+\n/g, '\n').trim();
+  const parts = [];
+  // 노션은 글 한 조각을 2000자까지만 받는다
+  for (let i = 0; i < s.length; i += 1900) parts.push({ type: 'text', text: { content: s.slice(i, i + 1900) } });
+  return { rich_text: parts };
+}
+
 async function handleDelete(req, res) {
   const body = N.readJson(req);
   const queryId = req.query && req.query.id ? String(req.query.id) : '';
@@ -349,53 +389,24 @@ async function handleDelete(req, res) {
     });
   }
 
-  // 2) 이 클라이언트에 연결된 [웹앱등록] 업무 행만 아카이브
-  const taskPages = await N.queryMarkedPages('task', N.P.taskRule);
-  const linkedTasks = taskPages.filter(function (p) {
-    const ids = N.relationIds(p.properties && p.properties[N.P.taskClientLink]);
-    return ids.some(function (rid) { return N.sameId(rid, id); });
+  // 2) 업무DB 행은 [웹앱등록] 표시만 뗀다. 원고·날짜·상태·태그는 그대로 둔다(2026-12-31 사용자 결정)
+  const until = Date.now() + 35000;
+  const rows = await rowsOf(id);
+  const errors = [];
+  let left = rows.length;
+  await N.runWithConcurrency(rows, 3, async function (p) {
+    if (errors.length || Date.now() > until) return;
+    const patch = {};
+    patch[N.P.taskRule] = unmark(N.plainRichText(p.properties[N.P.taskRule]));
+    try { await N.updatePage(p.id, patch); left -= 1; } catch (e) { errors.push(e); }
   });
+  if (errors.length) return N.send(res, 502, { ok: false, error: '일부만 처리했어요. 대표님은 아직 남아 있으니 삭제를 다시 눌러 이어서 해 주세요. (' + errors[0].message + ')' });
+  if (left) return N.send(res, 200, { ok: true, more: true, left: left });
 
-  // 샘플 릴스는 지우지 않고 원래 분야로 돌려놓는다. 이미 업로드한 샘플은 다른 릴스처럼 휴지통으로 보낸다
-  const back = new Set();
-  let returned = 0;
-  for (const top of linkedTasks.filter(function (p) { return S.fieldOf(p) && !N.relationIds(p.properties[N.P.taskParent]).length; })) {
-    const kids = await N.queryPages('task', { property: N.P.taskParent, relation: { contains: top.id } });
-    const posted = N.selectName(top.properties[N.P.taskStatus]) === '완료' ||
-      kids.some(function (k) { const t = N.mapTaskPage(k); return t.step === 'upload' && t.status === '완료'; });
-    if (posted) continue;
-    await S.giveBack(top, kids);
-    returned += 1;
-    [top].concat(kids).forEach(function (p) { back.add(S.bare(p.id)); });
-  }
-
-  const trash = linkedTasks.filter(function (p) { return !back.has(S.bare(p.id)); });
-  await N.runWithConcurrency(trash, 3, function (p) { return N.archivePage(p.id); });
-  const archivedTasks = trash.length;
-
-  // 불러와 연결한 행은 노션에 원래 있던 행이다. 휴지통에 넣지 않고 연결 전 값으로 되돌린다
-  if (summary.indexOf(N.LINK_MARK) !== -1) {
-    const snap = snapOfSummary(summary) || {};
-    const gone = new Set(linkedTasks.map(function (p) { return S.bare(p.id); }));
-    const rel = (await allRelationIds(clientPage, N.P.clientTaskLink)).filter(function (rid) { return !gone.has(S.bare(rid)); });
-    const props = {};
-    props[N.P.clientMonthly] = N.numberProp(typeof snap.m === 'number' ? snap.m : null);
-    props[N.P.clientFirstUpload] = N.dateProp(snap.f || '');
-    props[N.P.clientScriptDate] = N.dateProp(snap.w || '');
-    props[N.P.clientShootDate] = N.dateProp(snap.s || '');
-    props[N.P.clientContractStart] = N.dateProp(snap.c || '');
-    props[N.P.clientCheckStatus] = N.selectProp(snap.k || '');
-    props[N.P.clientPeriod] = N.richText(snap.p || '');
-    props[N.P.clientSummary] = N.richText(snap.y || '');
-    props[N.P.clientTaskLink] = N.relationProp(rel);
-    await N.updatePage(id, props);
-    return N.send(res, 200, { ok: true, unlinked_client: id, archived_tasks: archivedTasks, returned_samples: returned });
-  }
-
-  // 3) 클라이언트 행 아카이브(archived: true)
+  // 3) 클라이언트 행은 마지막에 휴지통으로 보낸다. 먼저 보내면 남은 행이 누구 것인지 찾을 수 없다
   await N.archivePage(id);
 
-  return N.send(res, 200, { ok: true, archived_client: id, archived_tasks: archivedTasks, returned_samples: returned });
+  return N.send(res, 200, { ok: true, archived_client: id });
 }
 
 module.exports = async function handler(req, res) {

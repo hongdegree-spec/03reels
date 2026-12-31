@@ -88,6 +88,13 @@
   [['f', off(-30), today], ['g', off(-38), off(-8)]].forEach(function (x) {
     for (i = 1; i <= 2; i += 1) reel(x[0], i, { round: '1회차', start: x[1], end: x[2], topic: ['첫 상담 안내', '자주 받는 질문'][i - 1], script: x[1], shoot: off(5, x[1]), upload: off(12 + i, x[1]), st: { script: OK, shoot: OK, edit: OK, upload: OK } });
   });
+  // 대표님H: 테스트 1편 뒤 정식 4편. 테스트 편은 정식 회차 카드에 배지로 함께 보인다 · 대표님I: 테스트만 진행
+  client('h', '대표님H');
+  reel('h', 1, { round: '테스트', start: off(-20), end: off(-4), topic: '첫 방문 안내', script: off(-18), shoot: off(-14), upload: off(-7), editor: '편집자1', st: { script: OK, shoot: OK, edit: OK, upload: OK } });
+  for (i = 2; i <= 5; i += 1) reel('h', i, { round: '1월분', start: off(-3), end: off(27), topic: ['예약 방법', '준비물 정리', '자주 묻는 질문', '이용 후기'][i - 2], script: off(3), shoot: off(6), upload: off(9 + i * 3) });
+  client('i', '대표님I');
+  reel('i', 1, { round: '테스트', start: off(-6), end: off(24), topic: '가게 소개', script: off(-4), shoot: off(2), upload: off(6), st: { script: OK } });
+  clients[clients.length - 1].check_status = '테스트 진행';
   // 대표님Z: 등록만 하고 회차가 없음. 대표님 카드의 첫 회차 시작하기
   client('z', '대표님Z');
   // 분야별 공통 샘플 원고. 회차에 넣기 전에는 할 일에 나오지 않는다
@@ -142,6 +149,13 @@
       });
       return { ok: true };
     }
+    if (b['do'] === 'rename') {
+      var rc = clients.filter(function (c) { return c.id === b.client_id; })[0];
+      if (clients.some(function (c) { return c !== rc && c.name === b.to; })) return fail('‘' + b.to + '’ 대표님이 이미 있어요. 다른 이름을 써 주세요.');
+      rc.name = b.to;
+      tasks.forEach(function (t) { if (t.client_id === rc.id) t.client_name = b.to; });
+      return { ok: true, name: b.to };
+    }
     if (b['do'] === 'price') { clients.filter(function (c) { return c.id === b.client_id; })[0].price = b.amount === '' ? null : Number(b.amount); return { ok: true }; }
     if (b['do'] === 'stop' || b['do'] === 'resume') {
       tasks = tasks.filter(function (t) { return t.gen_key !== 'stop:' + b.client_id + ':' + b.start; });
@@ -169,9 +183,9 @@
     if (b['do'] === 'settle' || b['do'] === 'insight') { record(b['do'], b.client_id, b.start); return { ok: true }; }
     if (b['do'] === 'spare') {
       var tops = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
-      var free = tops.filter(function (t) { return !t.round_start; });
+      var free = tops.filter(function (t) { return !t.round_start && t.status !== OK; });
       function info(t) {
-        return { id: t.id, no: Number(/\d+/.exec(t.title)[0]), topic: t.topic, why: t.status === '대기' ? '' : '이미 ' + t.status + '이에요', steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
+        return { id: t.id, no: Number(/\d+/.exec(t.title)[0]), topic: t.topic, why: '', upload: t.due, steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
       }
       return { ok: true, next: Math.max.apply(null, [0].concat(tops.map(function (t) { return info(t).no; }))) + 1, reels: free.map(info).filter(function (x) { return !x.why; }), locked: free.map(info).filter(function (x) { return x.why; }),
         samples: pool.filter(function (x) { return !x.used && !fields.some(function (f) { return f.name === x.field && f.hidden; }); }),
@@ -183,6 +197,7 @@
       var no = Math.max.apply(null, [0].concat(old.map(function (t) { return Number(/\d+/.exec(t.title)[0]); })));
       var round = Math.max.apply(null, [0].concat(old.map(function (t) { return parseInt(t.round, 10) || 0; }))) + 1;
       var name = b.test ? '테스트' : round + '회차';
+      clients.forEach(function (c) { if (c.id === b.client_id) c.check_status = b.test ? '테스트 진행' : '진행 중'; });
       b.uploads.forEach(function (d, n) {
         var old = byId((b.use || [])[n]);
         var smp = pool.filter(function (x) { return x.id === (b.use || [])[n]; })[0];
@@ -230,6 +245,8 @@
     var gap = Math.max(1, Math.floor(((Date.parse(end) - Date.parse(shoot)) / 86400000 - 3) / b.monthly_count));
     return { round: '1회차', start: st, end: end, script: off(3, st), shoot: shoot, upload: off(3 + n * gap, shoot) };
   }
+  // 등록 1단계: 대표님 행에 편수와 계약 기간만 적는다
+  function firstStep(c, b) { c.monthly_count = b.monthly_count; c.contract_start = b.contract_start; c.period = b.contract_start + ' ~ ' + b.contract_end; }
   function answer(path, method, b, query) {
     if (path === '/api/state') return { ok: true, configured: true, clients: clients, tasks: tasks, people: [{ id: 'demo-guest-1', name: '게스트1 (예시)' }, { id: 'demo-guest-2', name: '게스트2 (예시)' }], editors: ['편집자1', '편집자2', '편집자3'], fetched_at: new Date().toISOString() };
     if (!google && path === '/api/drive') return { ok: true, configured: false, reels: [] };
@@ -282,6 +299,7 @@
       var lc = clients[clients.length - 1];
       lc.linked = true;
       lc.monthly_count = b.monthly_count;
+      if (b.client_only) { firstStep(lc, b); return { ok: true, client_page_id: w.id, created_client: false, linked_client: true, created_tasks: 0 }; }
       if (b.field) { lc.sample_field = b.field; return { ok: true, client_page_id: w.id, created_client: false, linked_client: true, created_tasks: 0 }; }
       for (var ln = 0; ln < b.monthly_count; ln += 1) {
         reel(w.id, ln + 1, monthOf(b, ln));
@@ -295,6 +313,7 @@
       if (!b.force && clients.some(function (c) { return c.name === b.name; })) return { ok: false, exists: true, error: '노션에 ‘' + b.name + '’ 대표님이 이미 있어요. 새로 만들면 겹쳐요. 그래도 만들려면 한 번 더 눌러 주세요.' };
       var id = 'n' + clients.length;
       client(id, b.name);
+      if (b.client_only) { firstStep(clients[clients.length - 1], b); return { ok: true, client_page_id: id, created_client: true, created_tasks: 0 }; }
       for (var n = 0; n < b.monthly_count; n += 1) {
         reel(id, n + 1, monthOf(b, n));
       }
@@ -302,10 +321,8 @@
     }
     if (path === '/api/clients') {
       var gone = query.get('id');
-      var was = clients.filter(function (c) { return c.id === gone; })[0];
       clients = clients.filter(function (c) { return c.id !== gone; });
       tasks = tasks.filter(function (x) { return x.client_id !== gone; });
-      if (was && was.linked) { waiting.push({ id: was.id, name: was.name, check_status: '', test: false, monthly_count: null, first_upload: '', shoot_date: '', task_count: 0, ended: false, notion_url: was.notion_url, created_time: '' }); return { ok: true, unlinked_client: gone }; }
       return { ok: true };
     }
     return fail('테스트에서는 지원하지 않는 요청이에요.');

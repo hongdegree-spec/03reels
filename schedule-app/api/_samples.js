@@ -52,9 +52,16 @@ function whyNot(p) {
   return '';
 }
 
+/* 정식 회차에 넣기 전 `클라이언트` 칸에 적혀 있던 분야 이름. 없으면 '' */
+function tagBefore(page) {
+  const m = /분야태그=([^·|\n]*)/.exec(N.plainRichText(page.properties[P.taskRule]));
+  return m ? m[1].trim() : '';
+}
+function tagOf(page) { return N.selectName(page.properties[P.taskClientName]); }
+
 /* 분야를 떠난 뒤 남은 앱 표시만 지운다 */
 function bareRule(text) {
-  return String(text || '').split(N.MARKER).join('').replace(/ · 캘린더=등록/g, '').replace(/규칙=연장등록/g, '').trim();
+  return String(text || '').split(N.MARKER).join('').replace(/ · 캘린더=등록/g, '').replace(/규칙=연장등록/g, '').replace(/분야태그=[^·|\n]*/g, '').trim();
 }
 /**
  * 샘플을 원래 분야로 돌려놓는다. 주제와 원고는 그대로 두고,
@@ -67,6 +74,9 @@ async function giveBack(top, kids) {
     const patch = {};
     patch[P.taskClientLink] = N.relationProp([]);
     patch[P.taskGenKey] = N.richText('');
+    // 정식 회차에서 바꾼 이름은 원래 분야 이름으로 돌리고, 회차를 시작하며 새로 적은 대표님 이름은 비운다
+    if (tagBefore(k)) patch[P.taskClientName] = N.selectProp(tagBefore(k));
+    else if (tagOf(k) && (tagBefore(top) ? tagOf(k) === tagOf(top) : tagOf(k) !== tagOf(top))) patch[P.taskClientName] = N.selectProp('');
     if (t.step === 'script') {
       patch[P.taskRule] = N.richText(bareRule(N.plainRichText(k.properties[P.taskRule])));
       if (t.status !== '완료') patch[P.taskDue] = N.dateProp('');
@@ -81,6 +91,7 @@ async function giveBack(top, kids) {
     await N.updatePage(k.id, patch);
   });
   const patch = {};
+  if (tagBefore(top)) patch[P.taskClientName] = N.selectProp(tagBefore(top));
   patch[P.taskGenKey] = N.richText('');
   patch[P.taskRule] = N.richText(bareRule(N.plainRichText(top.properties[P.taskRule])));
   patch[P.taskStatus] = N.selectProp('대기');
@@ -95,4 +106,4 @@ async function giveBack(top, kids) {
   await N.updatePage(top.id, patch);
 }
 
-module.exports = { HIDE: HIDE, bare: bare, reelNo: reelNo, fieldOf: fieldOf, options: options, saveOptions: saveOptions, hiddenRows: hiddenRows, keyOf: keyOf, tops: tops, whyNot: whyNot, giveBack: giveBack };
+module.exports = { tagBefore: tagBefore, tagOf: tagOf, HIDE: HIDE, bare: bare, reelNo: reelNo, fieldOf: fieldOf, options: options, saveOptions: saveOptions, hiddenRows: hiddenRows, keyOf: keyOf, tops: tops, whyNot: whyNot, giveBack: giveBack };

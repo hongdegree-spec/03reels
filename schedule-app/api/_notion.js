@@ -57,10 +57,7 @@ const P = {
   taskField: '분야', // multi_select (연장 등록 때 직전 회차 값을 이어 쓴다)
 };
 
-// 실서버 노출 범위 — 2026-12-29 사용자 결정: 우선 아래 대표님만 화면에 보인다.
-// 환경변수 SCHEDULE_LIVE_CLIENT_NAMES="이름1,이름2"로 바꾸고, "*"이면 모두 보인다.
-const DEFAULT_LIVE_CLIENT_NAMES = '최영수대표님_약사';
-const SHOW_MARK = '화면=표시';  // 이 앱에서 새로 등록한 대표님은 노출 목록에 없어도 보인다
+const RENAME_MARK = '이름변경=';  // 이름을 바꾸는 동안만 적어 두는 기록. 항상 맨 뒤에 둔다 (api/_rename.js)
 const LINK_MARK = '연동=기존행';  // 노션에 원래 있던 클라이언트 행을 불러와 연결했다. 삭제하면 행은 남기고 연결만 푼다
 
 // 담당자는 정하기 전까지 미배정이다. 특정인을 자동으로 넣지 않는다 (schedule-system/docs/02 6절)
@@ -407,7 +404,7 @@ function buildCycle(input) {
   const firstParsed = parseYmd(input && input.first_upload) || parseYmd('2027-01-19');
   let monthly = Number(input && input.monthly_count);
   if (!isFinite(monthly) || !monthly) monthly = 4;
-  monthly = Math.min(6, Math.max(2, Math.round(monthly)));
+  monthly = Math.min(10, Math.max(1, Math.round(monthly)));
   const cadence = input && CADENCES[input.cadence] ? input.cadence : 'weekly';
 
   const uploads = buildUploadDates(firstParsed, monthly, cadence);
@@ -461,7 +458,7 @@ function buildMonthCycle(input) {
   const name = String(input && input.name ? input.name : '').trim();
   let monthly = Number(input && input.monthly_count);
   if (!isFinite(monthly) || !monthly) monthly = 4;
-  monthly = Math.min(6, Math.max(2, Math.round(monthly)));
+  monthly = Math.min(10, Math.max(1, Math.round(monthly)));
   const start = toYmd(parseYmd(input.contract_start));
   const typed = parseYmd(input && input.shoot_date) ? toYmd(parseYmd(input.shoot_date)) : '';
   const endTyped = parseYmd(input && input.contract_end) ? toYmd(parseYmd(input.contract_end)) : '';
@@ -529,9 +526,7 @@ function clientSummaryText(cycle) {
     ' · 기간 ' +
     cycle.contractStart +
     '~' +
-    cycle.contractEnd +
-    ' · ' +
-    SHOW_MARK
+    cycle.contractEnd
   );
 }
 
@@ -603,6 +598,20 @@ function withoutLog(text, status) {
   return before ? withFeedback(out, before.d) : out.replace(/\s*\|\s*f\s*=[^·|\n]*/g, '');
 }
 function todayKst() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
+
+function renameJob(summary) {
+  const at = String(summary || '').indexOf(RENAME_MARK);
+  if (at < 0) return null;
+  try {
+    const job = JSON.parse(summary.slice(at + RENAME_MARK.length));
+    return job && job.name && job.back && Array.isArray(job.sibs) ? job : null;
+  } catch (e) { return null; }
+}
+function renameRest(summary) {
+  const s = String(summary || '');
+  const at = s.indexOf(RENAME_MARK);
+  return at < 0 ? s : s.slice(0, at).replace(/[\s·]+$/, '');
+}
 
 function parseClientSummary(text) {
   const s = String(text || '');
@@ -767,7 +776,7 @@ function clientProperties(cycle) {
   return props;
 }
 
-function cycleTaskProperties(cycle, task, clientPageId) {
+function cycleTaskProperties(cycle, task, clientPageId, label) {
   const props = {};
   props[P.taskTitle] = titleProp('릴스' + task.no + ' · ' + task.stage);
   props[P.taskClientLink] = relationProp(clientPageId ? [clientPageId] : []);
@@ -776,6 +785,7 @@ function cycleTaskProperties(cycle, task, clientPageId) {
   props[P.taskGenKey] = richText(task.key);
   props[P.taskRule] = richText(buildCycleTaskRuleText(cycle, task));
   props[P.taskGoal] = numberProp(cycle.monthlyCount);
+  if (label) props[P.taskClientName] = selectProp(label);
   return props;
 }
 
@@ -788,6 +798,7 @@ function manualTaskProperties(input) {
   props[P.taskStatus] = selectProp('대기');
   props[P.taskDue] = dateProp(input.due);
   props[P.taskGenKey] = richText(input.genKey);
+  if (input.label) props[P.taskClientName] = selectProp(input.label);
   if (input.people && input.people.length) props[P.taskPeople] = peopleProp(input.people);
   props[P.taskRule] = richText(MARKER + ' 단계=' + stage.stage + ' · 담당자=' + who + ' · 규칙=단건추가');
   return props;
@@ -892,6 +903,7 @@ function mapClientPage(p) {
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
     linked: summaryText.indexOf(LINK_MARK) !== -1,
+    renaming: (function (j) { return j ? { to: j.name, back: j.back } : null; })(renameJob(summaryText)),
   };
 }
 
@@ -921,7 +933,7 @@ function mapTaskPage(p, nameById) {
   const roundOrder = props[P.taskRoundOrder];
   const clientLabel = selectName(props[P.taskClientName]);
   const nameFromKey = genKey.indexOf('cycle:') === 0 && parts.length >= 3 ? parts[1] : '';
-  const clientName = (nameById && nameById[clientId]) || nameFromKey || clientLabel || '공통';
+  const clientName = (nameById && nameById[clientId]) || clientLabel || nameFromKey || '공통';
   const status = selectName(props[P.taskStatus]) || '대기';
   return {
     id: p.id,
@@ -957,31 +969,19 @@ function mapTaskPage(p, nameById) {
   };
 }
 
-/** 화면에 보일 대표님인지 */
-function isLiveClient(page) {
-  const names = String(process.env.SCHEDULE_LIVE_CLIENT_NAMES || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-  const live = names.length ? names : [DEFAULT_LIVE_CLIENT_NAMES];
-  return live.indexOf('*') !== -1 || live.indexOf(pageTitle(page).trim()) !== -1 ||
-    plainRichText(page.properties && page.properties[P.clientSummary]).indexOf(SHOW_MARK) !== -1;
-}
-/** 계약만료 대표님. 노출 목록에 없어도 대표님 탭 아래 묶음에 보인다(2026-12-31 사용자 결정). 할 일 탭에서는 화면이 숨긴다 */
+/** 계약만료 대표님. 대표님 탭 아래 묶음에 보이고, 할 일 탭에서는 화면이 숨긴다(2026-12-31 사용자 결정) */
 function isEndedClient(page) {
   return selectName(page.properties && page.properties[P.clientCheckStatus]).replace(/\s/g, '') === '계약만료';
 }
-function isShownClient(page) { return isLiveClient(page) || isEndedClient(page); }
-/** 숨긴 대표님의 할 일을 뺀다. 하위 단계 행은 대표님 연결이 비어 있을 수 있어 상위 릴스를 따른다 */
-function onlyLiveTasks(tasks, shown, hidden) {
+/** 화면에 없는 대표님에게 연결된 할 일을 뺀다. 하위 단계 행은 대표님 연결이 비어 있을 수 있어 상위 릴스를 따른다 */
+function onlyShownTasks(tasks, clients) {
   function norm(id) { return String(id || '').replace(/-/g, '').toLowerCase(); }
-  function short(name) { return String(name || '').replace(/\s*대표님.*$/, '').replace(/\s+/g, ''); }
-  const live = new Set(shown.map(function (c) { return norm(c.id); }));
-  const hiddenNames = new Set(hidden.map(function (p) { return short(pageTitle(p)); }));
-  shown.forEach(function (c) { hiddenNames.delete(short(c.name)); });
+  const shown = new Set(clients.map(function (c) { return norm(c.id); }));
   const byId = {};
   tasks.forEach(function (t) { byId[norm(t.id)] = t; });
   return tasks.filter(function (t) {
-    const top = byId[norm(t.parent_id)] || t;
-    const id = norm(top.client_id || t.client_id);
-    return id ? live.has(id) : !hiddenNames.has(short(top.client_name));
+    const id = norm((byId[norm(t.parent_id)] || t).client_id || t.client_id);
+    return !id || shown.has(id);
   });
 }
 
@@ -996,14 +996,15 @@ async function buildState() {
     listPeople().catch(function () { return []; }),
     listEditors().catch(function () { return []; }),
   ]);
-  const clientPages = both[0].filter(isShownClient);
+  // `진행 요약`에 [웹앱등록]이 있으면 모두 보인다(2026-12-31 사용자 결정)
+  const clientPages = both[0];
   const taskPages = both[1];
   const clients = clientPages.map(mapClientPage).sort(function (a, b) {
     return String(a.name).localeCompare(String(b.name), 'ko');
   });
   const nameById = {};
   clients.forEach(function (c) { nameById[c.id] = c.name; });
-  const tasks = onlyLiveTasks(taskPages.map(function (p) { return mapTaskPage(p, nameById); }), clients, both[0].filter(function (p) { return !isShownClient(p); }));
+  const tasks = onlyShownTasks(taskPages.map(function (p) { return mapTaskPage(p, nameById); }), clients);
   tasks.sort(function (a, b) {
     const da = a.due || '9999-12-31';
     const db = b.due || '9999-12-31';
@@ -1090,9 +1091,11 @@ async function runWithConcurrency(items, limit, worker) {
 
 module.exports = {
   MARKER: MARKER,
-  SHOW_MARK: SHOW_MARK,
   LINK_MARK: LINK_MARK,
-  isLiveClient: isLiveClient,
+  RENAME_MARK: RENAME_MARK,
+  renameJob: renameJob,
+  renameRest: renameRest,
+  isEndedClient: isEndedClient,
   P: P,
   STEPS: STEPS,
   STEP_BY_KEY: STEP_BY_KEY,

@@ -8,6 +8,7 @@
  */
 
 const N = require('./_notion');
+const L = require('./_label');
 const F = require('./_folder');
 
 async function handlePost(req, res) {
@@ -45,6 +46,7 @@ async function handlePost(req, res) {
 
   const props = N.manualTaskProperties({
     title: title,
+    label: clientPage ? (await L.clientLabel(N.pageTitle(clientPage), clientPage.id)).name : '',
     clientPageId: clientPage ? clientPage.id : '',
     due: due,
     assignee: assignee,
