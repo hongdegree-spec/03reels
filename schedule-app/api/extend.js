@@ -20,6 +20,7 @@
  */
 
 const N = require('./_notion');
+const L = require('./_label');
 const D = require('./_drive');
 const C = require('./_calendar');
 const Y = require('./_sync');
@@ -46,7 +47,7 @@ async function loadClient(id) {
   if (!/^[0-9a-f]{32}$/.test(bare(id))) throw bad('대표님 정보를 찾지 못했어요.');
   const page = await N.getPage(id);
   if (!page || page.archived || page.in_trash || !N.hasMarker(page, P.clientSummary)) throw bad('이 앱에서 관리하는 대표님이 아니에요.', 403);
-  return { id: page.id, name: D.bareName(N.pageTitle(page)), folderUrl: N.folderUrl(page.properties[P.clientFolder]), price: N.priceOf(page), field: N.mapClientPage(page).sample_field };
+  return { id: page.id, title: N.pageTitle(page), name: D.bareName(N.pageTitle(page)), folderUrl: N.folderUrl(page.properties[P.clientFolder]), price: N.priceOf(page), field: N.mapClientPage(page).sample_field };
 }
 function prefixOf(client, start) { return 'round:' + bare(client.id) + ':' + start + ':'; }
 async function roundRows(prefix) {
@@ -172,7 +173,7 @@ async function makeReels(client, body) {
   const got = await Promise.all([loadTops(client, start), roundRows(prefix)]);
   const all = got[0].all;
   const last = got[0].last;
-  const label = got[0].label;
+  const label = await L.clientLabel(client.title, client.id);
 
   const taken = all.filter(function (p) { return keyOf(p).indexOf(prefix) !== 0 && startOf(p) && startOf(p) <= end && endOf(p) >= start; });
   if (taken.length) throw bad('이 기간과 겹치는 회차가 노션에 이미 있어요. 새로 만들지 않았어요.', 409);
@@ -238,12 +239,13 @@ async function makeReels(client, body) {
     const props = {};
     props[P.taskStatus] = N.selectProp('대기');
     props[P.taskClientLink] = N.relationProp([client.id]);
+    if (label.name) props[P.taskClientName] = N.selectProp(label.name);
     props[P.taskGenKey] = N.richText(prefix + key);
     props[P.taskRule] = N.richText(N.MARKER + (stage ? ' 단계=' + stage + ' · 담당자=' + name : ' 규칙=연장등록'));
     if (due) props[P.taskDue] = { date: { start: t ? due + 'T' + t + ':00+09:00' : due } };
     return props;
   }
-  await N.runWithConcurrency(slots.filter(function (s) { return !s.page; }), 3, async function (s) {
+  await N.runWithConcurrency(slots.filter(function (s) { return !s.page; }), label.fresh ? 1 : 3, async function (s) {
     const props = base(s.slot + ':parent', '', '', s.upload);
     props[P.taskTitle] = N.titleProp('릴스' + p2(s.no) + '_마감');
     props[P.taskRound] = N.selectProp(round);
@@ -251,7 +253,6 @@ async function makeReels(client, body) {
     props[P.taskRoundStart] = N.dateProp(start);
     props[P.taskRoundEnd] = N.dateProp(end);
     props[P.taskGoal] = N.numberProp(slots.length);
-    if (label) props[P.taskClientName] = N.selectProp(label);
     if (field && field.length) props[P.taskField] = { multi_select: field.map(function (o) { return { name: o.name }; }) };
     try { s.page = await N.createPage('task', props); created += 1; } catch (e) { errors.push(e.message); }
   });
@@ -304,7 +305,7 @@ async function makeReels(client, body) {
   slots.forEach(function (s) {
     if (s.page) N.STEPS.forEach(function (st) { if (!rows[s.slot + ':' + st.key]) kids.push({ s: s, st: st }); });
   });
-  await N.runWithConcurrency(kids, 3, async function (k) {
+  await N.runWithConcurrency(kids, label.fresh && !created ? 1 : 3, async function (k) {
     const st = k.st;
     const h = helper(st.key);
     const name = h.name;
@@ -421,6 +422,8 @@ async function keep(client, start, x, amount, over) {
   }
   props[P.taskRule] = rule('');
   props[P.taskClientLink] = N.relationProp([client.id]);
+  const label = await L.clientLabel(client.title, client.id);
+  if (label.name) props[P.taskClientName] = N.selectProp(label.name);
   props[P.taskGenKey] = N.richText(key);
   await N.createPage('task', props);
 }
@@ -680,6 +683,8 @@ async function notShoot(client, body) {
   const props = {};
   props[P.taskTitle] = N.titleProp('릴스 촬영 아님 (캘린더 ' + Number(start.slice(5, 7)) + '/' + Number(start.slice(8)) + ')');
   props[P.taskClientLink] = N.relationProp([client.id]);
+  const label = await L.clientLabel(client.title, client.id);
+  if (label.name) props[P.taskClientName] = N.selectProp(label.name);
   props[P.taskStatus] = N.selectProp('완료');
   props[P.taskGenKey] = N.richText(key);
   props[P.taskRule] = N.richText(N.MARKER + ' 규칙=캘린더제외');

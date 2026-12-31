@@ -14,6 +14,7 @@
 
 const N = require('./_notion');
 const D = require('./_drive');
+const L = require('./_label');
 
 function normalizeClientInput(body) {
   const rawName = body && body.name != null ? String(body.name) : '';
@@ -290,8 +291,9 @@ async function handlePost(req, res) {
   });
 
   const createdTaskIds = [];
-  await N.runWithConcurrency(toCreate, 3, async function (task) {
-    const page = await N.createPage('task', N.cycleTaskProperties(cycle, task, clientPageId));
+  const label = toCreate.length ? await L.clientLabel(cycle.name, clientPageId) : { name: '', fresh: false };
+  await N.runWithConcurrency(toCreate, label.fresh ? 1 : 3, async function (task) {
+    const page = await N.createPage('task', N.cycleTaskProperties(cycle, task, clientPageId, label.name));
     if (page && page.id) createdTaskIds.push(page.id);
   });
 

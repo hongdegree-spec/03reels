@@ -60,6 +60,8 @@ const P = {
 // 실서버 노출 범위 — 2026-12-29 사용자 결정: 우선 아래 대표님만 화면에 보인다.
 // 환경변수 SCHEDULE_LIVE_CLIENT_NAMES="이름1,이름2"로 바꾸고, "*"이면 모두 보인다.
 const DEFAULT_LIVE_CLIENT_NAMES = '최영수대표님_약사';
+// 노션에서 이름을 짧게 바꾸는 중인 대표님. 둘 중 하나가 노출 목록에 있으면 어느 이름이든 보인다. 똑같은 이름만 보므로 1차 계약 행은 해당하지 않는다
+const SAME_CLIENT_NAMES = ['최영수대표님_약사', '최영수'];
 const SHOW_MARK = '화면=표시';  // 이 앱에서 새로 등록한 대표님은 노출 목록에 없어도 보인다
 const LINK_MARK = '연동=기존행';  // 노션에 원래 있던 클라이언트 행을 불러와 연결했다. 삭제하면 행은 남기고 연결만 푼다
 
@@ -767,7 +769,7 @@ function clientProperties(cycle) {
   return props;
 }
 
-function cycleTaskProperties(cycle, task, clientPageId) {
+function cycleTaskProperties(cycle, task, clientPageId, label) {
   const props = {};
   props[P.taskTitle] = titleProp('릴스' + task.no + ' · ' + task.stage);
   props[P.taskClientLink] = relationProp(clientPageId ? [clientPageId] : []);
@@ -776,6 +778,7 @@ function cycleTaskProperties(cycle, task, clientPageId) {
   props[P.taskGenKey] = richText(task.key);
   props[P.taskRule] = richText(buildCycleTaskRuleText(cycle, task));
   props[P.taskGoal] = numberProp(cycle.monthlyCount);
+  if (label) props[P.taskClientName] = selectProp(label);
   return props;
 }
 
@@ -788,6 +791,7 @@ function manualTaskProperties(input) {
   props[P.taskStatus] = selectProp('대기');
   props[P.taskDue] = dateProp(input.due);
   props[P.taskGenKey] = richText(input.genKey);
+  if (input.label) props[P.taskClientName] = selectProp(input.label);
   if (input.people && input.people.length) props[P.taskPeople] = peopleProp(input.people);
   props[P.taskRule] = richText(MARKER + ' 단계=' + stage.stage + ' · 담당자=' + who + ' · 규칙=단건추가');
   return props;
@@ -960,7 +964,8 @@ function mapTaskPage(p, nameById) {
 /** 화면에 보일 대표님인지 */
 function isLiveClient(page) {
   const names = String(process.env.SCHEDULE_LIVE_CLIENT_NAMES || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-  const live = names.length ? names : [DEFAULT_LIVE_CLIENT_NAMES];
+  const base = names.length ? names : [DEFAULT_LIVE_CLIENT_NAMES];
+  const live = SAME_CLIENT_NAMES.some(function (n) { return base.indexOf(n) !== -1; }) ? base.concat(SAME_CLIENT_NAMES) : base;
   return live.indexOf('*') !== -1 || live.indexOf(pageTitle(page).trim()) !== -1 ||
     plainRichText(page.properties && page.properties[P.clientSummary]).indexOf(SHOW_MARK) !== -1;
 }
