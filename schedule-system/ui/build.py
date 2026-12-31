@@ -2,14 +2,17 @@
 """앱 화면 원본(schedule-app/public)으로 최종 화면 확인용 HTML 한 파일을 만든다.
 
 사용: python3 schedule-system/ui/build.py
-결과: schedule-system/ui/schedule-app-ui.html (가짜 데이터만 쓰고 서버와 노션에 연결하지 않는다)
+결과: schedule-system/ui/index.html과, 웹 링크로 여는 똑같은 파일 docs/index.html
+(가짜 데이터만 쓰고 서버와 노션에 연결하지 않는다)
 """
 import pathlib
 import re
 
 HERE = pathlib.Path(__file__).resolve().parent
-APP = HERE.parent.parent / 'schedule-app' / 'public'
-OUT = HERE / 'schedule-app-ui.html'
+ROOT = HERE.parent.parent
+APP = ROOT / 'schedule-app' / 'public'
+# GitHub Pages는 저장소 맨 위의 docs 폴더만 웹에 연다. 그래서 다른 문서는 웹 주소로 열리지 않는다
+OUTS = [HERE / 'index.html', ROOT / 'docs' / 'index.html']
 TITLE = '스케줄 앱 최종 화면 확인용'
 
 
@@ -38,8 +41,10 @@ demo = swap(demo, '    bar.appendChild(out);\n', '')
 demo = demo.replace('</script', '<\\/script')
 
 page = swap(page, '<script src="demo.js"></script>', '<script>\n' + demo + '\n</script>')
-page = swap_re(r'<title>.*?</title>', '<title>' + TITLE + '</title>', page)
+page = swap_re(r'<title>.*?</title>', '<title>' + TITLE + '</title><meta name="robots" content="noindex">', page)
 page = swap(page, '<!doctype html>', '<!doctype html>\n<!-- schedule-system/ui/build.py로 만든 파일. 직접 고치지 말고 schedule-app/public을 고친 뒤 다시 만든다 -->')
 
-OUT.write_text(page, encoding='utf-8')
-print(OUT.name, len(page.encode('utf-8')), 'bytes')
+for out in OUTS:
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(page, encoding='utf-8')
+    print(out.relative_to(ROOT), len(page.encode('utf-8')), 'bytes')
