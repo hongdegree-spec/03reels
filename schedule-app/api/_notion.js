@@ -404,7 +404,7 @@ function buildCycle(input) {
   const firstParsed = parseYmd(input && input.first_upload) || parseYmd('2027-01-19');
   let monthly = Number(input && input.monthly_count);
   if (!isFinite(monthly) || !monthly) monthly = 4;
-  monthly = Math.min(10, Math.max(1, Math.round(monthly)));
+  monthly = Math.min(99, Math.max(1, Math.round(monthly)));
   const cadence = input && CADENCES[input.cadence] ? input.cadence : 'weekly';
 
   const uploads = buildUploadDates(firstParsed, monthly, cadence);
@@ -458,7 +458,7 @@ function buildMonthCycle(input) {
   const name = String(input && input.name ? input.name : '').trim();
   let monthly = Number(input && input.monthly_count);
   if (!isFinite(monthly) || !monthly) monthly = 4;
-  monthly = Math.min(10, Math.max(1, Math.round(monthly)));
+  monthly = Math.min(99, Math.max(1, Math.round(monthly)));
   const start = toYmd(parseYmd(input.contract_start));
   const typed = parseYmd(input && input.shoot_date) ? toYmd(parseYmd(input.shoot_date)) : '';
   const endTyped = parseYmd(input && input.contract_end) ? toYmd(parseYmd(input.contract_end)) : '';

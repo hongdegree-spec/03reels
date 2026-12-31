@@ -484,8 +484,9 @@
   .c-in { position: absolute; top: 0; right: 0; height: 48px; border: 0; background: none; font: inherit; font-size: 14px; cursor: pointer; }
   .c-plus { padding: 0 14px 0 10px; font-weight: 600; color: var(--accent-ink); }
   #c-count { padding-left: 10px; padding-right: 0; }
-  .c-own { position: relative; margin-top: 8px; }
+  .c-own { display: block; position: relative; margin-top: 8px; }
   .c-own .field-input { width: 100%; padding-right: 34px; }
+  .sc-row .c-own .field-input { margin-top: 0; }
   .c-own span { position: absolute; top: 0; right: 14px; line-height: 48px; font-size: 15px; color: var(--text-2); pointer-events: none; }
   .c-x { width: 46px; color: var(--text-2); }
   .c-linked { margin: 8px 0 0; font-size: 14px; font-weight: 600; line-height: 21px; color: var(--green); }
@@ -1143,7 +1144,7 @@
             <option value="6">6편</option>
             <option value="own">직접 입력</option>
           </select>
-          <div class="c-own" id="c-own-box" hidden><input class="field-input" id="c-own" type="text" inputmode="numeric" maxlength="2" placeholder="1~10" aria-label="월 편수 직접 입력, 1편부터 10편까지"><span aria-hidden="true">편</span></div>
+          <div class="c-own" id="c-own-box" hidden><input class="field-input" id="c-own" type="text" inputmode="numeric" maxlength="2" placeholder="숫자" aria-label="월 편수 직접 입력"><span aria-hidden="true">편</span></div>
         </div>
       </div>
       <p class="c-linked" id="c-linked" role="status" hidden>노션 클라이언트 DB에 연결됨</p>
@@ -4597,7 +4598,7 @@
     if (!g) return;
     if (fresh) { g.from = fresh.start; g.to = fresh.end; }
     var view = fresh ? 'ask' : el.getAttribute('data-ext');
-    ext = { g: g, fresh: !!fresh, view: view, who: {}, people: {}, paid: true, count: fresh ? fresh.count : g.first || /테스트/.test(g.round) ? Math.min(10, Math.max(1, Number(g.client.monthly_count) || 4)) : g.reels.length, auto: true, at: 'shoot', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
+    ext = { g: g, fresh: !!fresh, view: view, who: {}, people: {}, paid: true, count: fresh ? fresh.count : g.first || /테스트/.test(g.round) ? Math.min(99, Math.max(1, Number(g.client.monthly_count) || 4)) : g.reels.length, auto: true, at: 'shoot', month: '', time: '', busy: false, msg: '', bad: false, jobs: {}, result: null, use: [], spare: null };
     if (view === 'run') {
       ext.start = g.start; ext.end = g.end; ext.title = g.title;
       ext.jobs = { reels: 'ok', settle: 'ok', folders: unfinished(g).indexOf('드라이브 폴더') >= 0 ? '' : 'ok', calendar: unfinished(g).indexOf('구글 캘린더') >= 0 ? '' : 'ok' };
@@ -4800,7 +4801,10 @@
       var names = { start: '시작일', end: '종료일', script: '원고 마감일', shoot: '촬영 예정일' };
       if (!ext.month) ext.month = (extValue(ext.at) || ext.start).slice(0, 7);
       var counts = '';
-      for (var n = 1; n <= 10; n += 1) counts += '<option value="' + n + '"' + (n === ext.count ? ' selected' : '') + '>' + n + '편</option>';
+      // 10편이 넘으면 직접 적는다
+      var own = ext.own || ext.count > 10;
+      for (var n = 1; n <= 10; n += 1) counts += '<option value="' + n + '"' + (!own && n === ext.count ? ' selected' : '') + '>' + n + '편</option>';
+      counts += '<option value="own"' + (own ? ' selected' : '') + '>직접 입력</option>';
       var warn = extWarning();
       var undecided = !ext.script && !ext.shoot && !ext.uploads.some(Boolean);
       html = '<div class="sc-cols">' + slotsHtml(field) + '<div class="cal" id="ext-cal">' + calHtml({ month: ext.month, value: extValue(ext.at), ask: (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + '을 골라 주세요',
@@ -4809,7 +4813,7 @@
           (ext.at !== 'start' && ext.at !== 'end' && extValue(ext.at) ? '<button type="button" class="btn small" data-ext-go="blank">' + (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + ' 비우기</button>' : '') + '</section>' +
         '<section class="sc-sec"><ul class="sc-each"><li class="ck"><span class="sc-name">회차 종류</span><div class="sc-mode" role="group" aria-label="회차 종류">' + [['', '정식'], ['test', '테스트']].map(function (o) { return '<button type="button" data-ext-kind="' + o[0] + '" aria-pressed="' + (!!ext.test === !!o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></li></ul></section>' +
         '<section class="sc-sec"><div class="sc-row">' + field('start', '시작일') + (ext.auto ? '<label>종료일<span class="field-input dfield fixed">' + dayFieldText(ext.end) + '</span></label>' : field('end', '종료일')) + '</div>' + autoEndHtml('data-ext-in="auto"', ext.auto) + '</section>' +
-        '<section class="sc-sec"><div class="sc-row"><label>편수<select class="field-input" data-ext-in="count">' + counts + '</select></label>' + field('script', '원고 마감일') + '</div><div class="sc-row" style="margin-top:9px">' + field('shoot', '촬영 예정일') +
+        '<section class="sc-sec"><div class="sc-row"><label>편수<select class="field-input" data-ext-in="count">' + counts + '</select>' + (own ? '<span class="c-own"><input class="field-input" type="text" inputmode="numeric" maxlength="2" data-ext-in="own" value="' + ext.count + '" aria-label="편수 직접 입력"><span aria-hidden="true">편</span></span>' : '') + '</label>' + field('script', '원고 마감일') + '</div><div class="sc-row" style="margin-top:9px">' + field('shoot', '촬영 예정일') +
           '<label>시간 (선택)<input class="field-input" type="time" data-ext-in="time" value="' + esc(ext.time) + '"></label></div>' +
           '<p class="sc-note" style="margin-top:10px">대표님과 상의해서 바꿔 주세요. ' + (plusDays(ext.start, SHOOT_WITHIN) < todayKstYmd() ? '촬영 기한(' + slashDate(plusDays(ext.start, SHOOT_WITHIN)) + ')이 지났어요.</p>' : '늦어도 ' + slashDate(plusDays(ext.start, SHOOT_WITHIN)) + '까지는 촬영해야 해요.</p>') + '</section>' +
         (warn ? '<p class="sc-warn" style="margin:0">' + esc(warn) + '</p>' : '') + '</div></div>';
@@ -4849,8 +4853,15 @@
       $('ext-form').querySelector('[data-ext-in="auto"]').focus({ preventScroll: true });
       return;
     }
-    if (k !== 'count') return;
-    ext.count = Number(e.target.value);
+    if (k !== 'count' && k !== 'own') return;
+    if (k === 'count') {
+      ext.own = e.target.value === 'own';
+      if (ext.own) { renderExt(); var box = $('ext-form').querySelector('[data-ext-in="own"]'); box.focus(); box.select(); return; }
+    }
+    var many = Number(e.target.value.trim());
+    // 숫자가 아니거나 0이면 앞서 정한 편수로 둔다
+    if (!(many >= 1 && many <= 99 && many % 1 === 0)) { renderExt(); return; }
+    ext.count = many;
     fillUse();
     ext.uploads = extPlan().uploads;
     if (ext.at.charAt(0) === 'u') ext.at = 'shoot';
@@ -4963,6 +4974,8 @@
       renderExt();
       try {
         var j = await extCall(k === 'settle' && !ext.paid ? 'unpaid' : k, target, more);
+        // 편수가 많으면 서버가 나눠서 만든다. 끝날 때까지 이어서 부른다
+        while (j.more) j = await extCall(k, target, Object.assign({}, more, { seen: j.seen }));
         if (k === 'folders') ext.result = j.folders;
         ext.jobs[k] = 'ok';
       } catch (err) { ext.jobs[k] = err.message; }
@@ -5233,7 +5246,7 @@
       ? rows('진행·테스트', list.filter(function (c) { return !c.ended; })) + rows('계약만료', list.filter(function (c) { return c.ended; }))
       : '<p class="sc-note">노션 클라이언트 DB의 대표님이 모두 웹사이트에 있어요. 새 대표님은 대표님명 칸에 바로 적어 주세요.</p>';
   }
-  /* 월 편수: 1~6편은 목록에서 고르고, 그 밖에는 직접 적는다. 회차 등록과 같이 10편까지(2026-12-31 사용자 결정) */
+  /* 월 편수: 1~6편은 목록에서 고르고, 그 밖에는 숫자로 직접 적는다. 편수 제한은 두지 않고 칸만 두 자리다(2026-12-31 사용자 결정) */
   function countValue() { return $('c-count').value === 'own' ? 'own' + $('c-own').value.trim() : $('c-count').value; }
   function putCount(v) {
     var own = String(v).indexOf('own') === 0;
@@ -5267,7 +5280,7 @@
     $('c-name').value = c.name;
     // 노션 행에 적혀 있던 값을 먼저 채운다. 지난 날짜는 쓰지 않는다
     var today = todayKstYmd();
-    if (c.monthly_count >= 1 && c.monthly_count <= 10 && c.monthly_count % 1 === 0) putCount(c.monthly_count);
+    if (c.monthly_count >= 1 && c.monthly_count <= 99 && c.monthly_count % 1 === 0) putCount(c.monthly_count);
     var cs = (c.contract_start || '').slice(0, 10);
     if (parseYmd(cs) && monthEnd(cs) >= today) { setClientStart(cs); clientStartPicked = true; }
     clientFill = { was: was, put: clientDates() };
@@ -5332,7 +5345,7 @@
     var name = picked ? picked.name : $('c-name').value.trim();
     if (!name) { fail('대표님명을 입력해 주세요.'); $('c-name').focus(); return; }
     var count = Number(countValue().replace('own', ''));
-    if (!(count >= 1 && count <= 10 && count % 1 === 0)) { fail('월 편수는 1편부터 10편까지 숫자로 적어 주세요.'); $('c-own').focus(); return; }
+    if (!(count >= 1 && count <= 99 && count % 1 === 0)) { fail('월 편수를 숫자로 적어 주세요.'); $('c-own').focus(); return; }
     var start = $('c-start').value;
     if (!parseYmd(start)) { fail('계약 시작일을 선택해 주세요.'); document.querySelector('[data-day-for="c-start"]').focus(); return; }
     var end = $('c-end').value;
