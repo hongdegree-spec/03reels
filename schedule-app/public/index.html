@@ -2670,7 +2670,8 @@
         (rows ? '<ul class="mrs">' + rows + '</ul>' : '<p class="pn-none">등록된 회차가 없어요.</p>') +
         (loose ? '<p class="mr-loose">회차가 정해지지 않은 릴스 ' + loose + '편</p>' : '') +
         '<div class="client-actions">' + '<button type="button" class="btn small" data-ext="ask" ' + (next ? 'data-ext-round="' + esc(next.id) + '">다음 회차 시작하기' : 'data-ext-client="' + esc(cl.id) + '">' + (list.length ? '다음 회차 시작하기' : '첫 회차 시작하기')) + '</button>' +
-          '<button type="button" class="btn small" data-link="' + esc(cl.id) + '">노션 릴스 가져오기</button></div>' +
+          '<button type="button" class="btn small" data-link="' + esc(cl.id) + '">노션 릴스 가져오기</button>' +
+          (endedOf(cl) || cl.renaming ? '' : '<button type="button" class="btn small" data-expire="' + esc(cl.id) + '" data-name="' + esc(cl.name) + '">계약 만료</button>') + '</div>' +
         '<div class="reel-links">' + (cl.notion_url ? notionLink(cl.notion_url, '노션').replace(' ↗', '') : '') + (cl.folder_url ? notionLink(cl.folder_url, '드라이브').replace(' ↗', '') : '') +
           (endedOf(cl) && !cl.renaming ? '' : '<button type="button" class="tl-open" data-rename="' + esc(cl.id) + '">' + (cl.renaming ? '이름 변경이 덜 끝났어요' : '이름 수정') + '</button>') +
           '<button type="button" class="tl-open" data-archive="' + esc(cl.id) + '" data-name="' + esc(cl.name) + '">대표님 삭제</button></div>' +
@@ -5459,10 +5460,13 @@
   /* ─────────────────────────────────────────────
      아카이브 (DELETE /api/clients)
      ───────────────────────────────────────────── */
-  function openArchiveConfirm(id, name) {
-    archiveTarget = { id: id, name: name };
-    $('confirm-title').textContent = '‘' + clientShort(name) + '’ 대표님을 삭제할까요?';
-    $('confirm-desc').textContent = '이 대표님과 할 일이 웹사이트에서 사라져요. 노션 업무 DB의 릴스와 원고는 지우지 않고 그대로 남아요.';
+  /* 대표님 삭제와 계약 만료가 같은 확인 창을 쓴다 */
+  function openArchiveConfirm(id, name, expire) {
+    archiveTarget = { id: id, name: name, expire: !!expire };
+    var left = expire ? buildRounds().rounds.reduce(function (n, g) { return n + (g.client && g.client.id === id ? g.left.length : 0); }, 0) : 0;
+    $('btn-confirm-ok').textContent = expire ? '계약 만료' : '대표님 삭제';
+    $('confirm-title').textContent = expire ? '‘' + clientShort(name) + '’ 대표님 계약을 만료할까요?' : '‘' + clientShort(name) + '’ 대표님을 삭제할까요?';
+    $('confirm-desc').textContent = expire ? (left ? '아직 끝나지 않은 릴스 ' + left + '편도 할 일 탭에서 사라져요. ' : '할 일 탭에는 더 나오지 않아요. ') + '노션의 릴스와 캘린더 일정은 그대로 남고, 새 회차를 시작하면 다시 진행 중이 돼요.' : '이 대표님과 할 일이 웹사이트에서 사라져요. 노션 업무 DB의 릴스와 원고는 지우지 않고 그대로 남아요.';
     $('confirm-modal').hidden = false;
     document.body.classList.add('modal-open');
     setTimeout(function () { $('btn-confirm-ok').focus(); }, 40);
@@ -5479,8 +5483,18 @@
     if (btn.disabled) return;
     btn.disabled = true;
     var oldLabel = btn.textContent;
-    btn.textContent = '삭제 중…';
+    btn.textContent = target.expire ? '저장 중…' : '삭제 중…';
     try {
+      if (target.expire) {
+        await extCall('expire', { client: { id: target.id }, start: '', count: 1 });
+        closeArchiveConfirm();
+        if (clientFilter === target.name) clientFilter = '';
+        state.clients.forEach(function (c) { if (c.id === target.id) c.check_status = '계약만료'; });
+        render();
+        toast('‘' + clientShort(target.name) + '’ 대표님을 계약만료로 옮겼어요.');
+        await loadState({ silent: true });
+        return;
+      }
       // 할 일이 많으면 서버가 나눠서 처리한다. 끝날 때까지 이어 보낸다
       for (var j = { more: true }; j.more;) {
         var res = await fetch('/api/clients?id=' + encodeURIComponent(target.id), { method: 'DELETE' });
@@ -5495,7 +5509,7 @@
       await loadState({ silent: true });
       toast('‘' + target.name + '’ 대표님을 삭제했어요.');
     } catch (err) {
-      toast((err && err.message) || '삭제하지 못했어요.', true);
+      toast((err && err.message) || (target.expire ? '저장하지 못했어요.' : '삭제하지 못했어요.'), true);
     } finally {
       btn.disabled = false;
       btn.textContent = oldLabel;
@@ -5715,6 +5729,8 @@
 
     // 대표님 리스트 — 카드 클릭 이동 · 아카이브 (위임)
     $('client-list').addEventListener('click', function (e) {
+      var over = e.target.closest('[data-expire]');
+      if (over) { openArchiveConfirm(over.getAttribute('data-expire'), over.getAttribute('data-name'), true); return; }
       var arch = e.target.closest('[data-archive]');
       if (arch) {
         e.stopPropagation();
