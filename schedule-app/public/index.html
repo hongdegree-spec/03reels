@@ -3021,6 +3021,7 @@
   /* ─────────────────────────────────────────────
      담당자 창 — 단계별 담당자와 편집자를 골라 노션에 저장한다
      담당자(책임자)와 편집자(실제 편집하는 사람)는 서로 채워 주지 않는다 (docs/02 6절)
+     평소에는 어디서 열어도 네 단계를 모두 보여 주고, 바꾼 칸만 저장한다
      start: '원고 배정하기'·'편집 전달하기'로 열면 그 단계만 보여 주고, 저장하면 '대기'가 '진행 중'으로 바뀐다
      ───────────────────────────────────────────── */
   var STAGE_STEP = { '원고': 'script', '촬영': 'shoot', '넘기기': 'edit', '편집 중': 'edit', '피드백': 'edit', '업로드': 'upload' };
@@ -3050,12 +3051,12 @@
     });
     return out.sort(function (a, b) { return a.no - b.no; });
   }
-  /* 고른 릴스에서 아직 끝나지 않은 그 단계의 노션 행 */
+  /* 고른 릴스에서 그 단계의 노션 행. 담당자 창은 끝난 단계도 보여 주고 고칠 수 있다(2027-01-01 사용자 결정). 배정·전달하기는 안 끝난 것만 */
   function whoTasks(step) {
-    return whoReels().filter(function (r) { return !who.off[r.id]; }).map(function (r) { return r.steps[step]; }).filter(function (t) { return t && !isDone(t); });
+    return whoReels().filter(function (r) { return !who.off[r.id]; }).map(function (r) { return r.steps[step]; }).filter(function (t) { return t && (!who.start || !isDone(t)); });
   }
   function whoSteps() {
-    return STEPS.map(function (st) { return st.key; }).filter(function (k) { return (!who.step || k === who.step) && whoTasks(k).length; });
+    return STEPS.map(function (st) { return st.key; }).filter(function (k) { return (!who.start || k === who.step) && whoTasks(k).length; });
   }
   /* 담당자 값: 노션 사람은 'p:ID', 이름만 적은 사람은 'n:이름' */
   function nowOf(t, field) {
@@ -3148,6 +3149,9 @@
         whoOptions(v) + '</select></label>';
       return html;
     }).join('');
+    // 노션에 그 단계의 줄이 없으면 빠진 까닭을 적는다
+    var gone = who.start || !rows ? [] : STEPS.filter(function (st) { return !whoTasks(st.key).length; }).map(function (st) { return st.short; });
+    if (gone.length) rows += '<p class="sc-note">노션에 ' + gone.join('·') + ' 줄이 없어 담당자를 정할 수 없어요.</p>';
     var many = reels.length > 1;
     $('who-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="who-title" tabindex="-1" style="outline:0">' + title + '</h2><p class="sheet-sub">' + esc(reels[0].home.title + ' · ' + reelNames(reels)) + '</p></div>' +
       '<button class="icon-btn" type="button" data-who-close aria-label="닫기">✕</button></div>' +
@@ -3169,7 +3173,7 @@
     btn.disabled = who.busy || !n || blank;
     btn.textContent = who.busy ? '저장 중…' : blank ? '편집자 이름을 적어 주세요' : (n ? n + '건 저장' : '바꿀 사람을 골라 주세요');
     $('who-form').querySelectorAll('input, select, [data-who-close]').forEach(function (x) { x.disabled = who.busy; });
-    $('who-msg').textContent = who.msg || (who.start ? '사람은 나중에 정해도 돼요. 저장하면 ' + STEP_SHORT[who.step] + ' 상태가 ‘진행 중’으로 바뀌어요.' : '바꾼 단계만 저장돼요. 완료된 단계는 그대로 둬요.');
+    $('who-msg').textContent = who.msg || (who.start ? '사람은 나중에 정해도 돼요. 저장하면 ' + STEP_SHORT[who.step] + ' 상태가 ‘진행 중’으로 바뀌어요.' : '바꾼 칸만 저장돼요. 끝난 단계의 담당자도 고칠 수 있어요.');
     $('who-msg').className = who.bad ? 'bad' : '';
   }
   function onWhoInput(e) {
@@ -4652,12 +4656,7 @@
       ext.start = (view === 'settle' && settleRows(m).filter(function (x) { return x.g === g; }).map(function (x) { return x.start; })[0]) || g.start; ext.end = g.end; ext.title = g.title;
     } else {
       var next = g.first ? { start: g.from } : nextPeriod(g);
-      STEPS.forEach(function (st) {
-        // 담당자는 직전 회차의 마지막 릴스를 이어받는다. 노션 사람이 아니면 미배정으로 시작한다
-        var r = g.reels.slice().sort(function (a, b) { return b.no - a.no; }).filter(function (x) { return x.steps[st.key]; })[0];
-        ext.people[st.key] = (r && r.steps[st.key].assignee_ids) || [];
-        ext.who[st.key] = ext.people[st.key].length ? r.steps[st.key].assignee : '';
-      });
+      // 담당자는 직전 회차에서 이어받지 않는다. 모든 단계가 미배정으로 시작한다(2027-01-01 사용자 결정)
       setExtStart(next.start);
       if (g.to && g.to !== ext.end) { ext.auto = false; setExtEnd(g.to); }
     }
