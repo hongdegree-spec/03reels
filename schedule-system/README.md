@@ -31,6 +31,7 @@
 | [04-common-popups](./docs/04-common-popups/README.md) | **기능 정의서: 공통 팝업.** 날짜, 담당자, 완료와 검수, 상태와 릴스 일정, 머리글과 안내 | 여러 화면에서 쓰는 팝업을 고치거나 검수할 때 |
 | [05-sync-and-data-rules](./docs/05-sync-and-data-rules.md) | DB 스키마, 회차 기간과 이름, 캘린더·드라이브 규칙, 일정 계산, 금지 사항 | 읽기·쓰기 코드를 고칠 때 |
 | [06-google-sync](./docs/06-google-sync.md) | 드라이브·캘린더 자동 연동 기준 | 구글 연동을 확인하거나 고칠 때 |
+| [tests](./docs/tests/README.md) | **테스트 시나리오와 결과, 찾은 오류.** 이어받는 안내, 시나리오 385개, 개선 사항 77개 | 테스트를 이어 가거나 결과를 적을 때 |
 | [PROJECT_STATE](./PROJECT_STATE.md) | **현황 문서.** 진행 현황, 계약 현황, 변경 이력. 규칙은 두지 않는다 | 현재 사실을 확인할 때 |
 
 찾는 것별로 보면 **규칙**은 이 README 2절과 05, **기능 정의와 화면 흐름**은 02·03·04(전체 흐름은 00 5절), **정보 구조**는 01, **화면 디자인**은 [DESIGN_SYSTEM](./DESIGN_SYSTEM.md)이다.
@@ -58,7 +59,7 @@
 3. 이 README의 5절(실서버와의 차이)과 6절(미결정)
 4. [PROJECT_STATE](./PROJECT_STATE.md) 3절 변경 이력
 5. 코드를 읽는 안내인 [schedule-app/README](../schedule-app/README.md)와 [AGENTS](../schedule-app/AGENTS.md)
-6. 테스트 시나리오 보드. 새 시나리오를 더하고, 없어진 것은 취소선, 바뀐 것은 다시 테스트로 표시한다
+6. [테스트 시나리오](./docs/tests/README.md). 새 시나리오를 더하고, 없어진 것은 취소선, 바뀐 것은 다시 테스트로 표시한다
 7. 노션의 대표님 이름·태그가 새 규칙과 맞는지. 맞지 않으면 목록만 만들고 고치기 전에 사용자에게 묻는다
 
 ### 내용이 서로 다를 때 우선순위
