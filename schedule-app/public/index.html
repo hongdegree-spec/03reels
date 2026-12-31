@@ -1857,9 +1857,13 @@
     var started = g.reels.some(function (r) { return r.stage !== '원고'; });
     var fresh = !!g.start && g.start <= today && today <= plusDays(g.start, NEW_DAYS) && !started;
     var beyond = g.fixBy ? g.next.filter(function (r) { return r.shoot.d > g.fixBy; }) : [];
-    g.lateDays = top && top.due.d && top.due.d < today ? dayDiff(top.due.d, today) : 0;
-    g.near = (top && top.due.d) || '9999';
-    g.rank = top ? (top.cls === 'bad' ? 0 : 1) : (beyond.length || g.handoff.length ? 1 : (fresh ? 3 : 2));
+    // 회차 카드끼리의 순서는 가장 늦었거나 급한 줄로 정한다. 할 일 순서가 바뀌어도 급한 회차가 위에 남는다
+    var hard = g.rows.filter(function (row) { return !row.later; }).sort(function (a, b) {
+      return LEVEL[a.cls] - LEVEL[b.cls] || ((a.due.d || '9999') < (b.due.d || '9999') ? -1 : (a.due.d || '9999') > (b.due.d || '9999') ? 1 : 0);
+    })[0];
+    g.lateDays = hard && hard.due.d && hard.due.d < today ? dayDiff(hard.due.d, today) : 0;
+    g.near = (hard && hard.due.d) || '9999';
+    g.rank = hard ? (hard.cls === 'bad' ? 0 : 1) : (beyond.length || g.handoff.length ? 1 : (fresh ? 3 : 2));
     if (g.done) g.badge = ['완료', 'ok'];
     else if (top) g.badge = [top.tag, top.mark || top.cls];
     else if (beyond.length) g.badge = ['촬영 기한 ' + dayDiff(g.fixBy, beyond[beyond.length - 1].shoot.d) + '일 넘김', 'bad'];
@@ -1992,7 +1996,7 @@
       function at(k) { return { k: k, d: k === 'fix' ? g.fixBy : k === 'round' ? (g.day ? g.end : '') : r[k].d }; }
       var due = by.map(at).filter(function (x) { return x.d; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; })[0] || at('round');
       // later: 아직 급하지 않아 긴급태스크에는 올리지 않고 회차 카드에만 보여 준다
-      out.push({ name: name, r: r, g: g, due: due, missing: !r.steps[ACTS[name].step], later: !!later });
+      out.push({ name: name, r: r, g: g, due: due, missing: !r.steps[ACTS[name].step], later: !!later, edited: name === 'uploadDate' && stage === '업로드' });
     }
     function soon(k) { return !!r[k].d && r[k].d <= plusDays(today, SOON[k]); }
     // 지금 단계는 여유가 있을 때, 뒤 일정이 비었거나 어긋났는지 본다
@@ -2127,7 +2131,7 @@
     if (a.kind === 'date') {
       // 이 창에서는 비어 있는 날짜를 모두 정하므로 버튼에도 모두 적는다
       var empty = undated(row.g);
-      row.btn = dateLabel(DATE_STEPS.filter(function (k) { return k === a.step || empty[k].length; }), '등록');
+      row.btn = dateLabel(DATE_STEPS.filter(function (k) { return k === a.step || (!row.only && empty[k].length); }), '등록');
     }
     row.kind = a.kind;
     row.title = row.g.title;
@@ -2145,6 +2149,7 @@
     // 확인하는 일이 늦었으면 버튼은 초록으로 두고 날짜 배지만 빨강으로 알린다
     row.mark = row.cls === 'ok' && rush && when && row.tag === when ? 'bad' : row.cls;
     row.day = days.length ? slashDate(days[0]) + (days[days.length - 1] !== days[0] ? '~' + slashDate(days[days.length - 1]) : '') : '';
+    row.near = !row.later && !!d && d <= plusDays(today, 1) && ['script', 'shoot', 'upload'].indexOf(k) >= 0;
     if (row.missing) {
       row.kind = 'open';
       row.cls = row.mark = 'blue';
@@ -2158,9 +2163,20 @@
     return row;
   }
   var LEVEL = { bad: 0, ok: 1, blue: 2 };
+  /* 할 일 순서(2027-01-01 사용자 결정). 색은 그대로 두고 순서만 정한다
+     0 늦었거나 급한 일 · 1 오늘·내일이 마감이나 촬영·업로드인 일 · 2 편집이 끝났는데 업로드일이 없는 릴스 · 3 검수처럼 확인할 일 ·
+     4 회차가 지났는데 아직 편집이 안 끝난 릴스의 업로드일 · 5 일정대로 할 일 */
+  function tierOf(row) {
+    if (row.edited) return 2;
+    if (row.name === 'uploadDate' && row.cls === 'bad') return 4;
+    return row.cls === 'bad' ? 0 : row.near ? 1 : row.cls === 'ok' ? 3 : 5;
+  }
+  /* 급한 정도와 날짜가 같으면 끝에 가까운 단계부터. 회차 시작·정산은 릴스 할 일 뒤에 둔다 */
+  var LAST_FIRST = ['upload', 'edit', 'shoot', 'script'];
+  function lastFirst(row) { return row.kind === 'extend' ? LAST_FIRST.length : LAST_FIRST.indexOf(row.act.step); }
   function rowOrder(a, b) {
-    return LEVEL[a.cls] - LEVEL[b.cls] || ((a.due.d || '9999') < (b.due.d || '9999') ? -1 : ((a.due.d || '9999') > (b.due.d || '9999') ? 1 : 0)) ||
-      ACT_STEPS.indexOf(a.act.step) - ACT_STEPS.indexOf(b.act.step) || a.g.name.localeCompare(b.g.name, 'ko');
+    return tierOf(a) - tierOf(b) || ((a.due.d || '9999') < (b.due.d || '9999') ? -1 : ((a.due.d || '9999') > (b.due.d || '9999') ? 1 : 0)) ||
+      lastFirst(a) - lastFirst(b) || a.g.name.localeCompare(b.g.name, 'ko');
   }
   /* 회차의 할 일 → 줄. 같은 할 일은 1줄로 합친다. 릴스마다의 할 일은 r.acts에 남겨 카드에서 그대로 쓴다 */
   function roundRows(g, today) {
@@ -2175,9 +2191,9 @@
     acts.forEach(function (x) {
       var a = ACTS[x.name];
       (x.r.acts = x.r.acts || []).push(x);
-      var key = x.later + '|' + (x.missing ? 'none|' + a.step : (a.kind === 'date' ? 'date' : x.name));
+      var key = x.later + '|' + (x.missing ? 'none|' + a.step : (a.kind === 'date' ? 'date' : x.name)) + (x.edited ? '|edited' : '');
       var row = rows[key];
-      if (!row) list.push(row = rows[key] = { name: x.name, missing: x.missing, later: x.later, g: g, items: [], due: { k: '', d: '' } });
+      if (!row) list.push(row = rows[key] = { name: x.name, missing: x.missing, later: x.later, edited: x.edited, only: x.edited, g: g, items: [], due: { k: '', d: '' } });
       if (a.kind === 'date' && DATE_FIRST.indexOf(a.step) < DATE_FIRST.indexOf(ACTS[row.name].step)) row.name = x.name;
       if (x.due.d && (!row.due.d || x.due.d < row.due.d)) row.due = x.due;
       row.items.push(x);
@@ -2189,8 +2205,8 @@
     m.rounds.forEach(function (g) { list = list.concat(g.rows.filter(function (row) { return !row.later; })); });
     // 같은 대표님의 다른 회차도 같은 창에서 이어서 정할 수 있게 한다
     list.forEach(function (row) {
-      if (row.kind !== 'date') return;
-      list.forEach(function (o) { if (o !== row && o.g.key === row.g.key && o.kind === 'date') row.ids.push(o.g.id); });
+      if (row.kind !== 'date' || row.only) return;
+      list.forEach(function (o) { if (o.g.key === row.g.key && o.kind === 'date' && row.ids.indexOf(o.g.id) < 0) row.ids.push(o.g.id); });
     });
     // 다음 회차 시작·인사이트는 회차 카드에도 같은 배지와 버튼으로 보여 준다
     var more = extendRows(m).concat(settleRows(m), recordRows(m), unfinishedRows(m));
@@ -2235,7 +2251,7 @@
     var main = '';
     function open(name, step, c, text) {
       return '<button type="button" ' + c + ' data-sched="' + esc(row.ids.join('\n')) + '" data-act="' + name + '"' +
-        (ACTS[name].kind === 'date' && !row.missing ? '' : ' data-sched-step="' + step + '" data-sched-reels="' + reels + '"') + (row.missing ? ' data-missing="1"' : '') + '>' + text + '</button>';
+        (ACTS[name].kind === 'date' && !row.missing && !row.only ? '' : ' data-sched-step="' + step + '" data-sched-reels="' + reels + '"') + (row.missing ? ' data-missing="1"' : '') + '>' + text + '</button>';
     }
     if (row.kind === 'assign') {
       main = '<button type="button" ' + cls + whoAttr(row.reels, row.act.step, true) + '>' + btn + '</button>';
@@ -2425,7 +2441,7 @@
   function reelRow(r, today, g, trial) {
     var gid = g.id;
     var had = trail(r);
-    var rows = r.fin ? [] : (r.acts || []).map(function (x) { return dress({ name: x.name, missing: x.missing, later: x.later, g: x.g, items: [x], due: x.due }, today); }).sort(rowOrder);
+    var rows = r.fin ? [] : (r.acts || []).map(function (x) { return dress({ name: x.name, missing: x.missing, later: x.later, edited: x.edited, g: x.g, items: [x], due: x.due }, today); }).sort(rowOrder);
     var top = rows[0];
     var due = rows[0] && !rows[0].later ? rows[0].due : {};
     rows = rows.filter(function (row) { return !row.items[0].together && (row.missing || row.kind !== 'date'); });
@@ -2515,8 +2531,18 @@
         return '<div' + (n === total ? ' class="full"' : '') + '><span>' + st.short + ' <b>' + n + '/' + total + '</b></span><i><u style="width:' + Math.round(n / total * 100) + '%"></u></i></div>';
       }).join('') + '</div>';
     }
+    // 지금 할 일이 있는 릴스를 긴급태스크와 같은 순서로 먼저, 나머지는 번호순
+    var first = {};
+    reels.forEach(function (r) {
+      first[r.id] = r.fin ? null : (r.acts || []).filter(function (x) { return !x.later; }).map(function (x) {
+        return dress({ name: x.name, missing: x.missing, later: false, edited: x.edited, g: x.g, items: [x], due: x.due }, today);
+      }).sort(rowOrder)[0] || null;
+    });
     var list = reels.slice().sort(function (a, b) {
-      return (a.fin ? 1 : 0) - (b.fin ? 1 : 0) || (b.stage === '넘기기' ? 1 : 0) - (a.stage === '넘기기' ? 1 : 0) || a.no - b.no || (a.id < b.id ? -1 : 1);
+      var x = first[a.id];
+      var y = first[b.id];
+      if (x && y) return rowOrder(x, y) || a.no - b.no || (a.id < b.id ? -1 : 1);
+      return (a.fin ? 1 : 0) - (b.fin ? 1 : 0) || (y ? 1 : 0) - (x ? 1 : 0) || (b.stage === '넘기기' ? 1 : 0) - (a.stage === '넘기기' ? 1 : 0) || a.no - b.no || (a.id < b.id ? -1 : 1);
     });
     var trial = (g.trial || []).map(function (t) { return { g: t, reels: pick(t) }; });
     return '<article class="cy' + (hot ? ' hot' : '') + '" data-round-id="' + esc(g.id) + '">' +
@@ -3748,12 +3774,24 @@
   function schedPicked(g, k) {
     return g.reels.filter(function (r) { return sched.reels.indexOf(r.id) >= 0 && !isDone(r.steps[k]); });
   }
+  /* 업로드일은 영상이 먼저 올라온 릴스부터 잡는다(2027-01-01 사용자 결정): 편집본이 올라온 날 → 촬영본이 올라온 날 → 번호.
+     드라이브를 볼 수 없으면 편집본은 노션에서 검토 요청으로 바뀐 날을 쓴다 */
+  function videoAt(r) {
+    function firstOf(kinds) {
+      return kinds.reduce(function (all, k) { var l = r.drv && r.drv[k]; return l && l.sure ? all.concat(l.files.map(function (f) { return f.at || ''; })) : all; }, []).filter(Boolean).sort()[0] || '';
+    }
+    var cut = firstOf(['edit', 'final']) || (((r.steps.edit || {}).history || []).filter(function (h) { return h.k === 'r'; })[0] || {}).d || '';
+    if (cut || r.stage === '피드백' || r.stage === '업로드' || r.fin) return '0' + (cut || '9999');
+    var shot = firstOf(['shoot']);
+    return shot ? '1' + shot : '2';
+  }
+  function byVideo(a, b) { var x = videoAt(a); var y = videoAt(b); return x < y ? -1 : x > y ? 1 : 0; }
   /* 이 회차에서 정할 단계와 릴스 */
   function schedSections(g) {
     var whole = sched.whole ? DATE_STEPS : sched.act === 'move' && !sched.step ? datedSteps(g.reels.filter(function (r) { return sched.reels.indexOf(r.id) >= 0; })) : null;
     return (sched.act && !sched.whole ? DATE_FIRST : DATE_STEPS).filter(function (k) { return whole ? whole.indexOf(k) >= 0 : !sched.step || sched.step === k; }).map(function (k) {
       var reels = sched.reels.length ? schedPicked(g, k) : sched.reel ? schedSiblings(g, k) : (sched.act ? undated(g) : { script: g.noScriptDue, shoot: g.noShoot, upload: g.noUpload })[k];
-      reels = reels.slice().sort(function (a, b) { return a.no - b.no || (a.id < b.id ? -1 : 1); });
+      reels = reels.slice().sort(function (a, b) { return (k === 'upload' ? byVideo(a, b) : 0) || a.no - b.no || (a.id < b.id ? -1 : 1); });
       var key = g.id + '|' + k;
       return {
         key: key, step: k, reels: reels,
