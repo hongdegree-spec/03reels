@@ -895,6 +895,33 @@
   .mg-pick b, .mg-pick small { display: block; }
   .mg-pick small { margin-top: 2px; font-size: 13px; line-height: 20px; color: var(--muted); }
   .ex-later { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ex-f { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .ex-f button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--surface-2); font-size: 14px; font-weight: 600; color: var(--text-2); cursor: pointer; }
+  .ex-f button[aria-pressed="true"] { background: var(--text); color: #fff; }
+  .ex-f button:focus-visible, .ex-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ex-slots li { align-items: start; }
+  .ex-slot { min-width: 0; }
+  .ex-slot > span { font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--muted); }
+  .ex-pick { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--surface-2); text-align: left; cursor: pointer; }
+  .ex-pick b { display: block; font-size: 15px; font-weight: 600; line-height: 22px; }
+  .ex-slots .ex-pick small, .ex-list small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; line-height: 19px; color: var(--muted); }
+  .ex-slots .ex-pick small.ok, .ex-list small.ok { color: var(--green); }
+  .ex-slots .ex-pick small.go, .ex-list small.go { color: var(--text-2); }
+  .ex-list { list-style: none; margin: 0; padding: 0; }
+  .ex-list li { border-top: 1px solid #e5e8eb; }
+  .ex-list li:first-child { border-top: 0; }
+  .ex-list label { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 13px 0; cursor: pointer; }
+  .ex-list input { flex-shrink: 0; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+  .ex-list .sc-name { font-size: 15px; font-weight: 600; }
+  .fd-row { padding: 14px 0; border-top: 1px solid #e5e8eb; }
+  .fd-row:first-child { border-top: 0; }
+  .fd-row b { font-size: 15px; line-height: 22px; }
+  .fd-row p { margin: 2px 0 0; font-size: 13px; line-height: 19px; color: var(--muted); }
+  .fd-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .fd-add { display: flex; gap: 8px; }
+  .fd-add .field-input { flex: 1; min-width: 0; }
+  .fd-add .btn { flex-shrink: 0; height: 48px; }
+  @media (min-width: 860px) { .sc-cols > .ex-first { grid-column: 1 / -1; } }
 
   /* 창 */
   .backdrop { background: rgba(0, 12, 30, .4); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -1113,6 +1140,12 @@
       </label>
     </div>
 
+    <label class="field" id="c-field-box" hidden>
+      <span class="field-label">샘플 원고 분야 <small>테스트 대표님만 골라요</small></span>
+      <select class="field-input" id="c-field"></select>
+    </label>
+    <p class="sc-note" id="c-field-note" hidden>대표님만 먼저 등록하고, 이어서 샘플 릴스를 골라 첫 회차를 시작해요.</p>
+
     <div class="cal" id="c-cal"></div>
     <div class="preview" id="modal-preview"></div>
     <div class="form-error" id="modal-error" hidden></div>
@@ -1170,6 +1203,11 @@
   <form class="sheet sc" id="mng-form" role="dialog" aria-modal="true" aria-labelledby="mng-title" novalidate autocomplete="off"></form>
 </div>
 
+<!-- ═══════════ 샘플 원고 분야 관리 ═══════════ -->
+<div class="backdrop" id="fld-modal" hidden>
+  <form class="sheet sc" id="fld-form" role="dialog" aria-modal="true" aria-labelledby="fld-title" novalidate autocomplete="off"></form>
+</div>
+
 <!-- ═══════════ 노션 릴스 가져오기 ═══════════ -->
 <div class="backdrop" id="link-modal" hidden>
   <form class="sheet sc" id="link-form" role="dialog" aria-modal="true" aria-labelledby="link-title" novalidate autocomplete="off"></form>
@@ -1222,6 +1260,7 @@
   // 구글 연결은 보류 중이다(schedule-system/docs/06). 서버에 연결 키가 없으면 드라이브·캘린더 화면과 등록 단계를 모두 뺀다
   var googleOn = false;
   var othersOpen = false;  // '그 밖의 할 일' 펼침 여부
+  var fld = null;          // 샘플 원고 분야 관리 창 상태 (닫혀 있으면 null)
   var link = null;         // 노션 릴스 가져오기 창 상태 (닫혀 있으면 null)
   var foldOpen = false;    // '나중에 처리할 예정 · 완료된 회차' 펼침 여부
 
@@ -1679,7 +1718,7 @@
         var steps = {};
         (kids[id] || []).forEach(function (k) { if (k.step !== 'etc' && !steps[k.step]) steps[k.step] = k; });
         finish({
-          id: id, app: '', no: no ? Number(no[1]) : 0, topic: t.topic || '', steps: steps, due: t.due, url: t.notion_url, folderUrl: t.folder_url,
+          id: id, app: '', no: no ? Number(no[1]) : 0, topic: t.topic || '', steps: steps, due: t.due, url: t.notion_url, folderUrl: t.folder_url, sample: !!t.sample_field,
           round: t.round || '', start: splitDue(t.round_start).d, end: splitDue(t.round_end).d, closed: isDone(t),
           made: /^round:/.test(t.gen_key || ''), cal: !!t.calendar_linked
         }, t.client_id, t.client_name);
@@ -2597,7 +2636,8 @@
       (wait.length ? '<p class="mr-sum">' + (known.length ? won(known.reduce(function (n, b) { return n + b.amount; }, 0)) : '금액 미등록') + (known.length && known.length < wait.length ? '<small>금액 미등록 ' + (wait.length - known.length) + '건 제외</small>' : '') + '</p><ul class="mrs">' + wait.sort(function (a, b) { return a.g.start < b.g.start ? -1 : a.g.start > b.g.start ? 1 : 0; }).map(function (b) {
         return '<li class="mr"><div class="mr-main"><div class="mr-name"><b>' + esc(b.g.name) + ' ' + esc(b.g.label) + '</b></div><div class="cy-sub"><span class="pl per">' + slashDate(b.g.start) + '~' + slashDate(b.g.end) + '</span><span class="pl">' +
           (b.amount === null || b.amount === undefined ? '금액 미등록' : won(b.amount)) + '</span></div></div><button type="button" class="btn small" data-mng="' + esc(b.g.id) + '" aria-label="' + esc(b.g.title) + ' 정산 확인">정산 확인</button></li>';
-      }).join('') + '</ul>' : '<p class="pn-none">받을 정산이 없어요.</p>') + '</section>' + cards;
+      }).join('') + '</ul>' : '<p class="pn-none">받을 정산이 없어요.</p>') + '</section>' + cards +
+      '<section class="client-card"><div class="client-head"><b class="client-name">샘플 원고 분야</b></div><p class="pn-none">테스트 대표님이 함께 쓰는 원고를 분야별로 관리해요.</p><div class="client-actions"><button type="button" class="btn small" data-fields>분야 관리</button></div></section>';
   }
 
   /* ─────────────────────────────────────────────
@@ -2689,7 +2729,7 @@
         html += '<p class="sc-warn">이미 업로드한 릴스가 있어 삭제할 수 없어요. 대신 회차를 중지할 수 있어요.</p>';
         foot = back + (g.stop ? '' : '<button class="btn primary wide" type="button" data-mng-go="stop">회차 중지로 가기</button>');
       } else {
-        html += '<div class="mg-pick" role="radiogroup" aria-label="릴스 처리">' + (g.reels[0].app ? [] : [['1', '릴스는 남기기', '원고와 주제는 노션에 남고, 다음 회차에 다시 넣을 수 있어요.']]).concat([['', '릴스까지 삭제', '노션 휴지통으로 옮겨요. 노션에서 되돌릴 수 있어요.']]).map(function (o) {
+        html += (g.reels.some(function (r) { return r.sample; }) ? '<p class="sc-note">샘플 릴스는 삭제하지 않고 원래 분야로 돌려놔요.</p>' : '') + '<div class="mg-pick" role="radiogroup" aria-label="릴스 처리">' + (g.reels[0].app ? [] : [['1', '릴스는 남기기', '원고와 주제는 노션에 남고, 다음 회차에 다시 넣을 수 있어요.']]).concat([['', '릴스까지 삭제', '노션 휴지통으로 옮겨요. 노션에서 되돌릴 수 있어요.']]).map(function (o) {
           return '<label><input type="radio" name="mng-keep" value="' + o[0] + '"' + (!!o[0] === mng.keep ? ' checked' : '') + '><span><b>' + o[1] + '</b><small>' + o[2] + '</small></span></label>';
         }).join('') + '</div><p class="sc-note">이 회차의 정산 기록도 지워지고, 남은 캘린더 일정은 ‘[취소]’로 바뀌어요. 드라이브 폴더는 그대로 둬요.</p>';
         foot = back + '<button class="btn wide danger-solid" type="button" data-mng-do="remove">' + (mng.keep ? '회차만 삭제' : '회차와 릴스 ' + g.reels.length + '편 삭제') + '</button>';
@@ -4473,6 +4513,7 @@
       if (ext !== mine) return;
       mine.spare = got;
       mine.use = [];
+      mine.field = got.field && sampleFields().indexOf(got.field) >= 0 ? got.field : '';
       fillUse();
     } catch (err) {
       if (ext !== mine) return;
@@ -4486,30 +4527,66 @@
     var had = ext.use.length;
     ext.use = ext.use.slice(0, ext.count);
     for (var i = had; i < ext.count; i += 1) {
-      var free = ext.spare.reels.filter(function (r) { return ext.use.indexOf(r.id) < 0; })[0];
+      // 이 대표님의 남은 릴스를 먼저, 그다음 고른 분야의 샘플을 추천한다. 주제도 없는 빈 샘플은 추천하지 않는다
+      var free = ext.spare.reels.concat(samplesOf(ext.field).filter(function (r) { return r.topic; })).filter(function (r) { return ext.use.indexOf(r.id) < 0; })[0];
       ext.use.push(free ? free.id : '');
     }
   }
-  function spareOf(id) { return ext.spare.reels.filter(function (r) { return r.id === id; })[0]; }
-  /* 편마다: 기존 릴스 중 하나 또는 새로 만들기 */
+  /* 고를 수 있는 릴스: 이 대표님의 남은 릴스와 분야별 샘플 */
+  function spareOf(id) { return ext.spare.reels.concat(ext.spare.samples || []).filter(function (r) { return r.id === id; })[0]; }
+  function samplesOf(name) { return (ext.spare.samples || []).filter(function (r) { return r.field === name; }); }
+  function sampleFields() {
+    var out = [];
+    (ext.spare.samples || []).forEach(function (r) { if (out.indexOf(r.field) < 0) out.push(r.field); });
+    return out.sort(function (a, b) { return a.localeCompare(b, 'ko'); });
+  }
+  function fieldChips(attr, on, first) {
+    return '<div class="ex-f" role="group" aria-label="샘플 원고 분야">' + first.concat(sampleFields().map(function (n) { return [n, n + ' ' + samplesOf(n).length]; })).map(function (o) {
+      return '<button type="button" ' + attr + '="' + esc(o[0]) + '" aria-pressed="' + (o[0] === on) + '">' + esc(o[1]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function scriptText(r) {
+    if (!r.field) return r.steps.length ? [r.steps.join(' · '), 'ok'] : ['', ''];
+    return r.script === '완료' ? ['원고 완료', 'ok'] : r.script === '대기' ? ['원고 대기', ''] : ['원고 ' + r.script, 'go'];
+  }
+  function reelText(r) { return '릴스' + pad2(r.no) + ' ' + (r.topic || '주제 미정'); }
+  /* 편마다: 기존 릴스·샘플 중 하나 또는 새로 만들기 */
   function slotsHtml(field) {
     if (!ext.spare) {
-      return '<section class="sc-sec"><p class="sc-note">' + (ext.bad ? '노션에서 기존 릴스를 읽어야 등록할 수 있어요.' : '노션에서 기존 릴스를 찾고 있어요.') + '</p>' +
+      return '<section class="sc-sec ex-first"><p class="sc-note">' + (ext.bad ? '노션에서 기존 릴스를 읽어야 등록할 수 있어요.' : '노션에서 기존 릴스를 찾고 있어요.') + '</p>' +
         (ext.bad ? '<button class="btn small" type="button" data-ext-go="spare" style="margin-top:8px">다시 찾기</button>' : '') + '</section>';
     }
-    var next = ext.spare.next;
-    var html = '<section class="sc-sec"><div class="sc-top"><h3>릴스와 업로드일</h3></div><ul class="ex-slots">' + ext.uploads.map(function (d, i) {
-      var id = ext.use[i];
-      var x = id && spareOf(id);
-      return '<li><label>' + (i + 1) + '편<select class="field-input" data-ext-in="use" data-key="' + i + '">' +
-        '<option value="">새로 만들기' + (x ? '' : ' (릴스' + pad2(next++) + ')') + '</option>' + ext.spare.reels.map(function (r) {
-          return '<option value="' + esc(r.id) + '"' + (r.id === id ? ' selected' : '') + '>릴스' + pad2(r.no) + ' ' + esc(r.topic || '주제 미정') + '</option>';
-        }).join('') + '</select></label>' + field('u' + i, '업로드일') + (x && x.steps.length ? '<small>' + esc(x.steps.join(' · ')) + '</small>' : '') + '</li>';
+    var html = '';
+    if (sampleFields().length) {
+      html = '<section class="sc-sec ex-first"><div class="sc-top"><h3>샘플 원고 분야</h3></div>' + fieldChips('data-ext-field', ext.field, [['', '안 쓰기']]) +
+        '<p class="sc-note">' + (ext.field ? '원고가 완료된 릴스부터 추천했어요. 편을 누르면 바꿀 수 있어요.' : '분야를 고르면 남은 샘플 릴스를 편마다 추천해요.') + '</p></section>';
+    }
+    // 새로 만드는 릴스의 번호는 고른 샘플의 번호 다음부터다
+    var next = ext.use.reduce(function (n, id) { var x = id && spareOf(id); return x && x.field ? Math.max(n, x.no + 1) : n; }, ext.spare.next);
+    html += '<section class="sc-sec ex-first"><div class="sc-top"><h3>릴스와 업로드일</h3></div><ul class="ex-slots">' + ext.uploads.map(function (d, i) {
+      var x = ext.use[i] && spareOf(ext.use[i]);
+      var t = x ? scriptText(x) : ['주제와 원고는 나중에 정해요', ''];
+      return '<li><div class="ex-slot"><span>' + (i + 1) + '편</span><button type="button" class="ex-pick" data-ext-pick="' + i + '" aria-label="' + (i + 1) + '편 릴스 바꾸기"><b>' + esc(x ? reelText(x) : '새로 만들기 (릴스' + pad2(next++) + ')') + '</b>' +
+        (t[0] ? '<small class="' + t[1] + '">' + esc(t[0]) + '</small>' : '') + '</button></div>' + field('u' + i, '업로드일') + '</li>';
     }).join('') + '</ul>';
     if (ext.spare.locked.length) {
       html += '<p class="sc-note" style="margin-top:8px">고를 수 없는 릴스: ' + ext.spare.locked.map(function (r) { return '릴스' + pad2(r.no) + ' (' + esc(r.why) + ')'; }).join(', ') + '</p>';
     }
     return html + '</section>';
+  }
+  /* 1편에 넣을 릴스를 직접 고르는 화면 */
+  function pickHtml() {
+    var p = ext.pick;
+    var list = p.field ? samplesOf(p.field) : ext.spare.reels;
+    var own = ext.spare.reels.length ? [['', '이 대표님 ' + ext.spare.reels.length]] : [];
+    function row(id, text, note, cls) {
+      return '<li><label><input type="radio" name="ext-reel" data-ext-in="reel" value="' + esc(id) + '"' + (p.id === id ? ' checked' : '') + '><span class="sc-name">' + esc(text) + '<small class="' + cls + '">' + esc(note) + '</small></span></label></li>';
+    }
+    return '<section class="sc-sec">' + (sampleFields().length ? fieldChips('data-ext-tab', p.field, own) : '') + '<ul class="ex-list">' + list.map(function (r) {
+      var at = ext.use.indexOf(r.id);
+      var t = scriptText(r);
+      return row(r.id, reelText(r), [t[0], at >= 0 && at !== p.at ? (at + 1) + '편에 넣음' : ''].filter(Boolean).join(' · '), t[1]);
+    }).join('') + row('', '새로 만들기', '주제와 원고는 나중에 정해요', '') + '</ul><p class="sc-note">다른 편에 넣은 릴스를 고르면 서로 바뀌어요.</p></section>';
   }
   function useText() {
     var old = ext.use.filter(Boolean).length;
@@ -4570,7 +4647,7 @@
     var html = '';
     var foot = '';
     var begin = g.first ? '회차 시작하기' : '다음 회차 시작하기';
-    var title = { ask: begin, settle: '정산 확인', insight: '인사이트 정리', form: begin, run: '회차 등록', done: '회차를 시작했어요' }[ext.view];
+    var title = { ask: begin, settle: '정산 확인', insight: '인사이트 정리', form: begin, pick: ext.pick ? (ext.pick.at + 1) + '편 릴스 고르기' : '', run: '회차 등록', done: '회차를 시작했어요' }[ext.view];
     var period = slashDate(ext.start) + '~' + slashDate(ext.end);
     if (ext.view === 'ask') {
       html = '<p class="ex-ask">' + esc(g.name) + ' 대표님 ' + period + ' 회차 정산을 받으셨나요?</p><p class="sc-note">아직이어도 회차는 시작할 수 있어요. 정산은 받을 때까지 긴급태스크에 남아요.</p>' + (g.first ? '' : '<button class="link-btn" type="button" data-ext-go="skip">연장 안 해요</button>');
@@ -4583,6 +4660,9 @@
         return '<li class="ck"><span class="sc-name"><em>릴스 ' + pad2(r.no) + '</em>' + esc(r.topic || '주제 미정') + '</span>' + notionLink(r.url, '노션 열기') + '</li>';
       }).join('') + '</ul></section>';
       foot = '<button class="btn" type="button" data-ext-go="close">아직이에요</button><button class="btn primary wide" type="button" data-ext-go="insight">정리했어요</button>';
+    } else if (ext.view === 'pick') {
+      html = pickHtml();
+      foot = '<button class="btn" type="button" data-ext-go="back">취소</button><button class="btn primary wide" type="submit">이 릴스로 정하기</button>';
     } else if (ext.view === 'form') {
       var marks = {};
       function mark(d, step, no) {
@@ -4608,7 +4688,7 @@
       for (var n = 1; n <= 10; n += 1) counts += '<option value="' + n + '"' + (n === ext.count ? ' selected' : '') + '>' + n + '편</option>';
       var warn = extWarning();
       var undecided = !ext.script && !ext.shoot && !ext.uploads.some(Boolean);
-      html = '<div class="sc-cols"><div class="cal" id="ext-cal">' + calHtml({ month: ext.month, value: extValue(ext.at), ask: (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + '을 골라 주세요',
+      html = '<div class="sc-cols">' + slotsHtml(field) + '<div class="cal" id="ext-cal">' + calHtml({ month: ext.month, value: extValue(ext.at), ask: (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + '을 골라 주세요',
         start: ext.start, end: ext.end, due: plusDays(ext.start, SHOOT_WITHIN), busy: busy, marks: marks }) + '</div><div class="sc-main">' +
         '<section class="sc-sec ex-later"><button type="button" class="btn small" data-ext-go="' + (undecided ? 'dates' : 'later') + '">' + (undecided ? '추천 날짜 채우기' : '날짜는 나중에 정하기') + '</button>' +
           (ext.at !== 'start' && ext.at !== 'end' && extValue(ext.at) ? '<button type="button" class="btn small" data-ext-go="blank">' + (names[ext.at] || '업로드일 ' + (Number(ext.at.slice(1)) + 1)) + ' 비우기</button>' : '') + '</section>' +
@@ -4617,7 +4697,6 @@
         '<section class="sc-sec"><div class="sc-row"><label>편수<select class="field-input" data-ext-in="count">' + counts + '</select></label>' + field('script', '원고 마감일') + '</div><div class="sc-row" style="margin-top:9px">' + field('shoot', '촬영 예정일') +
           '<label>시간 (선택)<input class="field-input" type="time" data-ext-in="time" value="' + esc(ext.time) + '"></label></div>' +
           '<p class="sc-note" style="margin-top:10px">대표님과 상의해서 바꿔 주세요. ' + (plusDays(ext.start, SHOOT_WITHIN) < todayKstYmd() ? '촬영 기한(' + slashDate(plusDays(ext.start, SHOOT_WITHIN)) + ')이 지났어요.</p>' : '늦어도 ' + slashDate(plusDays(ext.start, SHOOT_WITHIN)) + '까지는 촬영해야 해요.</p>') + '</section>' +
-        slotsHtml(field) +
         (warn ? '<p class="sc-warn" style="margin:0">' + esc(warn) + '</p>' : '') + '</div></div>';
       foot = '<button class="btn" type="button" data-ext-go="close">취소</button><button class="btn primary wide" type="submit"' + (ext.spare && !extEndBad() ? '' : ' disabled') + '>' + (ext.spare ? useText() + ' 시작하기' : ext.count + '편 시작하기') + '</button>';
     } else {
@@ -4645,22 +4724,12 @@
   function onExtInput(e) {
     var k = e.target.getAttribute('data-ext-in');
     if (k === 'time') ext.time = e.target.value;
+    if (k === 'reel') ext.pick.id = e.target.value;
     if (k === 'name') {
       ext.test = e.target.value === 'test';
       setExtTitle();
       renderExt();
       $('ext-form').querySelector('[data-ext-in="name"]').focus({ preventScroll: true });
-      return;
-    }
-    if (k === 'use') {
-      var at = Number(e.target.getAttribute('data-key'));
-      var twin = e.target.value ? ext.use.indexOf(e.target.value) : -1;
-      // 다른 편에 넣어 둔 릴스를 고르면 서로 바꾼다
-      if (twin >= 0) ext.use[twin] = ext.use[at];
-      ext.use[at] = e.target.value;
-      renderExt();
-      var again = $('ext-form').querySelector('[data-ext-in="use"][data-key="' + at + '"]');
-      if (again) again.focus({ preventScroll: true });
       return;
     }
     if (k === 'auto') {
@@ -4683,6 +4752,7 @@
     var el = e.target.closest('button');
     if (!el || !ext || ext.busy) return;
     var go = el.getAttribute('data-ext-go');
+    if (ext.view === 'pick' && (go === 'close' || go === 'back')) { closePick(); return; }
     if (go === 'close') { closeExt(); return; }
     if (go === 'form' || go === 'unpaid') { ext.paid = go === 'form'; ext.view = 'form'; renderExt(); return; }
     if (go === 'skip' || go === 'insight' || go === 'settle') { recordExt(go); return; }
@@ -4691,6 +4761,26 @@
     if (go === 'blank') { setExtValue(ext.at, ''); renderExt(); return; }
     if (go === 'retry') { runExt(); return; }
     if (go === 'spare') { loadSpare(); renderExt(); return; }
+    var slot = el.getAttribute('data-ext-pick');
+    if (slot) {
+      var now = ext.use[Number(slot)];
+      var x = now && spareOf(now);
+      ext.pick = { at: Number(slot), id: now || '', field: x ? x.field || '' : ext.field || (ext.spare.reels.length ? '' : sampleFields()[0] || ''), top: $('ext-form').querySelector('.sc-body').scrollTop };
+      ext.view = 'pick';
+      renderExt();
+      $('ext-form').querySelector('.sc-body').scrollTop = 0;
+      $('ext-title').focus();
+      return;
+    }
+    if (el.hasAttribute('data-ext-tab')) { ext.pick.field = el.getAttribute('data-ext-tab'); renderExt(); focusBy('data-ext-tab', ext.pick.field, $('ext-form')); return; }
+    if (el.hasAttribute('data-ext-field')) {
+      ext.field = el.getAttribute('data-ext-field');
+      ext.use = [];
+      fillUse();
+      renderExt();
+      focusBy('data-ext-field', ext.field, $('ext-form'));
+      return;
+    }
     var at = el.getAttribute('data-ext-at');
     if (at) { ext.at = at; ext.month = ''; renderExt(); $('ext-cal').scrollIntoView({ block: 'nearest' }); focusBy('data-ext-at', at, $('ext-form')); return; }
     var move = el.getAttribute('data-cal-move');
@@ -4735,8 +4825,24 @@
       renderExt();
     }
   }
+  function closePick() {
+    var p = ext.pick;
+    ext.view = 'form';
+    renderExt();
+    $('ext-form').querySelector('.sc-body').scrollTop = p.top;
+    var again = $('ext-form').querySelector('[data-ext-pick="' + p.at + '"]');
+    if (again) again.focus({ preventScroll: true });
+  }
   function submitExt(e) {
     e.preventDefault();
+    if (ext && ext.view === 'pick') {
+      var twin = ext.pick.id ? ext.use.indexOf(ext.pick.id) : -1;
+      // 다른 편에 넣어 둔 릴스를 고르면 서로 바꾼다
+      if (twin >= 0) ext.use[twin] = ext.use[ext.pick.at];
+      ext.use[ext.pick.at] = ext.pick.id;
+      closePick();
+      return;
+    }
     if (!ext || ext.busy || ext.view !== 'form' || !ext.spare) return;
     ext.summary = useText();
     // 새로 만드는 릴스의 폴더는 원고를 완료할 때 만든다. 기존 릴스를 넣었으면 원고가 끝난 것만 지금 만든다
@@ -4774,6 +4880,82 @@
     ext.msg = all ? '' : (made ? '노션 등록은 끝났어요. 남은 것은 다시 시도하거나, 닫고 긴급태스크에서 이어서 할 수 있어요.' : '노션에 등록하지 못했어요. 다시 시도해 주세요.');
     renderExt();
     if (all) loadDrive();
+  }
+
+  /* ─────────────────────────────────────────────
+     샘플 원고 분야 관리 — 노션 업무DB `샘플 분야` 칸의 선택지를 추가·이름 변경·숨기기·삭제한다
+     ───────────────────────────────────────────── */
+  async function fieldCall(body) {
+    var res = await fetch('/api/fields', body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+    var j = await safeJson(res);
+    if (!res.ok || !j || j.ok === false) throw Object.assign(new Error((j && j.error) || '응답이 없어요 (HTTP ' + res.status + '). 다시 시도해 주세요.'), { resume: !!(j && j.resume) });
+    return j.fields;
+  }
+  async function openFld() {
+    var own = fld = { list: null, edit: '', text: '', to: '', busy: false, msg: '', bad: false, resume: false };
+    $('fld-modal').hidden = false;
+    document.body.classList.add('modal-open');
+    renderFld();
+    $('fld-title').focus();
+    try { own.list = await fieldCall(); } catch (err) { own.msg = err.message; own.bad = true; }
+    if (fld === own) renderFld();
+  }
+  function closeFld() {
+    if (!fld || fld.busy) return;
+    fld = null;
+    $('fld-modal').hidden = true;
+    $('fld-form').innerHTML = '';
+    document.body.classList.remove('modal-open');
+  }
+  function renderFld() {
+    var body = $('fld-form').querySelector('.sc-body');
+    var top = body ? body.scrollTop : 0;
+    var off = fld.busy ? ' disabled' : '';
+    var html = '';
+    if (!fld.list) html = fld.bad ? '' : '<p class="sc-note">노션에서 분야를 읽고 있어요.</p>';
+    else {
+      html = '<section class="sc-sec"><div class="fd-add"><input class="field-input" type="text" maxlength="20" data-fld-in="text" aria-label="새 분야 이름" placeholder="새 분야 이름" value="' + esc(fld.text) + '"' + off + '><button type="button" class="btn" data-fld="add"' + off + '>추가</button></div></section>' +
+        '<section class="sc-sec">' + (fld.list.length ? fld.list.map(function (f) {
+          if (fld.edit === f.name) {
+            return '<div class="fd-row"><div class="fd-add"><input class="field-input" type="text" maxlength="20" data-fld-in="to" aria-label="' + esc(f.name) + '의 새 이름" value="' + esc(fld.to) + '"' + off + '><button type="button" class="btn" data-fld="rename" data-name="' + esc(f.name) + '"' + off + '>저장</button></div>' +
+              '<div class="fd-act"><button type="button" class="btn small" data-fld="cancel"' + off + '>취소</button></div></div>';
+          }
+          function b(job, text, cls) { return '<button type="button" class="btn small' + (cls || '') + '" data-fld="' + job + '" data-name="' + esc(f.name) + '" aria-label="' + esc(f.name) + ' ' + text + '"' + off + '>' + text + '</button>'; }
+          return '<div class="fd-row"><b>' + esc(f.name) + '</b><p>남은 샘플 ' + f.left + '편 · 사용 ' + f.used + '편' + (f.hidden ? ' · 숨김' : '') + '</p><div class="fd-act">' +
+            b('edit', '이름 변경') + (f.hidden ? b('show', '다시 보이기') : b('hide', '숨기기')) + (f.left + f.used ? '' : b('remove', '삭제', ' red')) + '</div></div>';
+        }).join('') : '<p class="sc-note">아직 분야가 없어요.</p>') + '</section>' +
+        '<p class="sc-note">노션 업무DB에서 릴스의 ‘샘플 분야’를 고르면 여기에 들어와요. 샘플이 있는 분야는 삭제 대신 숨길 수 있어요.</p>';
+    }
+    $('fld-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="fld-title" tabindex="-1" style="outline:0">샘플 원고 분야</h2><p class="sheet-sub">테스트 대표님이 골라 쓰는 공통 원고</p></div>' +
+      '<button class="icon-btn" type="button" data-fld="close" aria-label="닫기"' + off + '>✕</button></div><div class="sc-body">' + html + '</div>' +
+      '<div class="sc-foot"><p role="status" class="' + (fld.bad ? 'bad' : '') + '"' + (fld.msg ? '' : ' hidden') + '>' + esc(fld.msg) + '</p><div class="sheet-actions"><button class="btn wide" type="button" data-fld="close"' + off + '>닫기</button></div></div>';
+    $('fld-form').querySelector('.sc-body').scrollTop = top;
+  }
+  async function runFld(job, name) {
+    if (!fld || fld.busy) return;
+    if (job === 'close') { closeFld(); return; }
+    if (job === 'edit' || job === 'cancel') {
+      fld.edit = job === 'edit' ? name : '';
+      fld.to = fld.edit; fld.msg = ''; fld.bad = false; fld.resume = false;
+      renderFld();
+      if (fld.edit) $('fld-form').querySelector('[data-fld-in="to"]').focus();
+      return;
+    }
+    var body = { 'do': job, name: job === 'add' ? fld.text : name };
+    if (job === 'rename') { body.to = fld.to; body.resume = fld.resume; }
+    fld.busy = true;
+    fld.bad = false;
+    fld.msg = '저장하고 있어요.';
+    renderFld();
+    try {
+      fld.list = await fieldCall(body);
+      if (job === 'add') fld.text = '';
+      fld.edit = '';
+      fld.resume = false;
+      fld.msg = '';
+    } catch (err) { fld.msg = err.message; fld.bad = true; fld.resume = err.resume; }
+    fld.busy = false;
+    renderFld();
   }
 
   /* ─────────────────────────────────────────────
@@ -4902,6 +5084,25 @@
       '<div class="pv-note">등록하면 노션에 클라이언트 1행 + 업무DB 할 일 ' + (p.count * 4) + '건이 만들어져요.</div>';
   }
 
+  /* 샘플 분야를 고르면 날짜 칸을 감춘다. 날짜는 이어서 여는 회차 시작 창에서 정한다 */
+  function showClientDates() {
+    var on = !!$('c-field').value;
+    ['c-upload', 'c-cadence', 'c-shoot'].forEach(function (id) { $(id).closest('.field').hidden = on; });
+    $('c-cal').hidden = on;
+    $('modal-preview').hidden = on;
+    $('c-field-note').hidden = !on;
+    if (!submittingClient) $('btn-submit-client').textContent = on ? '등록하고 회차 시작하기' : '등록하고 일정 만들기';
+  }
+  async function loadClientFields() {
+    $('c-field').innerHTML = '<option value="">안 쓰기</option>';
+    $('c-field-box').hidden = true;
+    showClientDates();
+    try {
+      var list = (await fieldCall()).filter(function (f) { return !f.hidden; });
+      $('c-field').innerHTML = '<option value="">안 쓰기</option>' + list.map(function (f) { return '<option value="' + esc(f.name) + '">' + esc(f.name) + ' (남은 샘플 ' + f.left + '편)</option>'; }).join('');
+      $('c-field-box').hidden = !list.length;
+    } catch (err) { /* 분야를 못 읽어도 일반 등록은 할 수 있다 */ }
+  }
   function openClientModal() {
     $('modal-error').hidden = true;
     $('modal-error').textContent = '';
@@ -4910,6 +5111,7 @@
     pickers['c-cal'].month = '';
     document.body.classList.add('modal-open');
     updatePreview();
+    loadClientFields();
     setTimeout(function () { $('c-name').focus(); }, 60);
   }
   function closeClientModal() {
@@ -4923,7 +5125,8 @@
     $('btn-submit-client').disabled = on;
     $('btn-cancel-modal').disabled = on;
     $('btn-close-modal').disabled = on;
-    $('btn-submit-client').textContent = on ? '노션에 등록하는 중…' : '등록하고 일정 만들기';
+    if (on) $('btn-submit-client').textContent = '노션에 등록하는 중…';
+    else showClientDates();
   }
 
   var sameName = '';  // 노션에 이미 있다고 알려 준 이름. 같은 이름으로 한 번 더 누르면 새로 만든다
@@ -4950,6 +5153,7 @@
       first_upload: first,
       cadence: $('c-cadence').value,
       shoot_date: shoot || '',
+      field: $('c-field').value,
       force: sameName === name
     };
 
@@ -4978,6 +5182,14 @@
       clientFilter = '';
       stageFilter = 'all';
       hideDone = false;
+      if (payload.field) {
+        switchTab('clients');
+        await loadState({ silent: true });
+        toast('등록했어요. 이어서 첫 회차를 시작해 주세요.');
+        var fresh = $('client-list').querySelector('[data-ext-client="' + j.client_page_id + '"]');
+        if (fresh) openExt(fresh);
+        return;
+      }
       switchTab('tasks');
       await loadState({ silent: true });
       var msg = j.created_client === false
@@ -5041,7 +5253,7 @@
   function openArchiveConfirm(id, name) {
     archiveTarget = { id: id, name: name };
     $('confirm-title').textContent = '‘' + clientShort(name) + '’ 대표님을 삭제할까요?';
-    $('confirm-desc').textContent = '노션 클라이언트 DB 행과 이 웹 앱에서 만든 업무DB 할 일이 모두 노션 휴지통으로 이동해요. 노션에 원래 있던 다른 행은 건드리지 않아요.';
+    $('confirm-desc').textContent = '노션 클라이언트 DB 행과 이 웹 앱에서 만든 업무DB 할 일이 모두 노션 휴지통으로 이동해요. 업로드 전인 샘플 릴스는 원래 분야로 돌아가요. 노션에 원래 있던 다른 행은 건드리지 않아요.';
     $('confirm-modal').hidden = false;
     document.body.classList.add('modal-open');
     setTimeout(function () { $('btn-confirm-ok').focus(); }, 40);
@@ -5272,6 +5484,11 @@
     $('ext-form').addEventListener('change', onExtInput);
     $('ext-form').addEventListener('submit', submitExt);
 
+    // 샘플 원고 분야 관리 창
+    $('fld-form').addEventListener('click', function (e) { var b = e.target.closest('[data-fld]'); if (b) runFld(b.getAttribute('data-fld'), b.getAttribute('data-name')); });
+    $('fld-form').addEventListener('input', function (e) { var k = e.target.getAttribute('data-fld-in'); if (k && fld) fld[k] = e.target.value; });
+    $('fld-form').addEventListener('submit', function (e) { e.preventDefault(); if (fld && fld.list) runFld(fld.edit ? 'rename' : 'add', fld.edit); });
+
     // 노션 릴스 가져오기 창
     $('link-form').addEventListener('click', function (e) { if (e.target.closest('[data-link-close]')) closeLink(); });
     $('link-form').addEventListener('change', function (e) {
@@ -5291,6 +5508,7 @@
         openArchiveConfirm(arch.getAttribute('data-archive'), arch.getAttribute('data-name'));
         return;
       }
+      if (e.target.closest('[data-fields]')) { openFld(); return; }
       var li = e.target.closest('[data-link]');
       if (li) { openLink(li.getAttribute('data-link')); return; }
       var mg = e.target.closest('[data-mng]');
@@ -5316,6 +5534,7 @@
       if (e.target === $('client-modal')) closeClientModal();
     });
     $('client-form').addEventListener('submit', submitClientForm);
+    $('c-field').addEventListener('change', showClientDates);
     ['c-count', 'c-cadence'].forEach(function (id) {
       $(id).addEventListener('input', updatePreview);
       $(id).addEventListener('change', updatePreview);
@@ -5339,7 +5558,8 @@
       if (tl) { if (!tl.edit || tl.direct) closeTl(); return; }
       if (cal) { if (!calPicked().length) closeCal(); return; }
       if (who) { if (!Object.keys(who.v).length) closeWho(); return; }
-      if (ext) { if (ext.view !== 'form') closeExt(); return; }
+      if (fld) { closeFld(); return; }
+      if (ext) { if (ext.view === 'pick') closePick(); else if (ext.view !== 'form') closeExt(); return; }
       if (sched && !schedItems().length) closeSched();
     });
   }

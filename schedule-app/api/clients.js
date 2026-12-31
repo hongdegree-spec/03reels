@@ -10,12 +10,16 @@
 
 const N = require('./_notion');
 const D = require('./_drive');
+const S = require('./_samples');
 
 function normalizeClientInput(body) {
   const rawName = body && body.name != null ? String(body.name) : '';
   const name = rawName.trim().replace(/\s+/g, ' ');
   if (!name) return { error: '대표님명을 입력해 주세요.' };
   if (name.length > 40) return { error: '대표님명은 40자 이내로 입력해 주세요.' };
+
+  const field = body && body.field != null ? String(body.field).trim() : '';
+  if (field.length > 20 || /[·,\n]/.test(field)) return { error: '샘플 분야를 다시 골라 주세요.' };
 
   let monthly = 4;
   if (body && body.monthly_count != null && body.monthly_count !== '') {
@@ -36,7 +40,7 @@ function normalizeClientInput(body) {
   const shootRaw = body && body.shoot_date != null ? String(body.shoot_date).trim() : '';
   if (shootRaw && !N.parseYmd(shootRaw)) return { error: '촬영일을 YYYY-MM-DD 형식으로 입력해 주세요.' };
 
-  return { name: name, monthly_count: monthly, first_upload: firstRaw, cadence: cadence, shoot_date: shootRaw, force: !!body && body.force === true };
+  return { name: name, monthly_count: monthly, first_upload: firstRaw, cadence: cadence, shoot_date: shootRaw, field: field, force: !!body && body.force === true };
 }
 
 async function handlePost(req, res) {
@@ -80,6 +84,19 @@ async function handlePost(req, res) {
       const n = reels.filter(function (p) { return /^릴스\s*_?\s*\d+/.test(N.pageTitle(p)); }).length;
       return N.send(res, 409, { ok: false, exists: true, error: '노션에 ‘' + who + '’ 대표님이 이미 있어요' + (n ? '(릴스 ' + n + '편)' : '') + '. 새로 만들면 겹쳐요. 그래도 만들려면 한 번 더 눌러 주세요.' });
     }
+  }
+
+  // 샘플 원고를 쓰는 테스트 대표님은 대표님 행만 만든다. 릴스는 첫 회차를 시작할 때 샘플에서 고른다
+  if (input.field) {
+    const again = clientPages.find(function (p) { return N.pageTitle(p) === input.name && N.mapClientPage(p).sample_field === input.field; });
+    if (again && !input.force) return N.send(res, 200, { ok: true, client_page_id: again.id, created_client: false, created_tasks: 0, skipped_tasks: 0 });
+    const props = {};
+    props[N.P.clientName] = N.titleProp(input.name);
+    props[N.P.clientMonthly] = N.numberProp(input.monthly_count);
+    props[N.P.clientCheckStatus] = N.selectProp('테스트 진행');
+    props[N.P.clientSummary] = N.richText(N.MARKER + ' ' + N.SHOW_MARK + ' · 샘플=' + input.field);
+    const made = await N.createPage('client', props);
+    return N.send(res, 200, { ok: true, client_page_id: made.id, created_client: true, created_tasks: 0, skipped_tasks: 0 });
   }
 
   // 2) 클라이언트 행 1건 생성(또는 기존 행 재사용)
@@ -183,16 +200,27 @@ async function handleDelete(req, res) {
     return ids.some(function (rid) { return N.sameId(rid, id); });
   });
 
-  let archivedTasks = 0;
-  for (let i = 0; i < linkedTasks.length; i += 1) {
-    await N.archivePage(linkedTasks[i].id);
-    archivedTasks += 1;
+  // 샘플 릴스는 지우지 않고 원래 분야로 돌려놓는다. 이미 업로드한 샘플은 다른 릴스처럼 휴지통으로 보낸다
+  const back = new Set();
+  let returned = 0;
+  for (const top of linkedTasks.filter(function (p) { return S.fieldOf(p) && !N.relationIds(p.properties[N.P.taskParent]).length; })) {
+    const kids = await N.queryPages('task', { property: N.P.taskParent, relation: { contains: top.id } });
+    const posted = N.selectName(top.properties[N.P.taskStatus]) === '완료' ||
+      kids.some(function (k) { const t = N.mapTaskPage(k); return t.step === 'upload' && t.status === '완료'; });
+    if (posted) continue;
+    await S.giveBack(top, kids);
+    returned += 1;
+    [top].concat(kids).forEach(function (p) { back.add(S.bare(p.id)); });
   }
+
+  const trash = linkedTasks.filter(function (p) { return !back.has(S.bare(p.id)); });
+  await N.runWithConcurrency(trash, 3, function (p) { return N.archivePage(p.id); });
+  const archivedTasks = trash.length;
 
   // 3) 클라이언트 행 아카이브(archived: true)
   await N.archivePage(id);
 
-  return N.send(res, 200, { ok: true, archived_client: id, archived_tasks: archivedTasks });
+  return N.send(res, 200, { ok: true, archived_client: id, archived_tasks: archivedTasks, returned_samples: returned });
 }
 
 module.exports = async function handler(req, res) {

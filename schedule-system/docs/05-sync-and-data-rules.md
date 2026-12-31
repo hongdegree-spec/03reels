@@ -128,7 +128,15 @@
 | 아카이브 | `DELETE /api/clients`는 마커 행 + 연결된 마커 업무 행만 `archived:true` |
 | 빈 시작 | 배포 시점 마커 0건 → `0곳 · 0건` 빈 화면이 정상 |
 
-웹앱 API: `GET /api/state` · `GET /api/drive` · `POST·DELETE /api/clients` · `POST·PATCH /api/tasks` · `POST /api/extend` · `GET·POST /api/connect`.
+웹앱 API: `GET /api/state` · `GET /api/drive` · `POST·DELETE /api/clients` · `POST·PATCH /api/tasks` · `POST /api/extend` · `GET·POST /api/connect` · `GET·POST /api/fields`.
+
+**분야별 샘플 원고 (2026-12-31 사용자 결정 — 새 DB 없이 업무DB 안에서만 관리):**
+
+- 상위 릴스의 `샘플 분야`(select)에 분야를 적는다. 선택지가 곧 분야 목록이다. 기존 `분야`(다중 선택)와는 다른 칸이다.
+- `샘플 분야` 있음 + `클라이언트 연결` 비어 있음 = 남은 샘플. `[웹앱등록]` 표시가 없으므로 할 일에 나오지 않는다.
+- 회차에 넣으면 상위·하위 행을 대표님에게 연결하고 표시·회차·날짜를 적는다. 주제·원고 상태·`샘플 분야`는 그대로 둔다. 번호가 겹치면 그 대표님의 다음 번호로 바꾼다.
+- 회차나 대표님을 삭제하면 업로드 전인 샘플은 원래 분야로 돌아간다. 원고는 남고 회차·날짜와 촬영 이후 단계의 담당자·폴더·상태는 비운다.
+- 숨긴 분야는 업무DB의 기록 행(`일정 생성 키`=`field-hide:분야`)으로 남긴다.
 
 기존 노션 릴스는 `노션 릴스 가져오기`에서 고른 것만 `일정 규칙` 끝에 `[웹앱등록]`을 덧붙인다. 날짜·상태·회차는 바꾸지 않는다.
 

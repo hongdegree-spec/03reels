@@ -84,6 +84,18 @@
   });
   // 대표님Z: 등록만 하고 회차가 없음. 대표님 카드의 첫 회차 시작하기
   client('z', '대표님Z');
+  // 분야별 공통 샘플 원고. 회차에 넣기 전에는 할 일에 나오지 않는다
+  var fields = [{ name: '분야가' }, { name: '분야나' }, { name: '분야다' }];
+  var pool = [['분야가', 1, '아침 스트레칭 순서', OK], ['분야가', 2, '의자에서 하는 운동', OK], ['분야가', 3, '목 풀어 주는 방법', '진행 중'], ['분야나', 1, '계약서 확인할 점', OK], ['분야나', 2, '', '대기']].map(function (x, n) {
+    return { id: 'smp' + n, field: x[0], no: x[1], topic: x[2], script: x[3], steps: x[3] === '대기' ? [] : ['원고작성 ' + x[3]], used: '' };
+  });
+  function fieldList() {
+    return fields.map(function (f) {
+      var own = pool.filter(function (x) { return x.field === f.name; });
+      var left = own.filter(function (x) { return !x.used; }).length;
+      return { name: f.name, left: left, used: own.length - left, hidden: !!f.hidden };
+    });
+  }
   function record(key, id, start, st) { tasks.push({ id: key + tasks.length, title: '기록', client_id: id, client_name: '', step: 'etc', status: st || OK, due: '', gen_key: key + ':' + id + ':' + start, parent_id: '' }); }
   record('settle', 'g', off(-38));
   record('extend', 'g', off(-7));
@@ -141,6 +153,10 @@
     if (b['do'] === 'remove') {
       var gone = tasks.filter(function (t) { return t.client_id === b.client_id && t.round_start === b.start && /_마감$/.test(t.title); });
       tasks = tasks.filter(function (t) { return !gone.some(function (g) { return !b.keep && (g === t || g.id === t.parent_id); }) && !/^(settle|stop|insight):/.test(t.gen_key) || !/^(settle|stop|insight):/.test(t.gen_key) && !gone.length || /^(settle|stop|insight):/.test(t.gen_key) && t.gen_key.split(':').slice(1).join(':') !== b.client_id + ':' + b.start; });
+      gone.filter(function (g) { return g.sample_field; }).forEach(function (g) {
+        pool.forEach(function (x) { if (x.used === g.id) x.used = ''; });
+        tasks = tasks.filter(function (t) { return t.id !== g.id && t.parent_id !== g.id; });
+      });
       if (b.keep) gone.forEach(function (g) { Object.assign(g, { round: '', round_start: '', round_end: '', due: '', gen_key: '' }); });
       return { ok: true, reels: gone.length };
     }
@@ -151,7 +167,9 @@
       function info(t) {
         return { id: t.id, no: Number(/\d+/.exec(t.title)[0]), topic: t.topic, why: t.status === '대기' ? '' : '이미 ' + t.status + '이에요', steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
       }
-      return { ok: true, next: Math.max.apply(null, [0].concat(tops.map(function (t) { return info(t).no; }))) + 1, reels: free.map(info).filter(function (x) { return !x.why; }), locked: free.map(info).filter(function (x) { return x.why; }) };
+      return { ok: true, next: Math.max.apply(null, [0].concat(tops.map(function (t) { return info(t).no; }))) + 1, reels: free.map(info).filter(function (x) { return !x.why; }), locked: free.map(info).filter(function (x) { return x.why; }),
+        samples: pool.filter(function (x) { return !x.used && !fields.some(function (f) { return f.name === x.field && f.hidden; }); }),
+        field: (tops.filter(function (t) { return t.sample_field; }).pop() || {}).sample_field || (clients.filter(function (c) { return c.id === b.client_id; })[0] || {}).sample_field || '' };
     }
     if (b['do'] === 'reels') {
       if (mine.length) return { ok: true, created: 0 };
@@ -161,6 +179,14 @@
       var name = b.test ? '테스트' : round + '회차';
       b.uploads.forEach(function (d, n) {
         var old = byId((b.use || [])[n]);
+        var smp = pool.filter(function (x) { return x.id === (b.use || [])[n]; })[0];
+        if (smp) {
+          var at = tasks.some(function (t) { return t.client_id === b.client_id && t.title === '릴스' + pad(smp.no) + '_마감'; }) ? no + 1 : smp.no;
+          no = Math.max(no, at);
+          smp.used = reel(b.client_id, at, { round: name, start: b.start, end: b.end, topic: smp.topic, script: b.script, shoot: b.shoot, upload: d, key: key + ':' + pad(n + 1), st: { script: smp.script } });
+          byId(smp.used).sample_field = smp.field;
+          return;
+        }
         if (old) {
           Object.assign(old, { round: name, round_start: b.start, round_end: b.end, due: d, gen_key: key + ':' + pad(n + 1) + ':parent' });
           tasks.forEach(function (k) {
@@ -222,7 +248,16 @@
       tasks.push({ id: 'one' + tasks.length, title: b.title, client_id: b.client_id || '', client_name: b.client_name || '공통', step: 'etc', status: '대기', due: b.due, assignee: b.assignee, assignee_ids: b.people || [], gen_key: 'single:' + tasks.length, parent_id: '', notion_url: '' });
       return { ok: true };
     }
+    if (path === '/api/fields') {
+      var fd = fields.filter(function (f) { return f.name === b.name; })[0];
+      if (b['do'] === 'add') { if (fd) return fail('이미 있는 분야예요.'); if (!b.name) return fail('분야 이름을 입력해 주세요.'); fields.push({ name: b.name }); }
+      if (b['do'] === 'hide' || b['do'] === 'show') fd.hidden = b['do'] === 'hide';
+      if (b['do'] === 'remove') fields = fields.filter(function (f) { return f !== fd; });
+      if (b['do'] === 'rename') { pool.forEach(function (x) { if (x.field === fd.name) x.field = b.to; }); fd.name = b.to; }
+      return { ok: true, fields: fieldList() };
+    }
     if (path === '/api/clients' && method === 'POST') {
+      if (b.field) { client('n' + clients.length, b.name); clients[clients.length - 1].sample_field = b.field; clients[clients.length - 1].monthly_count = b.monthly_count; return { ok: true, client_page_id: clients[clients.length - 1].id, created_client: true, created_tasks: 0 }; }
       if (!b.force && clients.some(function (c) { return c.name === b.name; })) return { ok: false, exists: true, error: '노션에 ‘' + b.name + '’ 대표님이 이미 있어요. 새로 만들면 겹쳐요. 그래도 만들려면 한 번 더 눌러 주세요.' };
       var id = 'n' + clients.length;
       client(id, b.name);
