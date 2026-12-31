@@ -16,7 +16,6 @@ const Y = require('./_sync');
 const drive = require('./drive');
 
 function bare(id) { return String(id || '').replace(/-/g, '').toLowerCase(); }
-function dayKst(n) { return new Date(Date.now() + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10); }
 
 async function checkDrive(state, cfg) {
   const byId = {};
@@ -53,21 +52,30 @@ async function checkRounds(state, token) {
   return changed;
 }
 
-/* 직접 적은 촬영 일정 중 아직 어느 릴스인지 모르는 것. 최근 4주 ~ 앞으로 60일 */
+/* 직접 적은 촬영 일정 중 아직 어느 릴스인지 모르는 것. 최근 8주 ~ 앞으로 60일
+   4주가 넘은 일정은 이미 끝난 릴스의 촬영일 때가 많다. 그때 이미 시작한 회차의 안 끝난 릴스가 있고,
+   촬영일을 적지 않은 채 끝난 릴스가 없을 때만 묻는다 */
 async function askShoots(state, token) {
-  const events = await C.ownShoots(token, dayKst(-28), dayKst(60));
+  const events = await C.ownShoots(token, Y.dayKst(Y.SHOOT_FROM), Y.dayKst(Y.SHOOT_TO));
+  const recent = Y.dayKst(-28);
+  const clients = state.clients.filter(function (c) { return c.check_status.replace(/\s/g, '') !== '계약만료'; });
+  const byId = {};
+  state.tasks.forEach(function (t) { byId[bare(t.id)] = t; });
+  function startOf(t) { return String((byId[bare(t.parent_id)] || t).round_start || '').slice(0, 10); }
   const asks = [];
   events.forEach(function (e) {
-    const title = e.title.replace(/\s/g, '');
-    const client = state.clients.filter(function (c) { if (c.check_status.replace(/\s/g, '') === '계약만료') return false; const n = D.bareName(c.name); return n && title.indexOf(n) >= 0; })
-      .sort(function (a, b) { return D.bareName(b.name).length - D.bareName(a.name).length; })[0];
+    const client = Y.clientOf(clients, e.title);
     if (!client) return;
     const mine = state.tasks.filter(function (t) { return bare(t.client_id) === bare(client.id) || (byParent(state, t) === bare(client.id)); });
     if (mine.some(function (t) { return t.gen_key === 'event:' + bare(client.id) + ':' + e.id; })) return;
     const shoots = mine.filter(function (t) { return t.step === 'shoot'; });
     // 그날 촬영으로 적힌 릴스가 이미 있으면 이어진 일정으로 본다
     if (shoots.some(function (t) { return Y.stepOf(t).d === e.date; })) return;
-    const open = shoots.filter(function (t) { return t.status !== '완료'; });
+    let open = shoots.filter(function (t) { return t.status !== '완료'; });
+    if (e.date < recent) {
+      if (shoots.some(function (t) { return t.status === '완료' && !t.due; })) return;
+      open = open.filter(function (t) { return startOf(t) && startOf(t) <= e.date; });
+    }
     if (open.length) asks.push({ id: e.id, title: e.title, date: e.date, time: e.time, client_id: client.id, tasks: open.map(function (t) { return t.id; }) });
   });
   return asks;

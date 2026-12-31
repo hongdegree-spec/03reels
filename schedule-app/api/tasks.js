@@ -133,9 +133,10 @@ async function handleDue(res, id, body) {
   }
   const task = N.mapTaskPage(page);
   if (task.status === '완료') {
-    // 끝난 촬영은 실제로 찍은 날을 나중에도 바로잡을 수 있다. 다른 단계의 지난 날짜는 그대로 둔다
-    if (task.step !== 'shoot') return N.send(res, 409, { ok: false, error: '이미 완료된 단계라 날짜를 바꾸지 않았어요.' });
-    if (due > N.todayKst()) return N.send(res, 400, { ok: false, error: '촬영이 완료된 릴스예요. 오늘까지의 날짜를 골라 주세요.' });
+    // 끝난 원고·촬영·업로드는 실제 날짜를 나중에도 적거나 바로잡을 수 있다. 편집은 날짜를 따로 두지 않는다
+    const name = { script: '원고가', shoot: '촬영이', upload: '업로드가' }[task.step];
+    if (!name) return N.send(res, 409, { ok: false, error: '이미 완료된 단계라 날짜를 바꾸지 않았어요.' });
+    if (due > N.todayKst()) return N.send(res, 400, { ok: false, error: name + ' 완료된 릴스예요. 오늘까지의 날짜를 골라 주세요.' });
   }
   const current = dueKey(task.due);
   if (current !== dueKey(body.expected) && current !== dueKey(start)) {
@@ -146,7 +147,8 @@ async function handleDue(res, id, body) {
   if (task.step === 'upload' && task.parent_id) {
     const parent = await N.getPage(task.parent_id);
     const open = parent && parent.archived !== true && parent.in_trash !== true && isMarked(parent);
-    if (open && N.mapTaskPage(parent).status !== '완료') await saveDue(parent, due);
+    // 끝난 업로드의 날짜를 바로잡은 때는 상위 릴스가 완료여도 같은 날짜로 맞춘다
+    if (open && (task.status === '완료' || N.mapTaskPage(parent).status !== '완료')) await saveDue(parent, due);
   }
   return N.send(res, 200, { ok: true, id: id, due: start });
 }
