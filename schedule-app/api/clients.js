@@ -8,8 +8,9 @@
  *         client_only: true면 대표님 행만 만들고(또는 연결하고) 업무 행은 만들지 않는다. 회차는 이어서 /api/extend로 등록한다.
  *         바꾸기 전 값은 진행 요약의 '이전=' 뒤에 남겨 둔다.
  *         일정 생성 키(cycle:{name}:{YYYY-MM}:{NN}:{step})가 이미 있으면 건너뛴다 → 중복 0건.
- * - DELETE: 이 웹 앱이 표시한 클라이언트(진행 요약에 [웹앱등록])의 클라이언트 DB 행만 휴지통으로 보낸다.
- *           노션에서 불러와 연결한 행도 같다. 업무DB 행은 하나도 지우거나 바꾸지 않는다.
+ * - DELETE: 이 웹 앱이 표시한 클라이언트(진행 요약에 [웹앱등록])를 삭제한다. 연결된 업무DB 행의 `일정 규칙`에서
+ *           [웹앱등록]만 떼어 화면에서 빼고, 마지막에 클라이언트 DB 행을 휴지통으로 보낸다. 업무DB 행은 지우지 않는다.
+ *           행이 많으면 { more: true, left }를 돌려주고, 같은 요청을 다시 받으면 남은 것부터 이어 간다.
  */
 
 const N = require('./_notion');
@@ -339,6 +340,33 @@ async function handlePost(req, res) {
   });
 }
 
+/* 이 대표님의 업무DB 행 중 아직 화면에 보이는 것. 하위 단계 행은 대표님 연결이 비어 있을 수 있어 상위 릴스를 따른다 */
+async function rowsOf(id) {
+  const P = N.P;
+  function bare(v) { return String(v || '').replace(/-/g, '').toLowerCase(); }
+  const got = await Promise.all([
+    N.queryMarkedPages('task', P.taskRule),
+    N.queryPages('task', { property: P.taskClientLink, relation: { contains: id } }),
+    N.queryMarkedPages('client', P.clientSummary),
+  ]);
+  const others = {};
+  got[2].forEach(function (p) { if (bare(p.id) !== bare(id)) others[bare(p.id)] = true; });
+  // 화면에 있는 다른 대표님과 함께 쓰는 릴스는 그대로 둔다
+  function shared(p) { return N.relationIds(p.properties[P.taskClientLink]).some(function (x) { return others[bare(x)]; }); }
+  const mine = {};
+  got[1].forEach(function (p) { if (!shared(p)) mine[bare(p.id)] = true; });
+  return got[0].filter(function (p) {
+    return mine[bare(p.id)] || (!shared(p) && mine[bare(N.relationIds(p.properties[P.taskParent])[0])]);
+  });
+}
+function unmark(text) {
+  const s = text.split(N.MARKER).join('').replace(/[ \t]+\n/g, '\n').trim();
+  const parts = [];
+  // 노션은 글 한 조각을 2000자까지만 받는다
+  for (let i = 0; i < s.length; i += 1900) parts.push({ type: 'text', text: { content: s.slice(i, i + 1900) } });
+  return { rich_text: parts };
+}
+
 async function handleDelete(req, res) {
   const body = N.readJson(req);
   const queryId = req.query && req.query.id ? String(req.query.id) : '';
@@ -361,7 +389,21 @@ async function handleDelete(req, res) {
     });
   }
 
-  // 2) 클라이언트 행만 휴지통으로 보낸다. 업무DB 행(릴스·할 일·기록·샘플)은 건드리지 않는다(2026-12-31 사용자 결정)
+  // 2) 업무DB 행은 [웹앱등록] 표시만 뗀다. 원고·날짜·상태·태그는 그대로 둔다(2026-12-31 사용자 결정)
+  const until = Date.now() + 35000;
+  const rows = await rowsOf(id);
+  const errors = [];
+  let left = rows.length;
+  await N.runWithConcurrency(rows, 3, async function (p) {
+    if (errors.length || Date.now() > until) return;
+    const patch = {};
+    patch[N.P.taskRule] = unmark(N.plainRichText(p.properties[N.P.taskRule]));
+    try { await N.updatePage(p.id, patch); left -= 1; } catch (e) { errors.push(e); }
+  });
+  if (errors.length) return N.send(res, 502, { ok: false, error: '일부만 처리했어요. 대표님은 아직 남아 있으니 삭제를 다시 눌러 이어서 해 주세요. (' + errors[0].message + ')' });
+  if (left) return N.send(res, 200, { ok: true, more: true, left: left });
+
+  // 3) 클라이언트 행은 마지막에 휴지통으로 보낸다. 먼저 보내면 남은 행이 누구 것인지 찾을 수 없다
   await N.archivePage(id);
 
   return N.send(res, 200, { ok: true, archived_client: id });

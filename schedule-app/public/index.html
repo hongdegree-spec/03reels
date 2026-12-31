@@ -5413,7 +5413,7 @@
   function openArchiveConfirm(id, name) {
     archiveTarget = { id: id, name: name };
     $('confirm-title').textContent = '‘' + clientShort(name) + '’ 대표님을 삭제할까요?';
-    $('confirm-desc').textContent = '노션 클라이언트 DB에서 이 대표님 행만 휴지통으로 옮겨요. 업무DB의 릴스와 할 일은 지우지 않고 그대로 남아요.';
+    $('confirm-desc').textContent = '이 대표님과 할 일이 웹사이트에서 사라져요. 노션 업무 DB의 릴스와 원고는 지우지 않고 그대로 남아요.';
     $('confirm-modal').hidden = false;
     document.body.classList.add('modal-open');
     setTimeout(function () { $('btn-confirm-ok').focus(); }, 40);
@@ -5432,15 +5432,19 @@
     var oldLabel = btn.textContent;
     btn.textContent = '삭제 중…';
     try {
-      var res = await fetch('/api/clients?id=' + encodeURIComponent(target.id), { method: 'DELETE' });
-      var j = await safeJson(res);
-      if (!res.ok || !j || j.ok === false) {
-        throw new Error((j && j.error) || ('삭제하지 못했어요 (HTTP ' + res.status + ').'));
+      // 할 일이 많으면 서버가 나눠서 처리한다. 끝날 때까지 이어 보낸다
+      for (var j = { more: true }; j.more;) {
+        var res = await fetch('/api/clients?id=' + encodeURIComponent(target.id), { method: 'DELETE' });
+        j = await safeJson(res);
+        if (!res.ok || !j || j.ok === false) {
+          throw new Error((j && j.error) || ('삭제하지 못했어요 (HTTP ' + res.status + '). 다시 눌러 주세요.'));
+        }
+        if (j.more) btn.textContent = '삭제 중… ' + j.left + '줄 남음';
       }
       closeArchiveConfirm();
       if (clientFilter === target.name) clientFilter = '';
       await loadState({ silent: true });
-      toast('‘' + target.name + '’ 대표님을 삭제했어요. 노션 휴지통에서 되돌릴 수 있어요.');
+      toast('‘' + target.name + '’ 대표님을 삭제했어요.');
     } catch (err) {
       toast((err && err.message) || '삭제하지 못했어요.', true);
     } finally {
