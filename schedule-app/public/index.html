@@ -4661,7 +4661,7 @@
     }).join('') + '</div>';
   }
   function scriptText(r) {
-    if (!r.field) return r.steps.length ? [r.steps.join(' · '), 'ok'] : ['', ''];
+    if (!r.field) return r.steps.length ? [r.steps.join(' · '), 'ok'] : ['대기', ''];
     return r.script === '완료' ? ['원고 완료', 'ok'] : r.script === '대기' ? ['원고 대기', ''] : ['원고 ' + r.script, 'go'];
   }
   function reelText(r) { return '릴스' + pad2(r.no) + ' ' + (r.topic || '주제 미정'); }
@@ -4939,6 +4939,9 @@
     e.preventDefault();
     if (ext && ext.view === 'pick') {
       ext.use[ext.pick.at] = ext.pick.id;
+      // 노션에 이미 적힌 업로드일이 이 회차 안이면 그 날짜를 먼저 넣어 둔다
+      var had = ext.pick.id && spareOf(ext.pick.id);
+      if (had && had.upload && had.upload >= ext.start && had.upload <= ext.end) ext.uploads[ext.pick.at] = had.upload;
       closePick();
       return;
     }

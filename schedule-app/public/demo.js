@@ -183,9 +183,9 @@
     if (b['do'] === 'settle' || b['do'] === 'insight') { record(b['do'], b.client_id, b.start); return { ok: true }; }
     if (b['do'] === 'spare') {
       var tops = tasks.filter(function (t) { return t.client_id === b.client_id && /_마감$/.test(t.title); });
-      var free = tops.filter(function (t) { return !t.round_start; });
+      var free = tops.filter(function (t) { return !t.round_start && t.status !== OK; });
       function info(t) {
-        return { id: t.id, no: Number(/\d+/.exec(t.title)[0]), topic: t.topic, why: t.status === '대기' ? '' : '이미 ' + t.status + '이에요', steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
+        return { id: t.id, no: Number(/\d+/.exec(t.title)[0]), topic: t.topic, why: '', upload: t.due, steps: tasks.filter(function (k) { return k.parent_id === t.id && k.status !== '대기'; }).map(function (k) { return k.title + ' ' + k.status; }) };
       }
       return { ok: true, next: Math.max.apply(null, [0].concat(tops.map(function (t) { return info(t).no; }))) + 1, reels: free.map(info).filter(function (x) { return !x.why; }), locked: free.map(info).filter(function (x) { return x.why; }),
         samples: pool.filter(function (x) { return !x.used && !fields.some(function (f) { return f.name === x.field && f.hidden; }); }),

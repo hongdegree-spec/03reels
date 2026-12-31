@@ -81,7 +81,7 @@ function nextRoundName(last, start, used, test) {
 /* 이 대표님의 상위 릴스 전부와 직전 회차. 대표님 연결 없이 이름만 적힌 릴스도 읽는다(번호·기간만 보고 고치지 않는다) */
 function startOf(p) { return N.dateStart(p.properties[P.taskRoundStart]).slice(0, 10); }
 function endOf(p) { return N.dateStart(p.properties[P.taskRoundEnd]).slice(0, 10) || startOf(p); }
-async function loadTops(client, start) {
+async function loadTops(client, start, tag) {
   function tops(filter) { return N.queryPages('task', { and: [filter, { property: P.taskParent, relation: { is_empty: true } }] }); }
   const prefix = prefixOf(client, start);
   let all = (await tops({ property: P.taskClientLink, relation: { contains: client.id } })).filter(reelNo);
@@ -91,23 +91,26 @@ async function loadTops(client, start) {
   })[0];
   // 테스트 회차에 넣은 샘플 릴스의 `클라이언트` 칸에는 분야 이름이 적혀 있다. 그 이름으로 찾으면 다른 대표님의 샘플까지 섞이므로 보지 않는다
   const label = last && (!S.fieldOf(last) || S.tagBefore(last)) ? N.selectName(last.properties[P.taskClientName]) : '';
-  if (label) {
+  // tag: 업무DB `클라이언트` 칸에 적는 이 대표님 이름. 연결 없이 태그만 있는 릴스도 이 대표님 것으로 본다(2026-12-31 사용자 결정)
+  for (const name of [label, tag].filter(function (n, i, list) { return n && list.indexOf(n) === i; })) {
     const have = {};
     all.forEach(function (p) { have[bare(p.id)] = true; });
-    all = all.concat((await tops({ property: P.taskClientName, select: { equals: label } })).filter(function (p) { return reelNo(p) && !have[bare(p.id)]; }));
+    all = all.concat((await tops({ property: P.taskClientName, select: { equals: name } })).filter(function (p) {
+      return reelNo(p) && !have[bare(p.id)] && (name === label || !S.fieldOf(p));
+    }));
   }
   return { all: all, last: last, label: label };
 }
 /**
  * 상위 릴스를 새 회차에 넣을 수 없는 까닭. 넣을 수 있으면 ''
- * '대기'이고, 어느 회차에도 묶이지 않았고, 이 대표님 것만 쓸 수 있다
+ * 완료되지 않았고, 어느 회차에도 묶이지 않았고, 이 대표님 것만 쓸 수 있다. 진행 중이어도 된다(2026-12-31 사용자 결정)
  */
 function whyNot(p, client, all) {
   const status = N.selectName(p.properties[P.taskStatus]) || '대기';
   const round = N.selectName(p.properties[P.taskRound]);
   const owners = N.relationIds(p.properties[P.taskClientLink]);
   if (startOf(p) || endOf(p) || round) return (round || Number((startOf(p) || endOf(p)).slice(5, 7)) + '월분') + '에 묶여 있어요';
-  if (status !== '대기') return '이미 ' + status + '이에요';
+  if (status === '완료') return '이미 완료했어요';
   if (keyOf(p)) return '다른 일정에서 만든 릴스예요';
   if (owners.some(function (id) { return bare(id) !== bare(client.id); })) return '다른 대표님과 연결돼 있어요';
   const twin = all.filter(function (x) { return x !== p && reelNo(x) === reelNo(p); })[0];
@@ -129,7 +132,8 @@ async function kidsOf(ids) {
 function rankOf(x) { return x.script === '완료' ? 0 : x.script !== '대기' ? 1 : x.topic ? 2 : 3; }
 /* 새 회차에 넣을 수 있는 기존 릴스와, 회차는 없지만 쓸 수 없는 릴스(까닭과 함께). 읽기만 한다 */
 async function spare(client, body) {
-  const got = await loadTops(client, day(body.start, '시작일'));
+  const tag = await L.clientLabel(client.title, client.id);
+  const got = await loadTops(client, day(body.start, '시작일'), tag.fresh ? '' : tag.name);
   const free = got.all.map(function (p) { return { page: p, why: whyNot(p, client, got.all) }; })
     .filter(function (x) { return !x.why || !(startOf(x.page) || endOf(x.page) || N.selectName(x.page.properties[P.taskRound])); })
     .filter(function (x) { return N.selectName(x.page.properties[P.taskStatus]) !== '완료'; })
@@ -149,8 +153,10 @@ async function spare(client, body) {
   // 먼저 고를 분야: 이 대표님이 마지막으로 쓴 분야 → 등록할 때 고른 분야
   const lastSample = got.all.filter(S.fieldOf).sort(function (a, b) { return startOf(a) < startOf(b) ? 1 : -1; })[0];
   function info(x) {
-    const done = (kids[bare(x.page.id)] || []).map(function (k) { return N.mapTaskPage(k); }).filter(function (t) { return t.status !== '대기'; });
-    return { id: x.page.id, no: reelNo(x.page), topic: N.plainRichText(x.page.properties[P.taskTopic]), why: x.why, steps: done.map(function (t) { return t.stage + ' ' + t.status; }) };
+    const list = (kids[bare(x.page.id)] || []).map(function (k) { return N.mapTaskPage(k); });
+    const done = list.filter(function (t) { return t.status !== '대기'; });
+    const up = list.filter(function (t) { return t.step === 'upload'; })[0];
+    return { id: x.page.id, upload: ((up && up.due) || N.dateStart(x.page.properties[P.taskDue])).slice(0, 10), no: reelNo(x.page), topic: N.plainRichText(x.page.properties[P.taskTopic]), why: x.why, steps: done.map(function (t) { return t.stage + ' ' + t.status; }) };
   }
   return {
     next: Math.max.apply(null, [0].concat(got.all.map(reelNo))) + 1,
@@ -178,10 +184,10 @@ async function makeReels(client, body) {
   if (use.some(function (id, i) { return id && use.indexOf(id) !== i; })) throw bad('같은 릴스를 두 번 골랐어요.');
 
   const prefix = prefixOf(client, start);
-  const got = await Promise.all([loadTops(client, start), roundRows(prefix)]);
+  const label = await L.clientLabel(client.title, client.id);
+  const got = await Promise.all([loadTops(client, start, label.fresh ? '' : label.name), roundRows(prefix)]);
   const all = got[0].all;
   const last = got[0].last;
-  const label = await L.clientLabel(client.title, client.id);
 
   // 테스트 기간이 끝나기 전에도 정식 회차를 시작할 수 있다
   const tests = body.test === true ? [] : testsBefore(client, all, start);
@@ -236,7 +242,7 @@ async function makeReels(client, body) {
   const firstNo = firstOf(reelNo, all.concat(kept), function (i) { return fresh.indexOf(i); }, made.filter(function (p) { return fresh.indexOf(slotOf(p)) >= 0; })[0]);
   let topNo = Math.max.apply(null, [firstNo + fresh.length - 1].concat(Object.keys(nos).map(Number)));
   use.forEach(function (id) { if (outside[id] && !own[id]) own[id] = topNo += 1; });
-  const firstOrder = firstOf(orderOf, all.filter(function (p) { return !last || startOf(p) === startOf(last); }), function (i) { return i; }, made[0]);
+  const firstOrder = firstOf(orderOf, all.filter(function (p) { return last ? startOf(p) === startOf(last) : N.relationIds(p.properties[P.taskClientLink]).length; }), function (i) { return i; }, made[0]);
   // 계약 순번을 릴스 번호와 같게 써 온 대표님은 그대로 따른다
   const sameOrder = !!last && orderOf(last) === reelNo(last);
   const slots = uploads.map(function (d, i) {
@@ -297,11 +303,13 @@ async function makeReels(client, body) {
         const patch = {};
         const d = dues(s)[t.step];
         const h = helper(t.step);
-        if (d && t.status !== '완료') patch[P.taskDue] = N.dateProp(t.step === 'shoot' && time ? d + 'T' + time + ':00+09:00' : d);
+        // 이미 시작한 원고·촬영·편집에 적힌 날짜는 덮어쓰지 않는다. 업로드일은 화면에서 편마다 보고 정한 날짜다
+        if (d && t.status !== '완료' && !(t.status !== '대기' && t.due && t.step !== 'upload')) patch[P.taskDue] = N.dateProp(t.step === 'shoot' && time ? d + 'T' + time + ':00+09:00' : d);
         if (t.assignee === '미배정' && h.name !== '미배정' && t.status !== '완료') {
           if (h.ids.length) patch[P.taskPeople] = N.peopleProp(h.ids);
           else patch[P.taskRule] = N.richText(N.withAssignee(N.plainRichText(k.properties[P.taskRule]), h.name));
         }
+        if (!N.relationIds(k.properties[P.taskClientLink]).length) patch[P.taskClientLink] = N.relationProp([client.id]);
         if (S.fieldOf(s.page)) { patch[P.taskClientLink] = N.relationProp([client.id]); claim(k, patch); }
         await join(k, s.slot + ':' + t.step, patch);
       }
@@ -706,7 +714,6 @@ async function remove(client, body) {
       const patch = {};
       patch[P.taskGenKey] = N.richText('');
       patch[P.taskRule] = N.richText(bareRule(N.plainRichText(p.properties[P.taskRule])));
-      patch[P.taskStatus] = N.selectProp('대기');
       patch[P.taskDue] = N.dateProp('');
       patch[P.taskRound] = { select: null };
       patch[P.taskRoundOrder] = N.numberProp(null);
