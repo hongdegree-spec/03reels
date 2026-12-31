@@ -158,8 +158,8 @@ function pairUp(list, mine, have, round) {
   // 고른 일정이 이 회차의 것이 아니면 아래에서 새로 잇는다
   mine.forEach(function (x) { const e = x.event && free.filter(function (y) { return y.id === x.event; })[0]; if (e) take(x, e); });
   function exact(x, e) { return e.date === x.date && e.time === x.time; }
-  // 새 날짜에 직접 적은 일정이 있으면 전 일정을 옮기지 않고 그 일정과 잇는다
-  function moves(x, e) { return e.key === x.key && !(x.asked && have.some(function (y) { return !y.key && sameEvent(y, x, round); })); }
+  // 새 날짜에 이 대표님의 촬영 일정이 이미 있으면 전 일정을 옮기지 않고 그 일정과 잇는다
+  function moves(x, e) { return e.key === x.key && !(x.asked && have.some(function (y) { return sameEvent(y, x, round); })); }
   [
     function (x, e) { return e.key === x.key && exact(x, e); }, exact,
     function (x, e) { return e.key === x.key && e.date === x.date; }, function (x, e) { return e.date === x.date; }, moves,
@@ -178,6 +178,23 @@ function pairUp(list, mine, have, round) {
 }
 
 /**
+ * 이 회차의 릴스는 모두 떠났지만 다른 회차의 릴스가 아직 그날 촬영인 일정은, 옮기지 않고 그 회차로 표식을 넘긴다.
+ * 넘긴 일정을 뺀 목록을 돌려준다. others: 같은 대표님의 다른 회차 촬영 [{ round, key, date, time, title }]
+ */
+async function handOver(token, list, mine, others) {
+  const left = [];
+  for (const e of list) {
+    const o = !isOff(e) && !mine.some(function (x) { return x.date === e.date; }) &&
+      others.filter(function (y) { return y.date === e.date && (y.time === e.time || !y.time || !e.time); })[0];
+    // 그 회차에 그날 일정이 따로 있으면 함께 쓰던 일정이 아니다
+    if (!o || (await listEvents(token, 'shoot', { privateExtendedProperty: 'round=' + o.round })).some(function (y) { return y.date === e.date && !isOff(y); })) { left.push(e); continue; }
+    const r = await call(token, calendarId('shoot'), '/' + e.id, Object.assign(e.own ? {} : { summary: o.title }, { extendedProperties: marks(o.round, o, e.own) }), 'PATCH');
+    if (!r.ok) throw fail('shoot', r.status);
+  }
+  return left;
+}
+
+/**
  * 회차 1개의 일정을 노션 날짜에 맞춘다. 여러 번 불러도 결과가 같다.
  * - round: 회차 표식. 앱이 넣은 일정에만 붙고, 앱은 이 표식이 있는 일정만 고친다.
  * - plan : [{ step, date, time, title, who, key }]
@@ -186,7 +203,7 @@ function pairUp(list, mine, have, round) {
  * - asked인 촬영에 event(고른 일정 ID)가 있으면 그 일정과 잇고 새로 만들지 않는다.
  * - 날짜가 합쳐져 남는 앱 일정은 지우지 않고 제목 앞에 [취소]를 붙인다.
  */
-async function syncEvents(token, round, plan) {
+async function syncEvents(token, round, plan, others) {
   const out = { created: 0, linked: 0, moved: 0, errors: [], timed: [] };
   const calendars = {};
   REEL_STEPS.forEach(function (step) { calendars[step] = plan.filter(function (x) { return x.step === step; }); });
@@ -212,8 +229,9 @@ async function syncEvents(token, round, plan) {
       let held = {};
       let rest = [];
       if (mine.some(function (x) { return x.asked; })) {
-        held = pairUp(list, mine, have, round);
-        rest = list.filter(function (e) { return !mine.some(function (x) { return held[x.key] === e; }); });
+        const kept = await handOver(token, list, mine, others || []);
+        held = pairUp(kept, mine, have, round);
+        rest = kept.filter(function (e) { return !mine.some(function (x) { return held[x.key] === e; }); });
         // 이미 있는 일정의 표식부터 맞춘다. 중간에 멈춰도 표식이 겹치지 않는다
         mine.sort(function (a, b) { return (held[b.key] ? 1 : 0) - (held[a.key] ? 1 : 0); });
       } else {

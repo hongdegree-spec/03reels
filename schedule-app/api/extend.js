@@ -433,7 +433,10 @@ async function findRound(client, body) {
   let g = null;
   for (let i = 0; i < 5; i += 1) {
     if (i) await new Promise(function (ok) { setTimeout(ok, 1500); });
-    g = Y.roundsOf(await N.buildState()).filter(function (x) { return x.prefix === prefix; })[0];
+    const state = await N.buildState();
+    g = Y.roundsOf(state).filter(function (x) { return x.prefix === prefix; })[0];
+    // 한 일정을 다른 회차의 릴스와 함께 쓸 수 있어 같은 대표님의 다른 회차도 본다
+    if (g) g.others = Y.roundsOf(Y.withoutStopped(state)).filter(function (x) { return x.prefix !== prefix && x.prefix.indexOf('round:' + bare(client.id) + ':') === 0; });
     if (g && (!g.made || (g.reels.length >= want && g.reels.every(function (r) { return r.steps.script && r.steps.shoot && r.steps.upload; })))) return g;
   }
   throw bad('노션에서 이 회차의 릴스를 아직 다 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.', 502);
@@ -445,7 +448,10 @@ async function makeEvents(client, body) {
   // 캘린더에서 먼저 옮겨 둔 날짜가 있으면 노션에 넣고 나서 맞춘다. 순서가 바뀌면 옮긴 날짜가 지워진다
   await Y.pullRound(token, g.prefix, client.name, g.reels);
   const plan = askedPlan(C.planOf(g.prefix, client.name, g.reels), body.shoots);
-  const out = await C.syncEvents(token, g.prefix, plan);
+  const others = g.others.reduce(function (all, o) {
+    return all.concat(C.planOf(o.prefix, client.name, o.reels).filter(function (x) { return x.step === 'shoot'; }).map(function (x) { return Object.assign({ round: o.prefix }, x); }));
+  }, []);
+  const out = await C.syncEvents(token, g.prefix, plan, others);
   // 고른 일정에만 시간이 있으면 노션에도 적는다
   for (const x of out.timed) for (const r of x.item.reels) await Y.saveDue(r.steps.shoot, x.item.date, x.time);
   // 일부만 맞췄어도 이어진 일정을 자동 확인이 보도록 표시부터 남긴다
