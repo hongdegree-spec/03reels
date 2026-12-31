@@ -587,6 +587,11 @@ function withLog(text, status, date) {
   if (!k || (last && last.k === k && last.d === date)) return String(text || '');
   return writeLog(text, list.concat([{ k: k, d: date }]));
 }
+/** 앱이 '대기'인 것을 본 날. h= 맨 앞에 w260101로 적는다. 나중에 노션에서 '진행 중'으로 바뀐 것이 보이면 그 사이에 시작했다는 근거가 된다.
+ *  이 표시가 없는 '진행 중'은 언제 시작했는지 알 수 없으므로 시작일을 적지 않는다. 상태 기록을 새로 적으면 함께 지워진다 */
+function waitSeen(text) { return /\|\s*h\s*=\s*w\d{6}(?![\w])/.test(String(text || '')); }
+function withWait(text, date) { return writeLog(text, [{ k: 'w', d: date }].concat(historyOf(text))); }
+function withoutWait(text) { return waitSeen(text) ? writeLog(text, historyOf(text)) : String(text || ''); }
 /** 되돌리기: 방금 그 상태로 바꾸며 적은 기록만 뺀다 */
 function withoutLog(text, status) {
   const list = historyOf(text);
@@ -783,7 +788,7 @@ function cycleTaskProperties(cycle, task, clientPageId, label) {
   props[P.taskStatus] = selectProp('대기');
   props[P.taskDue] = dateProp(task.due);
   props[P.taskGenKey] = richText(task.key);
-  props[P.taskRule] = richText(buildCycleTaskRuleText(cycle, task));
+  props[P.taskRule] = richText(withWait(buildCycleTaskRuleText(cycle, task), todayKst()));
   props[P.taskGoal] = numberProp(cycle.monthlyCount);
   if (label) props[P.taskClientName] = selectProp(label);
   return props;
@@ -800,7 +805,8 @@ function manualTaskProperties(input) {
   props[P.taskGenKey] = richText(input.genKey);
   if (input.label) props[P.taskClientName] = selectProp(input.label);
   if (input.people && input.people.length) props[P.taskPeople] = peopleProp(input.people);
-  props[P.taskRule] = richText(MARKER + ' 단계=' + stage.stage + ' · 담당자=' + who + ' · 규칙=단건추가');
+  const rule = MARKER + ' 단계=' + stage.stage + ' · 담당자=' + who + ' · 규칙=단건추가';
+  props[P.taskRule] = richText(STEP_BY_LABEL[stage.stage] ? withWait(rule, todayKst()) : rule);
   return props;
 }
 
@@ -969,6 +975,7 @@ function mapTaskPage(p, nameById) {
     edit_seen: seenEdit(ruleText),
     feedback_at: feedbackAt(ruleText),
     history: historyOf(ruleText),
+    wait_seen: waitSeen(ruleText),
     amount: genKey.indexOf('settle:') === 0 ? amountOf(ruleText) : null,
     notion_url: pageUrl(p),
     created_time: p.created_time || '',
@@ -1132,6 +1139,9 @@ module.exports = {
   withAssignee: withAssignee,
   withLog: withLog,
   withoutLog: withoutLog,
+  waitSeen: waitSeen,
+  withWait: withWait,
+  withoutWait: withoutWait,
   todayKst: todayKst,
   seenEdit: seenEdit,
   withSeenEdit: withSeenEdit,

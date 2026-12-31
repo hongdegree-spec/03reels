@@ -283,7 +283,7 @@ async function makeReels(client, body) {
     props[P.taskClientLink] = N.relationProp([client.id]);
     if (label.name) props[P.taskClientName] = N.selectProp(label.name);
     props[P.taskGenKey] = N.richText(prefix + key);
-    props[P.taskRule] = N.richText(N.MARKER + (stage ? ' 단계=' + stage + ' · 담당자=' + name : ' 규칙=연장등록'));
+    props[P.taskRule] = N.richText(stage ? N.withWait(N.MARKER + ' 단계=' + stage + ' · 담당자=' + name, N.todayKst()) : N.MARKER + ' 규칙=연장등록');
     if (due) props[P.taskDue] = { date: { start: t ? due + 'T' + t + ':00+09:00' : due } };
     return props;
   }
@@ -316,7 +316,7 @@ async function makeReels(client, body) {
   function join(page, key, patch) {
     const rule = N.plainRichText(page.properties[P.taskRule]);
     if (!keyOf(page)) patch[P.taskGenKey] = N.richText(prefix + key);
-    if (!N.hasMarker(page, P.taskRule)) patch[P.taskRule] = N.richText(((patch[P.taskRule] && N.plainRichText(patch[P.taskRule])) || rule) + '\n' + N.MARKER);
+    if (!N.hasMarker(page, P.taskRule)) patch[P.taskRule] = N.richText(N.withoutWait((patch[P.taskRule] && N.plainRichText(patch[P.taskRule])) || rule) + '\n' + N.MARKER);  // 앱에서 빠져 있던 동안의 일은 알 수 없다
     known[bare(page.id)] = true;
     return N.updatePage(page.id, patch);
   }

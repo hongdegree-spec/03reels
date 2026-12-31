@@ -57,7 +57,7 @@ async function connect(res, body) {
     try {
       // 하위 단계부터 표시한다. 중간에 멈추면 상위 릴스가 목록에 남아 다시 고를 수 있다
       for (const x of r.missing.slice().reverse()) {
-        const rule = (N.plainRichText(x.properties[P.taskRule]) + '\n' + N.MARKER).trim();
+        const rule = (N.withoutWait(N.plainRichText(x.properties[P.taskRule])) + '\n' + N.MARKER).trim();  // 앱에서 빠져 있던 동안의 일은 알 수 없다
         if (rule.length > 1900) throw new Error('일정 규칙이 너무 길어요.');  // 원래 글이 잘리지 않게 한다
         const patch = {};
         patch[P.taskRule] = N.richText(rule);

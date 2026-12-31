@@ -1491,10 +1491,10 @@
     if (sched && !sched.saving && !Object.keys(sched.pick).length && !schedItems().length) renderSched();
   }
 
-  /* 드라이브·캘린더에서 바뀐 것을 노션에 반영하고, 어느 릴스인지 모르는 촬영 일정을 받아 온다 */
+  /* 드라이브·캘린더에서 바뀐 것과 노션에서 직접 시작한 날을 노션에 반영하고, 어느 릴스인지 모르는 촬영 일정을 받아 온다 */
   var check = { busy: false, asks: [], bad: '' };
   async function loadCheck() {
-    if (check.busy || !googleOn) return;
+    if (check.busy) return;
     check.busy = true;
     var n = 0;
     try {
@@ -1504,11 +1504,11 @@
       check.asks = j.asks || [];
       check.bad = (j.errors || [])[0] || '';
       n = j.changed.edit + j.changed.date;
-      if (n) {
-        toast([j.changed.edit ? '새 편집본 ' + j.changed.edit + '건을 ‘편집 검토 필요’로' : '', j.changed.date ? '캘린더에서 옮긴 날짜 ' + j.changed.date + '건을' : ''].filter(Boolean).join(', ') + ' 노션에 반영했어요.');
+      if (n || j.changed.start) {
+        if (n) toast([j.changed.edit ? '새 편집본 ' + j.changed.edit + '건을 ‘편집 검토 필요’로' : '', j.changed.date ? '캘린더에서 옮긴 날짜 ' + j.changed.date + '건을' : ''].filter(Boolean).join(', ') + ' 노션에 반영했어요.');
         await loadState({ silent: true });
       }
-    } catch (e) { check.bad = '드라이브와 캘린더의 바뀐 내용을 확인하지 못했어요.'; }
+    } catch (e) { check.bad = googleOn ? '드라이브와 캘린더의 바뀐 내용을 확인하지 못했어요.' : ''; }
     check.busy = false;
     renderTasks();
   }

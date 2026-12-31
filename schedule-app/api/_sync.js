@@ -4,6 +4,7 @@
  * 바깥에서 바뀐 것을 노션에 반영하는 규칙. AI 없이 정해진 조건으로만 움직인다.
  * - 상태는 '검토 요청'까지만 바꾼다. '완료'는 항상 사람이 누른다.
  * - 이미 완료된 단계의 날짜는 바꾸지 않는다.
+ * - 노션에서 직접 '진행 중'으로 바꾼 단계는 시작일을 기록한다. 그 전에 '대기'인 것을 본 단계만 적고, 언제 시작했는지 모르는 것은 비워 둔다.
  */
 
 const N = require('./_notion');
@@ -124,4 +125,52 @@ async function editArrived(id, sigs) {
   return go;
 }
 
-module.exports = { SHOOT_FROM: SHOOT_FROM, SHOOT_TO: SHOOT_TO, dayKst: dayKst, clientOf: clientOf, saveDue: saveDue, withoutStopped: withoutStopped, stepOf: stepOf, roundsOf: roundsOf, pullRound: pullRound, editArrived: editArrived };
+/* 시작일 기록을 볼 단계 행. 상위 릴스와 정산 같은 기록 행은 뺀다. 시작 기록이 이미 있으면 다시 적지 않는다 */
+function stepRows(state, status, seen) {
+  const top = {};
+  state.tasks.forEach(function (t) { if (t.parent_id) top[bare(t.parent_id)] = true; });
+  return state.tasks.filter(function (t) {
+    return N.STEPS.some(function (s) { return s.key === t.step; }) && !top[bare(t.id)] && t.status === status && t.wait_seen === seen && !started(t);
+  });
+}
+function started(t) { return t.history.some(function (h) { return h.k === 's'; }); }
+/* 줄마다 노션을 다시 읽어 그대로일 때만 '일정 규칙'의 기록을 고친다. 한 줄이 실패해도 나머지는 이어서 한다. 고친 수를 돌려준다 */
+async function noteRows(rows, status, seen, until, write) {
+  let n = 0, bad = null;
+  await N.runWithConcurrency(rows, 3, async function (t) {
+    if (Date.now() > until) return;
+    try {
+      const page = await N.getPage(t.id);
+      if (!page || page.archived || page.in_trash || !N.hasMarker(page, P.taskRule)) return;
+      const now = N.mapTaskPage(page);
+      const rule = N.plainRichText(page.properties[P.taskRule]);
+      if (now.status !== status || now.wait_seen !== seen || started(now) || /중지전=/.test(rule)) return;
+      const next = write(rule, page);
+      if (next.length > 1900) return;  // 원래 글이 잘리지 않게 한다
+      const patch = {};
+      patch[P.taskRule] = N.richText(next);
+      await N.updatePage(t.id, patch);
+      n += 1;
+    } catch (e) { bad = bad || e; }
+  });
+  if (bad) throw Object.assign(new Error(bad.message), { changed: n });
+  return n;
+}
+/**
+ * 노션에서 직접 '진행 중'으로 바꾼 단계의 시작일을 적는다(2027-01-01 사용자 결정).
+ * 날짜는 그 줄을 마지막으로 고친 날이다. 확인이 늦어도 바꾼 날에 가깝게 남는다
+ */
+function noteStarts(state) {
+  return noteRows(stepRows(state, '진행 중', true), '진행 중', true, Infinity, function (rule, page) {
+    const at = Date.parse(page.last_edited_time || '');
+    const today = N.todayKst();
+    const day = at ? new Date(at + 9 * 3600000).toISOString().slice(0, 10) : today;
+    return N.withLog(rule, '진행 중', day < today ? day : today);
+  });
+}
+/* 아직 시작 전인 단계를 '대기'로 봤다고 적어 둔다. 한 번만 적는다. until이 지나면 남은 것은 다음 확인 때 한다 */
+function noteWaits(state, until) {
+  return noteRows(stepRows(state, '대기', false), '대기', false, until, function (rule) { return N.withWait(rule, N.todayKst()); });
+}
+
+module.exports = { noteStarts: noteStarts, noteWaits: noteWaits, SHOOT_FROM: SHOOT_FROM, SHOOT_TO: SHOOT_TO, dayKst: dayKst, clientOf: clientOf, saveDue: saveDue, withoutStopped: withoutStopped, stepOf: stepOf, roundsOf: roundsOf, pullRound: pullRound, editArrived: editArrived };

@@ -1,11 +1,12 @@
 'use strict';
 
 /**
- * POST /api/check — 드라이브와 캘린더에서 바뀐 것을 노션에 반영한다
+ * POST /api/check — 드라이브·캘린더·노션에서 바뀐 것을 노션에 반영한다
  * GET  /api/check — 노션·드라이브·캘린더 연결 상태만 확인한다. 아무것도 바꾸지 않고 비밀값은 돌려주지 않는다
  * 화면을 열 때와 구글 자동 실행(10분마다)이 부른다. 몇 번을 불러도 결과가 같다.
  * - 드라이브: 새 편집본이 올라온 편집 단계 → 검토 요청
  * - 캘린더  : 앱이 넣은 일정을 사람이 옮김 → 노션 날짜 변경
+ * - 노션    : 직접 '진행 중'으로 바꾼 단계 → 시작일 기록. 구글 연결이 없어도 한다
  * - 캘린더  : 직접 적은 촬영 일정 → 바꾸지 않고 asks로 돌려줘 화면에서 묻는다
  */
 
@@ -123,15 +124,19 @@ module.exports = async function handler(req, res) {
     return N.send(res, 405, { ok: false, error: '지원하지 않는 요청이에요.' });
   }
   try {
-    const cfg = D.driveConfig();
-    if (!cfg || !N.notionConfig().token) return N.send(res, 200, { ok: true, configured: false, changed: { edit: 0, date: 0 }, asks: [], errors: [] });
-    const state = Y.withoutStopped(await N.buildState());
     const errors = [];
-    const changed = { edit: 0, date: 0 };
-    let asks = [];
+    const changed = { edit: 0, date: 0, start: 0 };
+    let asks = [], cfg = null;
+    if (!N.notionConfig().token) return N.send(res, 200, { ok: true, configured: false, changed: changed, asks: asks, errors: errors });
+    const until = Date.now() + 30000;
     // 한쪽 연결이 안 돼도 다른 쪽은 계속 확인한다
     async function safe(job) { try { await job(); } catch (e) { errors.push(e.message); return e; } }
-    await Promise.all([
+    await safe(async function () { cfg = D.driveConfig(); });
+    const state = Y.withoutStopped(await N.buildState());
+    // 편집본 확인과 같은 칸을 고치므로 먼저 끝낸다
+    const s = await safe(async function () { changed.start = await Y.noteStarts(state); });
+    if (s && s.changed) changed.start = s.changed;
+    if (cfg) await Promise.all([
       safe(async function () { changed.edit = await checkDrive(state, cfg); }),
       safe(async function () {
         if (!C.REEL_STEPS.some(C.calendarId)) return;
@@ -141,7 +146,8 @@ module.exports = async function handler(req, res) {
         asks = await askShoots(state, token);
       }),
     ]);
-    return N.send(res, 200, { ok: true, configured: true, changed: changed, asks: asks, errors: errors });
+    await safe(async function () { await Y.noteWaits(state, until); });
+    return N.send(res, 200, { ok: true, configured: !!cfg, changed: changed, asks: asks, errors: errors });
   } catch (err) {
     const mapped = N.errorPayload(err);
     return N.send(res, mapped.status, mapped.payload);
