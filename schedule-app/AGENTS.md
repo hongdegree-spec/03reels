@@ -2,7 +2,7 @@
 
 > 홍프로듀싱 스케줄·할일 웹 앱 (`hongdegree-spec/03reels` 저장소의 `schedule-app/` 폴더).
 > 배포: **Vercel 무료(Hobby)** · Root Directory `schedule-app` · `main` 브랜치 push 시 자동 배포.
-> 기준 문서: `../schedule-system/docs/00-service-blueprint.md`
+> 기준 문서: `../schedule-system/docs/00-service-blueprint.md` · 기능별 동작은 `../schedule-system/docs/07-functional-spec.md` · 아직 정하지 않은 것은 `../schedule-system/README.md` 6절
 
 ## 1. 브랜치 규칙 — `main` 직접 push 금지
 - 작업 주체별 브랜치 접두어를 쓴다: `pickle/…`(신디) · `claude/…`(클로드 코드) · `codex/…`(ChatGPT Codex).
@@ -17,6 +17,7 @@
 ## 3. `api/` 수정 시 — 사용자 확인 후 배포
 - `api/`(노션 읽기·쓰기, 상태 변경, 삭제)를 바꾸는 PR은 **사용자(홍홍쓰) 확인을 받은 뒤에만 병합**한다.
 - 확인 전에는 PR만 열어 두고 병합·배포하지 않는다.
+- 확정한 기획을 바꿔야 하면 먼저 신디의 확인을 받는다. 기준은 `../schedule-system/docs/00-service-blueprint.md`다.
 - 노션 기존 행 보호 규칙(`[웹앱등록]` 마커 행만 조회·수정, 마커 없는 행 403)을 깨는 변경 금지.
 
 ## 4. 비밀값·고객자료 — 커밋 금지
@@ -26,7 +27,7 @@
 
 ## 5. 폴더 구조와 실행
 - `public/index.html` — 프론트 한 파일(정적).
-- `api/state.js` · `tasks.js` · `clients.js` · `connect.js` · `fields.js` · `drive.js` · `extend.js` · `check.js` — Vercel Serverless Functions. 공용 헬퍼는 `_notion.js` · `_samples.js` · `_drive.js` · `_calendar.js` · `_sync.js`.
+- `api/state.js` · `tasks.js` · `clients.js` · `connect.js` · `fields.js` · `drive.js` · `extend.js` · `check.js` — Vercel Serverless Functions. 공용 헬퍼는 `_notion.js` · `_samples.js` · `_label.js`(업무DB `클라이언트` 태그) · `_rename.js`(이름 수정) · `_folder.js` · `_drive.js` · `_calendar.js` · `_sync.js`.
 - `public/demo.js` — 가상 데이터 미리보기. `google/auto-check.gs` — 10분마다 자동 확인을 부르는 구글 스크립트.
 - `vercel.json` — `outputDirectory: public`, 함수 maxDuration 설정.
 - 외부 npm 의존성 0개. 로컬 확인은 `npx vercel dev` (Vercel CLI), 환경변수는 `.env.local`(커밋 금지).
