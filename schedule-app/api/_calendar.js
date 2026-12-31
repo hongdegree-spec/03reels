@@ -134,12 +134,64 @@ async function pullMoves(token, round, plan) {
   return out;
 }
 
-/* 사람이 직접 적은 촬영 일정: 앱 표식이 없고 제목에 '촬영'이 있는 것 */
-async function ownShoots(token, from, to) {
+/* '약속' 캘린더에서 제목에 '촬영'이 있는 일정. 앱이 넣거나 이어 둔 것도 들어 있다 */
+async function shootsIn(token, from, to) {
   if (!calendarId('shoot')) return [];
   return (await listEvents(token, 'shoot', { timeMin: from + 'T00:00:00+09:00', timeMax: to + 'T23:59:59+09:00' })).filter(function (e) {
-    return !e.key && e.date && /촬영/.test(e.title) && !/취소/.test(e.title);
+    return e.date && /촬영/.test(e.title) && !/취소/.test(e.title);
   });
+}
+/* 그중 사람이 직접 적은 것. 릴스와 이어 둔 것(own)도 들어 있다 */
+async function ownShoots(token, from, to) {
+  return (await shootsIn(token, from, to)).filter(function (e) { return !e.key || e.own; });
+}
+
+function isOff(e) { return /^\[취소\]/.test(e.title); }
+/**
+ * 사람이 촬영일을 직접 저장한 때, 이 회차의 캘린더 일정을 날짜가 맞는 촬영끼리 먼저 짝짓는다.
+ * 함께 찍은 릴스 중 하나만 날짜를 옮기거나 다른 일정을 골라도 나머지 릴스의 일정이 따라 옮겨지지 않는다.
+ */
+function pairUp(list, mine, have, round) {
+  const held = {};
+  let free = list.filter(function (e) { return !isOff(e); });
+  function take(x, e) { held[x.key] = e; free = free.filter(function (y) { return y !== e; }); }
+  // 고른 일정이 이 회차의 것이 아니면 아래에서 새로 잇는다
+  mine.forEach(function (x) { const e = x.event && free.filter(function (y) { return y.id === x.event; })[0]; if (e) take(x, e); });
+  function exact(x, e) { return e.date === x.date && e.time === x.time; }
+  // 새 날짜에 이 대표님의 촬영 일정이 이미 있으면 전 일정을 옮기지 않고 그 일정과 잇는다
+  function moves(x, e) { return e.key === x.key && !(x.asked && have.some(function (y) { return sameEvent(y, x, round); })); }
+  [
+    function (x, e) { return e.key === x.key && exact(x, e); }, exact,
+    function (x, e) { return e.key === x.key && e.date === x.date; }, function (x, e) { return e.date === x.date; }, moves,
+  ].forEach(function (fits) {
+    mine.forEach(function (x) {
+      if (held[x.key] || x.event) return;
+      const e = free.filter(function (y) { return fits(x, y); })[0];
+      if (e) take(x, e);
+    });
+  });
+  mine.forEach(function (x) {
+    const e = !held[x.key] && !x.event && list.filter(function (y) { return isOff(y) && moves(x, y); })[0];
+    if (e) held[x.key] = e;
+  });
+  return held;
+}
+
+/**
+ * 이 회차의 릴스는 모두 떠났지만 다른 회차의 릴스가 아직 그날 촬영인 일정은, 옮기지 않고 그 회차로 표식을 넘긴다.
+ * 넘긴 일정을 뺀 목록을 돌려준다. others: 같은 대표님의 다른 회차 촬영 [{ round, key, date, time, title }]
+ */
+async function handOver(token, list, mine, others) {
+  const left = [];
+  for (const e of list) {
+    const o = !isOff(e) && !mine.some(function (x) { return x.date === e.date; }) &&
+      others.filter(function (y) { return y.date === e.date && (y.time === e.time || !y.time || !e.time); })[0];
+    // 그 회차에 그날 일정이 따로 있으면 함께 쓰던 일정이 아니다
+    if (!o || (await listEvents(token, 'shoot', { privateExtendedProperty: 'round=' + o.round })).some(function (y) { return y.date === e.date && !isOff(y); })) { left.push(e); continue; }
+    const r = await call(token, calendarId('shoot'), '/' + e.id, Object.assign(e.own ? {} : { summary: o.title }, { extendedProperties: marks(o.round, o, e.own) }), 'PATCH');
+    if (!r.ok) throw fail('shoot', r.status);
+  }
+  return left;
 }
 
 /**
@@ -147,11 +199,12 @@ async function ownShoots(token, from, to) {
  * - round: 회차 표식. 앱이 넣은 일정에만 붙고, 앱은 이 표식이 있는 일정만 고친다.
  * - plan : [{ step, date, time, title, who, key }]
  * - 직접 넣은 같은 날 같은 대표님 일정이 있으면 새로 만들지 않는다. 촬영이면 그 일정에 표식을 붙여 이어 준다.
- * - 끝난 단계와 지난 날짜는 새로 넣지 않는다.
+ * - 끝난 단계와 지난 날짜는 새로 넣거나 잇지 않는다. 사람이 방금 촬영일을 직접 저장한 촬영(asked)만 예외다.
+ * - asked인 촬영에 event(고른 일정 ID)가 있으면 그 일정과 잇고 새로 만들지 않는다.
  * - 날짜가 합쳐져 남는 앱 일정은 지우지 않고 제목 앞에 [취소]를 붙인다.
  */
-async function syncEvents(token, round, plan) {
-  const out = { created: 0, linked: 0, moved: 0, errors: [] };
+async function syncEvents(token, round, plan, others) {
+  const out = { created: 0, linked: 0, moved: 0, errors: [], timed: [] };
   const calendars = {};
   REEL_STEPS.forEach(function (step) { calendars[step] = plan.filter(function (x) { return x.step === step; }); });
   await Promise.all(Object.keys(calendars).map(async function (step) {
@@ -162,17 +215,35 @@ async function syncEvents(token, round, plan) {
     }
     try {
       const tag = ':' + step;
-      const own = {};
-      (await listEvents(token, step, { privateExtendedProperty: 'round=' + round })).forEach(function (e) {
-        if (e.key.slice(-tag.length) === tag) own[e.key] = e;
-      });
+      // 같은 표식의 일정이 둘이면 [취소]가 아닌 것을 쓴다
+      const list = (await listEvents(token, step, { privateExtendedProperty: 'round=' + round })).filter(function (e) { return e.key.slice(-tag.length) === tag; })
+        .sort(function (a, b) { return (isOff(b) ? 1 : 0) - (isOff(a) ? 1 : 0); });
       const days = mine.map(function (x) { return x.date; }).sort();
       const have = days.length ? await listEvents(token, step, { timeMin: days[0] + 'T00:00:00+09:00', timeMax: days[days.length - 1] + 'T23:59:59+09:00' }) : [];
+      const chosen = {};
+      mine.forEach(function (x) {
+        if (!x.event) return;
+        chosen[x.key] = have.filter(function (e) { return e.id === x.event && e.date === x.date && /촬영/.test(e.title) && !/취소/.test(e.title) && (e.round === round || e.title.replace(/\s/g, '').indexOf(x.who) >= 0); })[0];
+        if (!chosen[x.key]) throw new Error('고른 캘린더 일정이 그 사이 바뀌었어요. 촬영일을 다시 골라 주세요.');
+      });
+      let held = {};
+      let rest = [];
+      if (mine.some(function (x) { return x.asked; })) {
+        const kept = await handOver(token, list, mine, others || []);
+        held = pairUp(kept, mine, have, round);
+        rest = kept.filter(function (e) { return !mine.some(function (x) { return held[x.key] === e; }); });
+        // 이미 있는 일정의 표식부터 맞춘다. 중간에 멈춰도 표식이 겹치지 않는다
+        mine.sort(function (a, b) { return (held[b.key] ? 1 : 0) - (held[a.key] ? 1 : 0); });
+      } else {
+        const own = {};
+        list.forEach(function (e) { own[e.key] = e; });
+        mine.forEach(function (x) { if (own[x.key]) held[x.key] = own[x.key]; delete own[x.key]; });
+        rest = Object.keys(own).map(function (k) { return own[k]; });
+      }
       for (const x of mine) {
-        const old = own[x.key];
-        delete own[x.key];
+        const old = held[x.key];
         const fresh = old && old.date === x.date && old.time === x.time && (old.own || old.title === x.title);
-        if (fresh && old.at === atOf(x)) { out.linked += 1; continue; }
+        if (fresh && old.at === atOf(x) && old.key === x.key) { out.linked += 1; continue; }
         const body = Object.assign(old && old.own ? {} : { summary: x.title }, { extendedProperties: marks(round, x, old && old.own) }, period(x.date, x.time));
         if (old) {
           const m = await call(token, calendarId(step), '/' + old.id, body, 'PATCH');
@@ -180,19 +251,24 @@ async function syncEvents(token, round, plan) {
           out[fresh ? 'linked' : 'moved'] += 1;
           continue;
         }
-        if (x.done || x.date < todayKst()) continue;
-        const same = have.filter(function (e) { return sameEvent(e, x, round); }).sort(function (a, b) {
+        if (!x.asked && (x.done || x.date < todayKst())) continue;
+        const same = chosen[x.key] || have.filter(function (e) { return sameEvent(e, x, round); }).sort(function (a, b) {
           return (a.key ? 1 : 0) - (b.key ? 1 : 0) || (a.time === x.time ? 0 : 1) - (b.time === x.time ? 0 : 1);
         })[0];
         if (same && step === 'shoot' && !same.key) {
-          // 시간은 노션에 있으면 노션을 따르고, 없으면 캘린더의 시간을 다음 확인 때 노션에 넣는다
-          const m = await call(token, calendarId(step), '/' + same.id, Object.assign({ extendedProperties: marks(round, x, true) }, x.time && same.time !== x.time ? period(x.date, x.time) : {}), 'PATCH');
+          // 시간은 노션에 있으면 노션을 따르고, 없으면 캘린더의 시간을 다음 확인 때 노션에 넣는다.
+          // 끝난 촬영은 다음 확인에서 바꾸지 않으므로 사람이 직접 저장한 때 바로 넣는다(timed)
+          const late = x.asked && !x.time && same.time;
+          const m = await call(token, calendarId(step), '/' + same.id, Object.assign({ extendedProperties: marks(round, late ? Object.assign({}, x, { time: same.time }) : x, true) }, x.time && same.time !== x.time ? period(x.date, x.time) : {}), 'PATCH');
           if (!m.ok) throw fail(step, m.status);
+          if (late) out.timed.push({ item: x, time: same.time });
           same.key = x.key;
           same.round = round;
         }
         if (same) { out.linked += 1; continue; }
-        const id = crypto.createHash('sha256').update(x.key).digest('hex').slice(0, 40);
+        // 이 ID로 만든 일정을 지금 다른 촬영이 쓰고 있으면 새 ID로 만든다
+        let id = '';
+        for (let n = 0; !id || list.some(function (e) { return e.id === id; }); n += 1) id = crypto.createHash('sha256').update(x.key + (n ? '#' + n : '')).digest('hex').slice(0, 40);
         Object.assign(body, {
           status: 'confirmed', description: '홍프로듀싱 스케줄 앱에서 등록',
         });
@@ -202,11 +278,11 @@ async function syncEvents(token, round, plan) {
         if (!r.ok) throw fail(step, r.status);
         out.created += 1;
       }
-      for (const key of Object.keys(own)) {
-        if (/^\[취소\]/.test(own[key].title)) continue;
+      for (const e of rest) {
+        if (isOff(e)) continue;
         // 직접 적은 일정은 이어 준 표식만 뗀다
-        const c = await call(token, calendarId(step), '/' + own[key].id, own[key].own
-          ? { extendedProperties: { private: { round: '', key: '', at: '', own: '' } } } : { summary: '[취소] ' + own[key].title }, 'PATCH');
+        const c = await call(token, calendarId(step), '/' + e.id, e.own
+          ? { extendedProperties: { private: { round: '', key: '', at: '', own: '' } } } : { summary: '[취소] ' + e.title }, 'PATCH');
         if (!c.ok) throw fail(step, c.status);
       }
     } catch (e) {
@@ -268,4 +344,4 @@ async function removeLeft(token, owner, keep, until) {
 
 module.exports = {
   retag: retag, removeLeft: removeLeft,
-  problem: problem, SCOPE: SCOPE, NAMES: NAMES, REEL_STEPS: REEL_STEPS, calendarId: calendarId, planOf: planOf, pullMoves: pullMoves, ownShoots: ownShoots, syncEvents: syncEvents };
+  problem: problem, SCOPE: SCOPE, NAMES: NAMES, REEL_STEPS: REEL_STEPS, calendarId: calendarId, planOf: planOf, pullMoves: pullMoves, ownShoots: ownShoots, shootsIn: shootsIn, syncEvents: syncEvents };

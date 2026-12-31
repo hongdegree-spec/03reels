@@ -59,6 +59,17 @@ function roundsOf(state) {
   });
 }
 
+/* 캘린더의 촬영 일정을 찾는 기간(오늘부터의 날수): 최근 8주 ~ 앞으로 60일 */
+const SHOOT_FROM = -56;
+const SHOOT_TO = 60;
+function dayKst(n) { return new Date(Date.now() + 9 * 3600000 + n * 86400000).toISOString().slice(0, 10); }
+/* 일정 제목에 이름이 적힌 대표님. 이름이 겹치면 더 긴 이름을 고른다 */
+function clientOf(clients, title) {
+  const text = String(title).replace(/\s/g, '');
+  return clients.filter(function (c) { const n = D.bareName(c.name); return n && text.indexOf(n) >= 0; })
+    .sort(function (a, b) { return D.bareName(b.name).length - D.bareName(a.name).length; })[0] || null;
+}
+
 /* 중지한 회차의 릴스를 뺀 상태. 중지한 동안에는 파일과 일정이 바뀌어도 노션을 고치지 않는다 */
 function withoutStopped(state) {
   const off = {};
@@ -113,4 +124,4 @@ async function editArrived(id, sigs) {
   return go;
 }
 
-module.exports = { withoutStopped: withoutStopped, stepOf: stepOf, roundsOf: roundsOf, pullRound: pullRound, editArrived: editArrived };
+module.exports = { SHOOT_FROM: SHOOT_FROM, SHOOT_TO: SHOOT_TO, dayKst: dayKst, clientOf: clientOf, saveDue: saveDue, withoutStopped: withoutStopped, stepOf: stepOf, roundsOf: roundsOf, pullRound: pullRound, editArrived: editArrived };

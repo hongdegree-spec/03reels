@@ -975,6 +975,14 @@
   /* 일정 보기: 달력은 위에 고정하고 아래 목록만 넘긴다. 화면이 아주 낮으면 함께 넘긴다 */
   .tl-cal .cal-key { display: none; }
   .tl-period { min-height: 40px; margin: 0 0 2px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--accent-ink); cursor: pointer; }
+  .tl-go { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .ev { margin: 16px 0; }
+  .ev h4 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+  .ev ul { display: grid; gap: 6px; max-height: 232px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+  .ev li button { display: block; width: 100%; min-height: 48px; padding: 9px 12px; border: 1px solid #e5e8eb; border-radius: 10px; background: #fff; font: inherit; font-size: 14px; font-weight: 600; text-align: left; color: var(--text); cursor: pointer; }
+  .ev li button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-bg); color: var(--accent-ink); }
+  .ev li button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ev small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--muted); overflow-wrap: anywhere; }
   .tl-cal .cal-d { min-height: 42px; }
   @media (min-height: 560px) {
     .tl-cal { position: sticky; top: 0; z-index: 2; margin: -10px 0 -24px; padding: 0 0 8px; background: #fff; box-shadow: 0 1px 0 #e5e8eb; }
@@ -2225,7 +2233,7 @@
       if (!rounds.length) return;
       var g = rounds[0];
       out.push({ kind: 'cal', ask: a, g: g, reels: askReels(a, g), act: { step: 'shoot' }, due: { k: 'shoot', d: a.date }, cls: 'ok', tag: '캘린더 일정', title: g.name,
-        say: '캘린더의 ‘' + a.title + '’은 어느 릴스 촬영인가요?', day: slashDate(a.date), btn: '릴스 고르기' });
+        say: '캘린더의 ‘' + a.title + '’은 ' + (a.more ? '남은 릴스 중 ' : '') + '어느 릴스 촬영인가요?', day: slashDate(a.date), btn: '릴스 고르기' });
     });
     return out;
   }
@@ -2433,6 +2441,11 @@
     box.innerHTML = '<button' + wholeAttr(g, reel, step) + '></button>';
     openSched(box.firstChild);
   }
+  /* 회차 기간 창에서 회차 전체 일정으로 돌아온다. 릴스 일정에서 들어왔으면 닫을 때 그 창으로 돌아가게 이어 둔다 */
+  function backWhole(back) {
+    openWhole(back.id, back.reel, back.step);
+    if (sched && back.tl) sched.back = back.tl;
+  }
   /* 노션·드라이브 링크 자리: 'more' 자세히 맨 아래, 'title' 제목 오른쪽, 'date' 가장 급한 일정 줄의 오른쪽 (2026-12-30 사용자 결정) */
   var LINK_AT = 'date';
   /* 자세히에 단계별 날짜·담당자 목록을 보일지. 날짜와 담당자를 밖에 적으므로 지금은 숨긴다(2026-12-30 사용자 결정) */
@@ -2464,10 +2477,9 @@
     // 왼쪽에는 다음 날짜의 일자만 크게 적는다. 끝난 릴스는 올린 날을 초록색으로 적는다
     var big = r.fin ? r.upload.d : lead && r[lead].d;
     var mark = big ? String(Number(big.slice(8, 10))) : '';
-    // +를 누르면 그 릴스의 지난 일과 예정을 모두 보고 고친다(2027-01-01 사용자 결정).
-    // 숫자를 누르면 회차를 시작할 때처럼 회차의 날짜를 한 창에서 모두 보고 고친다. 끝난 릴스는 지난 일정만 보여 준다
-    var tile = '<button type="button" class="day' + (r.fin ? ' done' : !big ? ' none' : n > 0 ? '' : ' late') + '"' + (r.fin || !big ? ' data-tl="' + esc(r.id) + '"' : wholeAttr(g, r.id, lead)) +
-      ' aria-label="' + esc(no + (r.fin ? ' 지난 일정 보기' : big ? ' 회차 전체 일정 보고 바꾸기' : ' 일정 보고 바꾸기') + (big ? ', ' + dayText(big) : '')) + '">' + (mark || (r.fin ? '✓' : '+')) + '</button>';
+    // 숫자나 +를 누르면 그 릴스의 지난 일과 예정을 모두 보고 고친다. 회차 전체 일정은 그 창 안에서 연다(2027-01-01 사용자 결정)
+    var tile = '<button type="button" class="day' + (r.fin ? ' done' : !big ? ' none' : n > 0 ? '' : ' late') + '"' + ' data-tl="' + esc(r.id) + '"' +
+      ' aria-label="' + esc(no + ' 일정 보고 바꾸기' + (big ? ', ' + dayText(big) : '')) + '">' + (mark || (r.fin ? '✓' : '+')) + '</button>';
     var when = r.fin || !lead || !(steps[lead] || r[lead].d) ? '' : '<p class="reel-when">' + dateItem(lead) +
       (r[lead].d ? '<em' + (n > 0 ? '' : ' class="bad"') + '>' + (n ? Math.abs(n) + '일 ' + (n > 0 ? '전' : '지남') : '오늘') + '</em>' : '') + '</p>';
     // '자세히'에는 단계마다 날짜(편집은 편집자)와 담당자를 한 줄로 적는다. 날짜는 밖에서 고치므로 글자로만 두고, 담당자와 편집자는 눌러 바꾼다. 끝난 단계는 기록으로만 남긴다
@@ -2487,8 +2499,8 @@
     }).join('');
     var log = reelEvents(r, today).filter(function (x) { return !x.plan; }).map(function (x) {
       var on = dayText(x.d);
-      // 실제로 찍은 날이 예정과 다르면 여기서 고친다
-      if (x.date === 'shoot') on = '<button type="button" class="dt" data-tl-edit data-tl="' + esc(r.id) + '" aria-label="' + esc(no + ' 촬영한 날 ' + on + ', 고치기') + '">' + on + '</button>';
+      // 실제 날짜가 예정과 다르면 여기서 고친다
+      if (x.date) on = '<button type="button" class="dt" data-tl-edit="' + x.date + '" data-tl="' + esc(r.id) + '" aria-label="' + esc(no + ' ' + DATE_NAME[x.date] + ' ' + on + ', 고치기') + '">' + on + '</button>';
       return '<li><time>' + on + '</time><span><b>' + esc(x.say) + '</b>' + (x.t ? ' ' + x.t : '') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span></li>';
     }).join('');
     // 노션은 원고 마감일이 정해지면, 드라이브는 원고가 끝나고 이 릴스의 폴더가 있으면 적는다. 대표님 폴더로 대신 열지 않는다
@@ -2506,6 +2518,10 @@
     var toggle = ' data-reel-state="' + esc(r.id) + '" aria-expanded="' + on + '"';
     // 가장 급한 날짜는 크게, 그 뒤의 날짜는 아래에 작게 모두 적는다. 누르면 등록하거나 바꾼다
     var rest = r.fin ? '' : left.filter(function (k) { return k !== lead && steps[k]; }).map(dateItem).join('');
+    // 이미 끝났는데 날짜가 비어 있는 원고와 촬영도 여기서 등록한다. 긴급태스크에는 올리지 않는다(2027-01-01 사용자 결정)
+    rest = ['script', 'shoot'].filter(function (k) { return steps[k] && (r.fin || isDone(steps[k])) && !r[k].d; }).map(function (k) {
+      return '<span><button type="button" class="dt none" data-tl="' + esc(r.id) + '" data-tl-edit="' + k + '" aria-label="' + esc(no + ' ' + DATE_NAME[k] + ' 등록') + '">' + DATE_NAME[k] + ' 등록 +</button></span>';
+    }).join('') + rest;
     // 상태는 지금 단계 하나만 적는다
     return '<li class="reel' + (r.fin ? ' fin' : '') + '" data-reel-id="' + esc(r.id) + '">' +
       tile + '<div class="reel-body">' +
@@ -2895,7 +2911,7 @@
     if (!el || !mng || mng.busy) return;
     var go = el.getAttribute('data-mng-go');
     if (go === 'close') { closeMng(); return; }
-    if (go === 'reel') { var reel = mng.reel, back = mng.back; closeMng(); if (back) openWhole(back.id, back.reel, back.step); else openTl(reel); return; }
+    if (go === 'reel') { var reel = mng.reel, back = mng.back; closeMng(); if (back) backWhole(back); else openTl(reel); return; }
     if (go) { mng.view = go; mng.msg = ''; renderMng(); $('mng-title').focus(); return; }
     var at = el.getAttribute('data-mng-at');
     if (at) { mng.at = at; mng.month = ''; renderMng(); focusBy('data-mng-at', at, $('mng-form')); return; }
@@ -2949,7 +2965,7 @@
       var back = mng.back;
       mng.busy = false;
       closeMng();
-      if (back) openWhole(back.id, back.reel, back.step);
+      if (back) backWhole(back);
       else if (reel) openTl(reel);
       toast(got.warn || { price: '정산 금액을 저장했어요.', period: '회차 기간을 바꿨어요.', bill: '정산을 저장했어요.', stop: name + ' 회차를 중지했어요.', resume: name + ' 회차를 다시 시작했어요.', remove: name + ' 회차를 삭제했어요.' }[job], !!got.warn);
       loadDrive();
@@ -3040,10 +3056,13 @@
   }
   function closeWho() {
     if (who && who.busy) return;
+    var back = who && who.back;
     who = null;
     $('who-modal').hidden = true;
     $('who-form').innerHTML = '';
     document.body.classList.remove('modal-open');
+    // 릴스 일정 창에서 연 것이면 그 창으로 돌아간다
+    if (back) openTl(back);
   }
   function whoReels() {
     var out = [];
@@ -3264,7 +3283,7 @@
     toast(bad ? '되돌리지 못한 것이 있어요: ' + bad : '되돌렸어요.', !!bad);
   }
   /* ─────────────────────────────────────────────
-     릴스 1편의 전체 일정 — 지난 일과 예정을 달력과 목록으로 본다. 끝난 촬영의 촬영일도 여기서 고친다
+     릴스 1편의 전체 일정 — 지난 일과 예정을 달력과 목록으로 보고 담당자도 함께 본다. 끝난 원고·촬영·업로드의 날짜도 여기서 고친다
      규정: schedule-system/docs/04-modals-and-flows.md 10절
      ───────────────────────────────────────────── */
   var tl = null;
@@ -3357,11 +3376,14 @@
     dated('upload', '업로드', '업로드', '업로드 예정');
     return out.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.order - b.order; });
   }
+  /* tl.edit: 끝난 단계의 날짜를 고치는 중이면 그 단계(script·shoot·upload). ev: 고른 캘린더 촬영 일정 */
+  function editTl(r, k) { Object.assign(tl, { edit: k, d: r[k].d, time: r[k].t, ev: '', also: {}, month: (r[k].d || todayKstYmd()).slice(0, 7), msg: '', bad: false }); }
   function openTl(id, edit) {
-    tl = { id: id, month: '', day: '', edit: false, d: '', time: '', busy: false, msg: '', bad: false };
+    evs = {};
+    tl = { id: id, month: '', day: '', edit: '', d: '', time: '', ev: '', also: {}, busy: false, msg: '', bad: false };
     var hit = tlReel();
     if (!hit) { tl = null; return; }
-    if (edit) Object.assign(tl, { edit: true, direct: true, d: hit.r.shoot.d, time: hit.r.shoot.t, month: (hit.r.shoot.d || todayKstYmd()).slice(0, 7) });
+    if (edit && hit.r.steps[edit]) { editTl(hit.r, edit); tl.direct = true; }
     $('tl-modal').hidden = false;
     document.body.classList.add('modal-open');
     renderTl();
@@ -3390,33 +3412,53 @@
     list.forEach(function (x) { (marks[x.d] = marks[x.d] || []).push({ step: x.step, done: !x.plan, text: x.text, say: x.say }); });
     function dateBtn(k) {
       var t = r.steps[k];
-      if (!t || r.closed) return '';
-      var name = DATE_NAME[k] + (r[k].d ? ' 변경' : isDone(t) ? ' 적기' : ' 등록');
-      if (isDone(t)) return k === 'shoot' ? '<button type="button" class="btn" data-tl-shoot>' + name + '</button>' : '';
-      return '<button type="button" class="btn" data-sched="' + esc(g.id) + '" data-sched-step="' + k + '" data-sched-reel="' + esc(r.id) + '" data-sched-reels="' + esc(r.id) + '">' + name + '</button>';
+      if (!t) return '';
+      var name = DATE_NAME[k] + (r[k].d ? ' 변경' : ' 등록');
+      // 촬영은 하루에 여러 편을 하므로, 촬영일을 처음 정할 때는 같은 회차의 릴스도 함께 고를 수 있게 연다
+      if (isDone(t) || r.fin) return '<button type="button" class="btn" data-tl-step="' + k + '">' + name + '</button>';
+      return '<button type="button" class="btn" data-sched="' + esc(g.id) + '" data-sched-step="' + k + '" data-sched-reel="' + esc(r.id) + '"' + (k === 'shoot' && !r.shoot.d ? '' : ' data-sched-reels="' + esc(r.id) + '"') + '>' + name + '</button>';
     }
     var rows = list.map(function (x) {
       return '<li class="' + (x.plan ? 'plan' : '') + (x.d === tl.day ? ' on' : '') + '"><time datetime="' + x.d + '">' + dayText(x.d) + '</time><span><b>' + esc(x.say) + '</b>' + (x.t ? ' ' + x.t : '') + (x.note ? '<small>' + esc(x.note) + '</small>' : '') + '</span>' + (x.date ? dateBtn(x.date) : '') + '</li>';
     });
     function empty(text, btn) { rows.push('<li class="none"><time>날짜 없음</time><span><b>' + text + '</b></span>' + (btn || '') + '</li>'); }
-    DATE_STEPS.forEach(function (k) { if (r.steps[k] && !r[k].d && !(k === 'script' && isDone(r.steps[k]))) empty(isDone(r.steps[k]) ? STEP_SHORT[k] + ' 완료 · 날짜 기록 없음' : DATE_NAME[k] + ' 미정', dateBtn(k)); });
+    DATE_STEPS.forEach(function (k) { if (r.steps[k] && !r[k].d) empty(isDone(r.steps[k]) ? STEP_SHORT[k] + ' 완료 · 날짜 기록 없음' : DATE_NAME[k] + ' 미정', dateBtn(k)); });
     var e = r.steps.edit;
     if (e && e.status !== '대기' && !(e.history || []).some(function (h) { return h.k === 's'; })) empty('편집 전달한 날 · 기록 없음');
-    $('tl-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="tl-title" tabindex="-1" style="outline:0">' + (tl.edit ? '촬영일 ' + (r.shoot.d ? '변경' : '적기') : '릴스 일정') + '</h2><p class="sheet-sub">' + esc(tl.edit ? named : g.title + (g.start ? ' · 회차 기간 ' + slashDate(g.start) + '~' + slashDate(g.end) : '')) + '</p></div>' +
-      '<button class="icon-btn" type="button" data-tl-close aria-label="닫기">✕</button></div><div class="sc-body"><section class="sc-sec' + (tl.edit ? '' : ' tl-cal') + '">' + (!tl.edit && g.kind === 'round' && g.client ? '<button type="button" class="tl-period" data-tl-period>회차 기간 변경</button>' : '') +
-      calHtml({ month: tl.month, value: tl.edit ? tl.d : tl.day, ask: tl.edit ? '실제로 촬영한 날을 골라 주세요' : '', start: g.start, end: g.end, due: '', marks: marks }) +
-      (tl.edit ? '<label class="who-row" style="margin-top:8px"><span>시간 (선택)</span><input class="field-input" type="time" data-tl-time value="' + esc(tl.time) + '"></label>' : '') + '</section>' +
-      (tl.edit ? '' : '<section class="sc-sec"><div class="sc-top"><h3>' + esc('릴스 ' + pad2(r.no) + (r.topic ? ' · ' + r.topic : '')) + '<span>지난 일과 예정</span></h3></div><ul class="tl">' + rows.join('') + '</ul></section>') + '</div>' +
+    var go = tl.edit ? '' : (g.kind === 'round' && g.client ? '<button type="button" class="tl-period" data-tl-period>회차 기간 변경</button>' : '') + (g.left.length ? '<button type="button" class="tl-period" data-tl-whole>회차 전체 일정</button>' : '');
+    var people = STEPS.filter(function (st) { return r.steps[st.key]; }).map(function (st) {
+      var t = r.steps[st.key], none = !t.assignee || t.assignee === '미배정';
+      return '<li' + (none ? ' class="none"' : '') + '><time>' + st.short + '</time><span><b>' + esc(none ? '미배정' : t.assignee) + '</b>' + (st.key === 'edit' && t.editor ? '<small>편집자 ' + esc(t.editor) + '</small>' : '') + '</span></li>';
+    }).join('');
+    $('tl-form').innerHTML = '<div class="sheet-head"><div><h2 class="sheet-title" id="tl-title" tabindex="-1" style="outline:0">' + (tl.edit ? DATE_NAME[tl.edit] + (r[tl.edit].d ? ' 변경' : ' 등록') : '릴스 일정') + '</h2><p class="sheet-sub">' + esc(tl.edit ? named : g.title + (g.start ? ' · 회차 기간 ' + slashDate(g.start) + '~' + slashDate(g.end) : '')) + '</p></div>' +
+      '<button class="icon-btn" type="button" data-tl-close aria-label="닫기">✕</button></div><div class="sc-body"><section class="sc-sec' + (tl.edit ? '' : ' tl-cal') + '">' + (go ? '<div class="tl-go">' + go + '</div>' : '') + (tl.edit === 'shoot' ? evHtml(g, { d: tl.d, ev: tl.ev }, true) : '') +
+      calHtml({ month: tl.month, value: tl.edit ? tl.d : tl.day, ask: { script: '원고 마감일을 골라 주세요', shoot: '실제로 촬영한 날을 골라 주세요', upload: '실제로 업로드한 날을 골라 주세요' }[tl.edit] || '', start: g.start, end: g.end, due: '', marks: marks }) +
+      (tl.edit === 'shoot' ? '<label class="who-row" style="margin-top:8px"><span>시간 (선택)</span><input class="field-input" type="time" data-tl-time value="' + esc(tl.time) + '"></label>' + alsoHtml(g, r) : '') + '</section>' +
+      (tl.edit ? '' : '<section class="sc-sec"><div class="sc-top"><h3>' + esc('릴스 ' + pad2(r.no) + (r.topic ? ' · ' + r.topic : '')) + '<span>지난 일과 예정</span></h3></div><ul class="tl">' + rows.join('') + '</ul></section>' +
+        (people ? '<section class="sc-sec"><div class="sc-top"><h3>담당자</h3><button type="button" class="btn small"' + whoAttr([r]) + '>담당자 변경</button></div><ul class="tl">' + people + '</ul></section>' : '')) + '</div>' +
       (tl.edit ? '<div class="sc-foot"><p id="tl-msg" role="status"></p><div class="sheet-actions"><button class="btn" type="button" data-tl-back>취소</button><button class="btn primary wide" type="submit" id="tl-save"></button></div></div>' : '');
     $('tl-form').querySelector('.sc-body').scrollTop = top;
     refreshTl(r);
   }
+  /* 같은 회차에서 촬영일이 빈 다른 릴스. 같은 날 찍었으면 함께 저장한다 */
+  function alsoReels(g, r) { return g.reels.filter(function (x) { return x.id !== r.id && x.steps.shoot && !x.shoot.d; }); }
+  function alsoPicked(g, r) { return tl.edit === 'shoot' ? alsoReels(g, r).filter(function (x) { return tl.also[x.id]; }) : []; }
+  function alsoHtml(g, r) {
+    var list = alsoReels(g, r);
+    return !list.length ? '' : '<p class="sc-note" style="margin-top:12px">같은 날 찍은 릴스도 체크하면 함께 저장돼요.</p><ul class="sc-picks">' + list.map(function (x) {
+      return '<li><label><input type="checkbox" data-tl-also="' + esc(x.id) + '"' + (tl.also[x.id] ? ' checked' : '') + '><span class="sc-name"><em>릴스' + pad2(x.no) + '</em>' + esc(x.topic || '주제 미정') + '<small>촬영일 없음</small></span></label></li>';
+    }).join('') + '</ul>';
+  }
   function refreshTl(r) {
     if (!tl.edit) return;
     var late = tl.d > todayKstYmd();
-    $('tl-save').disabled = tl.busy || !tl.d || late || (tl.d === r.shoot.d && tl.time === r.shoot.t);
-    $('tl-save').textContent = tl.busy ? '저장 중…' : tl.d ? dayText(tl.d) + (tl.time ? ' ' + tl.time : '') + '로 저장' : '날짜를 골라 주세요';
-    $('tl-msg').textContent = tl.msg || (late ? '촬영이 완료된 릴스예요. 오늘까지의 날짜를 골라 주세요.' : '촬영 상태는 ‘완료’ 그대로 두고 날짜만 바꿔요.');
+    var k = tl.edit, g = tlReel().g;
+    var same = tl.d === r[k].d && tl.time === r[k].t;
+    // 날짜는 그대로 두고 캘린더 일정만 잇거나 만들 수도 있다
+    var join = k === 'shoot' && evFree(g, tl.ev), make = k === 'shoot' && same && !join && evNone(g, tl.d), more = alsoPicked(g, r).length;
+    $('tl-save').disabled = tl.busy || !tl.d || late || (same && !join && !make && !more);
+    $('tl-save').textContent = tl.busy ? '저장 중…' : !tl.d ? '날짜를 골라 주세요' : make && !more ? '캘린더에 일정 만들기' : same && join && !more ? '이 캘린더 일정과 연결' : dayText(tl.d) + (tl.time ? ' ' + tl.time : '') + '로 ' + (more ? more + 1 + '편 ' : '') + '저장';
+    $('tl-msg').textContent = tl.msg || (late ? STEP_SHORT[k] + (k === 'shoot' ? '이' : '가') + ' 완료된 릴스예요. 오늘까지의 날짜를 골라 주세요.' : '상태는 그대로 두고 ' + (make ? '이 날짜로 캘린더 일정을 새로 만들어요.' : '날짜만 바꿔요.' + (k === 'shoot' && tl.d ? evSay(g, { d: tl.d, ev: tl.ev }) : '')));
     $('tl-msg').className = tl.bad || late ? 'bad' : '';
     $('tl-form').querySelectorAll('button, input').forEach(function (x) { if (x.id !== 'tl-save') x.disabled = tl.busy; });
   }
@@ -3426,13 +3468,31 @@
     var day = e.target.closest('[data-cal-day]');
     var go = e.target.closest('[data-sched]');
     if (e.target.closest('[data-tl-close]')) { closeTl(); return; }
-    if (go) { var from = tl.id; closeTl(); openSched(go); if (sched) sched.back = from; return; }
+    var from = tl.id;
+    var man = e.target.closest('[data-who]');
+    if (go) { closeTl(); openSched(go); if (sched) sched.back = from; return; }
+    if (man) { closeTl(); openWho(man); if (who) who.back = from; return; }
+    if (e.target.closest('[data-tl-whole]')) {
+      var own = tlReel();
+      closeTl();
+      openWhole(own.g.id, from, DATE_STEPS.filter(function (k) { return own.r.steps[k] && !isDone(own.r.steps[k]); })[0] || '');
+      if (sched) sched.back = from;
+      return;
+    }
+    var ev = e.target.closest('[data-ev]');
+    if (ev) {
+      var pick = evById(tlReel().g, ev.getAttribute('data-ev'));
+      if (pick) Object.assign(tl, { d: pick.date, time: pick.time, ev: pick.id, month: pick.date.slice(0, 7), msg: '', bad: false });
+      renderTl();
+      focusBy('data-ev', ev.getAttribute('data-ev'), $('tl-form'));
+      return;
+    }
+    if (e.target.closest('[data-ev-again]')) { evs = {}; renderTl(); return; }
     if (e.target.closest('[data-tl-period]')) { var hit = tlReel(); closeTl(); openPeriod(hit); return; }
-    if (e.target.closest('[data-tl-shoot]') || e.target.closest('[data-tl-back]')) {
-      var r = tlReel().r;
+    var step = e.target.closest('[data-tl-step]');
+    if (step || e.target.closest('[data-tl-back]')) {
       if (tl.direct) { closeTl(); return; }
-      Object.assign(tl, { edit: !tl.edit, d: r.shoot.d, time: r.shoot.t, msg: '', bad: false });
-      if (tl.edit) tl.month = (r.shoot.d || todayKstYmd()).slice(0, 7);
+      if (step) editTl(tlReel().r, step.getAttribute('data-tl-step')); else Object.assign(tl, { edit: '', msg: '', bad: false });
       renderTl();
       $('tl-title').focus();
     } else if (move) {
@@ -3441,7 +3501,11 @@
       focusBy('data-cal-move', move.getAttribute('data-cal-move'), $('tl-form'));
     } else if (day) {
       var d = day.getAttribute('data-cal-day');
-      if (tl.edit) { tl.d = d; tl.msg = ''; tl.bad = false; } else tl.day = tl.day === d ? '' : d;
+      if (tl.edit) {
+        var v = { d: d, t: tl.time, ev: tl.ev };
+        if (tl.edit === 'shoot') evMatch(tlReel().g, v);
+        Object.assign(tl, { d: d, time: v.t, ev: v.ev, msg: '', bad: false });
+      } else tl.day = tl.day === d ? '' : d;
       renderTl();
       focusBy('data-cal-day', d, $('tl-form'));
       // 달력에서 고른 날의 줄이 가려져 있으면 보이게 내린다
@@ -3449,32 +3513,37 @@
       if (row) {
         var pane = $('tl-form').querySelector('.sc-body'), top = $('tl-form').querySelector('.tl-cal');
         var a = row.getBoundingClientRect(), b = pane.getBoundingClientRect();
-        var from = getComputedStyle(top).position === 'sticky' ? top.getBoundingClientRect().bottom : b.top;
-        if (a.top < from) pane.scrollTop -= from - a.top;
-        else if (a.bottom > b.bottom) pane.scrollTop += Math.min(a.bottom - b.bottom, a.top - from);
+        var line = getComputedStyle(top).position === 'sticky' ? top.getBoundingClientRect().bottom : b.top;
+        if (a.top < line) pane.scrollTop -= line - a.top;
+        else if (a.bottom > b.bottom) pane.scrollTop += Math.min(a.bottom - b.bottom, a.top - line);
       }
     }
   }
-  async function moveCal(hit, id) {
-    var rounds = calRounds([{ due: '1', reel: hit.r.id }], [hit.g]);
-    if (rounds.length) await extCall('calendar', rounds[0]);
+  async function moveCal(hit, k, ev, more) {
+    var items = [hit.r].concat(more || []).map(function (r) { return { due: '1', reel: r.id, id: r.steps[k].id, step: k, ev: ev }; });
+    var rounds = calRounds(items, [hit.g]);
+    if (rounds.length && (await extCall('calendar', rounds[0], shootsOf(rounds[0], items))).timed) await loadState({ silent: true });
     return rounds.length;
   }
   async function saveTl(e) {
     e.preventDefault();
     var hit = tl && tl.edit && !tl.busy && tlReel();
     if (!hit || $('tl-save').disabled) return;
-    var t = hit.r.steps.shoot;
+    var k = tl.edit, ev = tl.ev;
+    var t = hit.r.steps[k];
     var was = t.due || '';
-    var old = { d: hit.r.shoot.d, t: hit.r.shoot.t };
+    var old = { d: hit.r[k].d, t: hit.r[k].t };
     var want = { d: tl.d, t: tl.time };
+    var same = old.d === want.d && old.t === want.t;
+    var more = alsoPicked(hit.g, hit.r);
     tl.busy = true;
     refreshTl(hit.r);
     try {
       await patchPeople(t.id, { due: want.d, time: want.t, expected: was });
+      for (var i = 0; i < more.length; i += 1) await patchPeople(more[i].steps.shoot.id, { due: want.d, time: want.t, expected: more[i].steps.shoot.due || '' });
       var read = await loadState({ silent: true });
-      var now = splitDue((taskById(t.id) || {}).due);
-      if (!read || now.d !== want.d || now.t !== want.t) throw new Error('저장을 요청했지만 노션에서 바뀐 값을 아직 확인하지 못했어요. 잠시 뒤 새로고침해 주세요.');
+      var seen = [t].concat(more.map(function (x) { return x.steps.shoot; })).every(function (x) { var now = splitDue((taskById(x.id) || {}).due); return now.d === want.d && now.t === want.t; });
+      if (!read || !seen) throw new Error('저장을 요청했지만 노션에서 바뀐 값을 아직 확인하지 못했어요. 잠시 뒤 새로고침해 주세요.');
     } catch (err) {
       if (!tl) return;
       Object.assign(tl, { busy: false, bad: true, msg: err.message });
@@ -3483,20 +3552,86 @@
     }
     var calBad = '';
     var moved = 0;
-    try { moved = await moveCal(tlReel() || hit); } catch (err2) { calBad = err2.message; }
-    Object.assign(tl, { busy: false, edit: false, day: want.d, month: want.d.slice(0, 7) });
+    try { moved = await moveCal(tlReel() || hit, k, ev, more); } catch (err2) { calBad = err2.message; }
+    evs = {};
+    Object.assign(tl, { busy: false, edit: '', day: want.d, month: want.d.slice(0, 7) });
     if (tl.direct) closeTl(); else renderTl();
-    if (calBad) { toast('노션에는 저장했어요. 구글 캘린더는 옮기지 못했어요: ' + calBad, true); return; }
-    toast('촬영일을 ' + (moved ? '노션과 구글 캘린더에' : '노션에') + ' 저장했어요.', false, old.d ? async function () {
+    if (calBad) { toast('노션에는 저장했어요. 구글 캘린더는 맞추지 못했어요: ' + calBad, true); return; }
+    // 다른 캘린더 일정과 이은 저장은 되돌리면 직접 적은 일정이 옮겨지므로 되돌리기를 두지 않는다
+    toast(DATE_NAME[k] + '을 ' + (moved ? '노션과 구글 캘린더에' : '노션에') + ' 저장했어요.', false, old.d && !same && !ev && !more.length ? async function () {
       toast('되돌리고 있어요…');
       try {
         await patchPeople(t.id, { due: old.d, time: old.t, expected: (taskById(t.id) || {}).due || '' });
         await loadState({ silent: true });
-        await moveCal(hit);
+        await moveCal(hit, k, '');
         toast('되돌렸어요.');
       } catch (err3) { toast('되돌리지 못한 것이 있어요: ' + err3.message, true); }
       if (tl) renderTl();
     } : null);
+  }
+
+  /* ─────────────────────────────────────────────
+     촬영일을 정하는 창에서 `약속` 캘린더에 그 대표님 이름으로 적힌 촬영 일정을 고른다
+     고르면 그 날짜와 시간을 촬영일로 저장하고 그 일정과 잇는다. 일정이 없는 날짜는 새로 만든다
+     ───────────────────────────────────────────── */
+  var evs = {};  // 대표님 행 ID → { list, bad }. 창을 열 때마다 새로 읽는다
+  function evCan(g) { return googleOn && !!g.client && g.kind === 'round' && !!g.start; }
+  function evList(g) { return (g.client && evs[g.client.id] && evs[g.client.id].list) || []; }
+  function evById(g, id) { return evList(g).filter(function (e) { return e.id === id; })[0] || null; }
+  /* 고른 일정이 아직 릴스와 이어지지 않았는지 */
+  function evFree(g, id) { var e = id && evCan(g) && evById(g, id); return !!e && !e.linked; }
+  /* 그날 일정이 없는 것을 확인했는지 */
+  function evNone(g, d) { return !!d && evCan(g) && !!(evs[g.client.id] || {}).list && d >= plusDays(todayKstYmd(), -56) && !evList(g).some(function (e) { return e.date === d; }); }
+  /* 달력에서 고른 날에 적힌 일정이 있으면 그 일정을 고른다. 일정에서 온 시간은 다른 날로 가져가지 않는다 */
+  function evMatch(g, v) {
+    var e = evCan(g) && v.d && evList(g).filter(function (x) { return x.date === v.d; }).sort(function (a, b) { return (b.id === v.ev ? 1 : 0) - (a.id === v.ev ? 1 : 0); })[0];
+    if (e) { v.t = e.time || (v.ev ? '' : v.t); v.ev = e.id; } else { if (v.ev) v.t = ''; v.ev = ''; }
+  }
+  function evSay(g, v) {
+    if (!evCan(g)) return googleOn ? ' 노션에만 저장돼요.' : '';
+    return v.ev ? ' 고른 캘린더 일정과 연결해요.' : ' 캘린더 일정도 이 날짜에 맞춰요.';
+  }
+  async function loadEvs(g) {
+    var id = g.client.id, x = evs[id] = {};
+    try {
+      var j = await extCall('shoots', g);
+      x.off = !j.configured;
+      x.list = j.events || [];
+    } catch (err) { x.bad = err.message; }
+    if (evs[id] !== x) return;
+    if (tl && tl.edit && !tl.busy) {
+      var typing = document.activeElement && document.activeElement.hasAttribute('data-tl-time');
+      renderTl();
+      if (typing) $('tl-form').querySelector('[data-tl-time]').focus();
+    }
+    if (sched && !sched.saving) refreshSched();
+  }
+  /* past: 끝난 촬영이라 오늘까지의 일정만 보여 준다 */
+  function evHtml(g, v, past) {
+    if (!evCan(g)) return '';
+    if (!evs[g.client.id]) loadEvs(g);
+    var x = evs[g.client.id], today = todayKstYmd();
+    if (x.off) return '';
+    // 이 회차 기간의 일정을 먼저 보여 준다
+    function out(e) { return e.date < g.start || e.date > g.end ? 1 : 0; }
+    var list = (x.list || []).filter(function (e) { return !past || e.date <= today; }).sort(function (a, b) { return out(a) - out(b) || (a.date + a.time < b.date + b.time ? -1 : 1); });
+    var ask = list.length && (!v.d || v.ev);
+    var days = {};
+    buildRounds(true).rounds.forEach(function (o) {
+      if (!o.client || o.client.id !== g.client.id) return;
+      o.reels.forEach(function (r) { if (r.shoot.d) (days[r.shoot.d] = days[r.shoot.d] || []).push(pad2(r.no)); });
+    });
+    return '<div class="ev"><h4>' + (!ask ? '캘린더에 적힌 촬영 일정' : list.length > 1 ? '캘린더에 있는 일정으로 등록할까요?' : '캘린더에 있는 이 일정으로 등록할까요?') + '</h4>' + (x.bad ? '<p class="sc-note bad">' + esc(x.bad) + '</p><button type="button" class="btn small" data-ev-again>다시 불러오기</button>' :
+      !x.list ? '<p class="sc-note" role="status">캘린더를 확인하고 있어요.</p>' :
+      !list.length ? '<p class="sc-note">' + (past ? '최근 8주에' : '최근 8주와 앞으로 60일에') + ' 적힌 일정이 없어요. 날짜를 고르면 캘린더에 새로 만들어요.</p>' :
+      '<ul>' + list.map(function (e) {
+        var on = v.ev ? e.id === v.ev : e.linked && e.date === v.d;
+        return '<li><button type="button" data-ev="' + esc(e.id) + '" aria-pressed="' + on + '">' + dayText(e.date) + (e.time ? ' ' + e.time : '') + '<small>' + esc(e.title) + (e.linked && days[e.date] ? ' · 릴스' + days[e.date].join('·') + ' 연결됨' : '') + '</small></button></li>';
+      }).join('') + '</ul>' + (ask ? '<p class="sc-note" style="margin-top:8px">다른 날이면 달력에서 골라 주세요.</p>' : '')) + '</div>';
+  }
+  /* 사람이 직접 저장한 촬영일만 서버에 알린다. 이 촬영은 완료됐거나 지난 날짜여도 캘린더에 만들거나 잇는다 */
+  function shootsOf(g, items) {
+    return { shoots: items.filter(function (it) { return it.step === 'shoot' && it.due && g.reels.some(function (r) { return r.id === it.reel; }); }).map(function (it) { return { id: it.id, event: it.ev || '' }; }) };
   }
 
   /* ─────────────────────────────────────────────
@@ -3538,7 +3673,7 @@
           '<small>' + esc(x[1].label || x[1].title) + ' · ' + (d ? '지금 촬영일 ' + slashDate(d) : '촬영일 없음') + '</small></span></label></li>';
       }).join('') + '</ul></section></div>' +
       '<div class="sc-foot"><p id="cal-msg" class="' + (cal.bad ? 'bad' : '') + '" role="status">' + esc(cal.msg || '고른 릴스의 촬영일을 ' + slashDate(a.date) + '로 저장하고 이 캘린더 일정과 연결해요. 그다음부터는 어느 쪽에서 옮겨도 함께 바뀌어요.') + '</p><div class="sheet-actions">' +
-      '<button class="btn" type="button" data-cal-go="none"' + off + '>릴스 촬영이 아니에요</button>' +
+      '<button class="btn" type="button" data-cal-go="none"' + off + '>' + (a.more ? '남은 릴스는 아니에요' : '릴스 촬영이 아니에요') + '</button>' +
       '<button class="btn primary wide" type="submit"' + (n && !cal.busy ? '' : ' disabled') + '>' + (cal.busy ? '저장 중…' : n ? n + '편 촬영일 저장' : '릴스를 골라 주세요') + '</button></div></div>';
     $('cal-form').querySelector('.sc-body').scrollTop = top;
   }
@@ -3578,7 +3713,11 @@
     // 이 캘린더 일정과 고른 릴스를 이어 둔다. 그 뒤로는 어느 쪽에서 옮겨도 함께 바뀐다
     var mine = buildRounds(true).rounds.filter(function (g) { return g.kind === 'round' && g.client && g.start && g.reels.some(function (r) { return r.steps.shoot && ids.indexOf(r.steps.shoot.id) >= 0; }); });
     try {
-      for (var k = 0; k < mine.length; k += 1) await extCall('calendar', mine[k]);
+      for (var k = 0; k < mine.length; k += 1) {
+        await extCall('calendar', mine[k], shootsOf(mine[k], mine[k].reels.filter(function (r) { return r.steps.shoot && ids.indexOf(r.steps.shoot.id) >= 0; }).map(function (r) {
+          return { id: r.steps.shoot.id, reel: r.id, step: 'shoot', due: a.date, ev: a.id };
+        })));
+      }
     } catch (err) { check.bad = '촬영일은 저장했지만 캘린더 일정과 연결하지 못했어요: ' + err.message; }
     endCal('릴스 ' + ids.length + '편의 촬영일을 ' + slashDate(a.date) + '로 저장했어요.' + (mine.length && !check.bad ? ' 캘린더 일정과도 연결했어요.' : ''));
   }
@@ -3593,7 +3732,7 @@
       var j = await safeJson(res);
       if (!res.ok || !j || j.ok === false) throw new Error((j && j.error) || '저장하지 못했어요 (HTTP ' + res.status + ').');
     } catch (err) { calFail(err); return; }
-    endCal('릴스 촬영이 아닌 일정으로 적어 두었어요. 다시 묻지 않아요.');
+    endCal(a.more ? '이 일정은 다시 묻지 않아요.' : '릴스 촬영이 아닌 일정으로 적어 두었어요. 다시 묻지 않아요.');
   }
 
   function finishBy(e) {
@@ -3827,8 +3966,9 @@
           if (!v || !parseYmd(v.d)) return;
           var old = r[s.step];
           var time = s.step === 'shoot' ? (v.t || '') : old.t;
-          if (v.d === old.d && time === old.t) return;
-          out.push({ id: r.steps[s.step].id, due: v.d, time: time, expected: r.steps[s.step].due || '', step: s.step, reel: r.id });
+          var ev = (s.step === 'shoot' && v.ev) || '';
+          if (v.d === old.d && time === old.t && !evFree(g, ev)) return;
+          out.push({ id: r.steps[s.step].id, due: v.d, time: time, expected: r.steps[s.step].due || '', step: s.step, reel: r.id, ev: ev });
         });
       });
     });
@@ -3871,6 +4011,7 @@
     var act = el.getAttribute('data-act') || '';
     var picked = el.getAttribute('data-sched-reels');
     var kind = act ? ACTS[act].kind : 'date';
+    evs = {};
     if (el.hasAttribute('data-missing')) kind = 'open';
     sched = { ids: ids, cur: ids[0], step: step, reel: reel, reels: picked ? picked.split('\n') : [], act: act, whole: el.getAttribute('data-sched-whole') || '', from: el.getAttribute('data-sched-from') || '', missing: el.hasAttribute('data-missing'),
       view: kind === 'open' ? 'pick' : (kind === 'check' || kind === 'drive' ? 'check' : 'date'), found: null, pick: {}, mode: {}, same: {}, each: {}, skip: {}, errors: {}, saving: false, msg: '', bad: false };
@@ -3984,6 +4125,12 @@
     var busy = up && uploadMarks(marks, uploadPicks(), g.key);
     slot.innerHTML = calHtml({ month: sched.month, value: value, ask: el.getAttribute('data-name') + '을 골라 주세요', start: g.start, end: g.end, due: shooting && !up ? g.fixBy : '', busy: busy, marks: marks });
   }
+  function pickingShoot(el) { return /촬영일$/.test(el.getAttribute('data-name')); }
+  /* 캘린더 일정을 고르면 채울 촬영일 칸: 지금 고르는 칸이 촬영일이면 그 칸, 아니면 첫 촬영일 칸 */
+  function evField() {
+    var list = schedFields().filter(pickingShoot), at = schedField();
+    return list.indexOf(at) >= 0 ? at : list[0];
+  }
   function pickingUpload(el) { return /업로드일$/.test(el.getAttribute('data-name')); }
   /* 이 창에서 업로드일을 고르는 릴스와 지금 고른 날짜 */
   function uploadPicks() {
@@ -4010,6 +4157,7 @@
     var box = sched[name];
     var v = box[key] = box[key] || { d: '', t: '' };
     v.d = v.d === d ? '' : d;
+    if (pickingShoot(el)) evMatch(schedRounds().filter(function (x) { return x.id === sched.cur; })[0], v);
     // 편마다 정할 때는 같은 단계의 다음 빈 칸으로 넘어간다
     if (v.d && name === 'each') {
       var sec = el.closest('.sc-sec');
@@ -4049,7 +4197,7 @@
     html += '</div>';
     if (s.open.length > 1 && s.mode === 'same') {
       var v = sched.same[s.key];
-      html += '<div class="sc-row"><label>' + name + dateField('same-d', s.key, v, name) + '</label>' + (s.step === 'shoot' ? timeField('same-t', s.key, v) : '') + '</div>' +
+      html += '<div class="sc-row"><label>' + name + dateField('same-d', s.key, v, name) + '</label>' + (s.step === 'shoot' ? timeField('same-t', s.key, v) : '') + '</div>' + (s.step === 'shoot' && all.length > 1 ? '<div data-ev-box></div>' : '') +
         (sched.reel ? '<p class="sc-note" style="margin-top:12px">' + '이 회차에서 ' + STEP_SHORT[s.step] + (s.step === 'shoot' ? '이' : '가') + ' 안 끝난 릴스도 체크하면 함께 저장돼요.</p>' : '') +
         // 회차 전체 창에서는 회차를 시작할 때처럼 날짜 칸만 둔다. 저장하지 못한 릴스만 이유와 함께 적는다
         '<ul class="sc-picks">' + s.reels.filter(function (r) { return !sched.whole || !r.steps[s.step] || sched.errors[r.steps[s.step].id]; }).map(function (r) {
@@ -4080,7 +4228,7 @@
           }).join('') + '</select><button type="button" class="btn small" data-sc-fill="' + esc(s.key) + '">간격대로 채우기</button></div>';
       }
     }
-    return html + '<p class="sc-warn" data-sc-warn="' + s.step + '" hidden></p></section>';
+    return html + '<p class="sc-warn" data-sc-warn="' + s.step + '" hidden></p>' + (s.step === 'shoot' && all.length > 1 && s.open.length && html.indexOf('data-ev-box') < 0 ? '<div data-ev-box></div>' : '') + '</section>';
   }
 
   /* ── 확인하기: 했으면 완료로, 아직이면 날짜를 다시 잡는다 ── */
@@ -4111,8 +4259,9 @@
         var v = to === 'shoot' ? sched.same.check : sched.each[t.id];
         if (!v || !parseYmd(v.d)) return;
         var time = to === 'shoot' ? (v.t || '') : r[to].t;
-        if (v.d === r[to].d && time === r[to].t) return;
-        out.push({ id: t.id, reel: r.id, due: v.d, time: time, expected: t.due || '', step: to });
+        var ev = (to === 'shoot' && v.ev) || '';
+        if (v.d === r[to].d && time === r[to].t && !evFree(g, ev)) return;
+        out.push({ id: t.id, reel: r.id, due: v.d, time: time, expected: t.due || '', step: to, ev: ev });
       });
     });
     return out;
@@ -4160,7 +4309,7 @@
     if (c.step === 'shoot' && left.length) {
       html += '<section class="sc-sec"><div class="sc-top"><h3>새 촬영일<span>릴스' + left.map(function (r) { return pad2(r.no); }).join('·') + '</span></h3></div>' +
         '<div class="sc-row"><label>촬영일' + dateField('same-d', 'check', sched.same.check, '새 촬영일') + '</label>' + timeField('same-t', 'check', sched.same.check) + '</div>' +
-        '<p class="sc-warn" data-ck-warn="check" hidden></p></section>';
+        '<p class="sc-warn" data-ck-warn="check" hidden></p><div data-ev-box></div></section>';
     }
     if (html.indexOf('data-day-kind') >= 0) html += '<div class="cal" id="sched-cal"></div>';
     if (reels.some(function (r) { return sched.pick[r.id] === 'yes'; })) html += '<p class="sc-note">' + (seen ? '맞으면 촬영을 완료로 저장하고, 다음 할 일은 편집 전달이에요.' : c.done) + '</p>';
@@ -4270,7 +4419,8 @@
         : '<p class="sc-note">회차 기간 ' + slashDate(g.start) + '~' + slashDate(g.end) +
           (g.fixBy && all.some(function (s) { return s.step === 'shoot'; }) ? ' · 촬영은 ' + slashDate(g.fixBy) + '까지' + (g.fixBy < today ? '였어요. 가능한 빠른 날로 잡아 주세요' : ', 원고는 촬영 전날까지') : '') + '</p>';
     }
-    html += all.length ? '<div class="sc-cols"><div class="cal" id="sched-cal"></div><div class="sc-main">' + all.map(function (s) { return schedSection(g, s, all, many); }).join('') + '</div></div>' : '<p class="sc-note">이 회차는 날짜를 모두 정했어요.</p>';
+    // 촬영일만 정하는 창은 캘린더에 있는 일정으로 등록할지 먼저 묻는다
+    html += all.length ? (all.length === 1 && all[0].step === 'shoot' && all[0].open.length ? '<div data-ev-box></div>' : '') + '<div class="sc-cols"><div class="cal" id="sched-cal"></div><div class="sc-main">' + all.map(function (s) { return schedSection(g, s, all, many); }).join('') + '</div></div>' : '<p class="sc-note">이 회차는 날짜를 모두 정했어요.</p>';
     html += '</div><div class="sc-foot"><p id="sched-msg" role="status"></p><div class="sheet-actions">' +
       '<button class="btn" type="button" data-sc-close>취소</button><button class="btn primary wide" type="submit" id="sched-save"></button></div></div>';
     $('sched-form').innerHTML = html;
@@ -4283,6 +4433,12 @@
     var g = schedRounds().filter(function (x) { return x.id === sched.cur; })[0];
     var all = g ? schedSections(g) : [];
     if (g) drawSchedCal(g, all);
+    var evBox = $('sched-form').querySelector('[data-ev-box]'), evAt = g && evBox && evField();
+    if (evAt) {
+      var evOld = evBox.querySelector('ul'), evTop = evOld ? evOld.scrollTop : 0;
+      evBox.innerHTML = evHtml(g, (sched[evAt.getAttribute('data-day-kind').split('-')[0]] || {})[evAt.getAttribute('data-key')] || {});
+      if (evOld && evBox.querySelector('ul')) evBox.querySelector('ul').scrollTop = evTop;
+    }
     all.forEach(function (s) {
       var el = $('sched-form').querySelector('[data-sc-warn="' + s.step + '"]');
       var text = schedWarning(g, s, all);
@@ -4357,7 +4513,8 @@
     if (!el) return;
     if (el.hasAttribute('data-sc-close')) { closeSched(); return; }
     if (el.hasAttribute('data-sched-period')) {
-      var back = { id: sched.cur, reel: sched.whole, step: sched.from };
+      var back = { id: sched.cur, reel: sched.whole, step: sched.from, tl: sched.back };
+      sched.back = '';
       var hit = { g: schedRounds().filter(function (x) { return x.id === back.id; })[0], r: { id: back.reel } };
       closeSched();
       openPeriod(hit, back);
@@ -4379,8 +4536,16 @@
       focusBy('data-cal-move', el.getAttribute('data-cal-move'), $('sched-form'));
       return;
     }
+    if (el.hasAttribute('data-ev-again')) { evs = {}; refreshSched(); return; }
     var day = el.getAttribute('data-cal-day');
-    if (day) {
+    var ev = el.getAttribute('data-ev');
+    if (ev) {
+      var e2 = evById(g, ev), slot = evField();
+      if (!e2 || !slot) return;
+      sched[slot.getAttribute('data-day-kind').split('-')[0]][slot.getAttribute('data-key')] = { d: e2.date, t: e2.time, ev: e2.id };
+      sched.at = fieldId(slot);
+      sched.month = e2.date.slice(0, 7);
+    } else if (day) {
       onSchedDay(day);
     } else if (el.hasAttribute('data-ck')) {
       sched.pick[el.getAttribute('data-key')] = el.getAttribute('data-ck');
@@ -4398,7 +4563,7 @@
         if (s.key !== key || mode !== 'each' || s.mode === 'each') return;
         s.open.forEach(function (r) {
           var v = draftOf(s, r);
-          if (v) sched.each[r.steps[s.step].id] = { d: v.d, t: v.t || '' };
+          if (v) sched.each[r.steps[s.step].id] = { d: v.d, t: v.t || '', ev: v.ev || '' };
         });
       });
       sched.mode[key] = mode;
@@ -4407,7 +4572,7 @@
       var from = sched.same[g.id + '|' + step];
       if (!from || !from.d) { sched.msg = DATE_NAME[step] + '을 먼저 골라 주세요.'; sched.bad = true; refreshSched(); return; }
       sched.ids.forEach(function (id) {
-        sched.same[id + '|' + step] = { d: from.d, t: from.t || '' };
+        sched.same[id + '|' + step] = { d: from.d, t: from.t || '', ev: from.ev || '' };
         sched.mode[id + '|' + step] = 'same';
       });
       sched.msg = '다른 회차에도 ' + dayText(from.d) + (from.t ? ' ' + from.t : '') + '을 넣었어요. 아직 저장 전이에요.';
@@ -4434,6 +4599,7 @@
     sched.bad = false;
     renderSched();
     if (day) focusBy('data-cal-day', day, $('sched-form'));
+    if (ev) focusBy('data-ev', ev, $('sched-form'));
   }
 
   async function saveSched(e) {
@@ -4506,14 +4672,18 @@
     }
     var ok = items.length - failed.length - unsure.length;
     // 노션에 저장된 날짜만 캘린더에 맞춘다
-    var moved = calRounds(items.filter(function (it) { return failed.indexOf(it) < 0 && unsure.indexOf(it) < 0; }));
+    var kept = items.filter(function (it) { return failed.indexOf(it) < 0 && unsure.indexOf(it) < 0; });
+    var moved = calRounds(kept);
     var calBad = '';
+    var timed = 0;
     if (moved.length) {
       sched.msg = '구글 캘린더 일정을 옮기고 있어요.';
       refreshSched();
       for (var i = 0; i < moved.length; i += 1) {
-        try { await extCall('calendar', moved[i]); } catch (err) { calBad = err.message; }
+        try { timed += (await extCall('calendar', moved[i], shootsOf(moved[i], kept))).timed || 0; } catch (err) { calBad = err.message; }
       }
+      evs = {};
+      if (timed) await loadState({ silent: true });
     }
     sched.saving = false;
     if (!failed.length && !unsure.length) {
@@ -5739,9 +5909,11 @@
     $('who-modal').addEventListener('click', function (e) { if (e.target === $('who-modal') && !whoItems().length) closeWho(); });
 
     // 릴스 1편의 전체 일정 창
-    document.addEventListener('click', function (e) { var b = e.target.closest('[data-tl]'); if (b) openTl(b.getAttribute('data-tl'), b.hasAttribute('data-tl-edit')); });
+    document.addEventListener('click', function (e) { var b = e.target.closest('[data-tl]'); if (b) openTl(b.getAttribute('data-tl'), b.getAttribute('data-tl-edit')); });
     $('tl-form').addEventListener('click', onTlClick);
     $('tl-form').addEventListener('input', function (e) {
+      var also = tl && !tl.busy && e.target.getAttribute('data-tl-also');
+      if (also) { tl.also[also] = e.target.checked; tl.msg = ''; tl.bad = false; refreshTl(tlReel().r); return; }
       if (!tl || !e.target.hasAttribute('data-tl-time')) return;
       Object.assign(tl, { time: e.target.value, msg: '', bad: false });
       refreshTl(tlReel().r);
